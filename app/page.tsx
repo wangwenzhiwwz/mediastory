@@ -227,26 +227,26 @@ function CoverView({ project, cover }: { project: Project; cover?: ProjectCover 
         </div>
         <div className="cover-edit-right">
           <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
               <span className="cover-edit-tag">STORYBOARD</span>
               <BrandLogoDisplay logo={client} height={22} />
             </div>
             <h1 className="cover-edit-title">{title}</h1>
             <p className="cover-edit-desc">{subtitle}</p>
-            {cover?.description && <p className="cover-edit-desc" style={{ marginTop: 8 }}>{cover.description}</p>}
+            {cover?.description && <p className="cover-edit-note">{cover.description}</p>}
           </div>
           <div className="cover-edit-meta">
             <div>
-              <div style={{ color: "#94a3b8", fontSize: 10 }}>DIRECTOR / D.O.P.</div>
+              <div className="cover-meta-kicker">DIRECTOR / D.O.P.</div>
               <div>{director} / {dop}</div>
             </div>
             <div>
-              <div style={{ color: "#94a3b8", fontSize: 10 }}>CLIENT</div>
+              <div className="cover-meta-kicker">CLIENT</div>
               <div>{client}</div>
             </div>
             <div>
-              <div style={{ color: "#94a3b8", fontSize: 10 }}>DATE / VER</div>
-              <div>{date} {version}</div>
+              <div className="cover-meta-kicker">DATE / VER</div>
+              <div>{date} · {version}</div>
             </div>
           </div>
         </div>
@@ -267,6 +267,7 @@ function CoverView({ project, cover }: { project: Project; cover?: ProjectCover 
       <div className="cover-comm-titles">
         <h1 className="cover-comm-title">{title}</h1>
         <p className="cover-comm-subtitle">{subtitle}</p>
+        {cover?.description && <p className="cover-comm-desc">{cover.description}</p>}
       </div>
       <div className="cover-comm-footer">
         <div className="cover-comm-item"><label>客户 / 品牌</label><span>{client}</span></div>
@@ -426,73 +427,169 @@ function CoverSettingsModal({
   onSave: (cover: ProjectCover) => void;
   onClose: () => void;
 }) {
-  const current = project.cover || {
+  const defaultDate = project.createdAt
+    ? formatProjectDate(project.createdAt).replace("创建 ", "")
+    : new Date().toLocaleDateString("zh-CN");
+  const defaultHero = project.shots.find((s) => s.image)?.image || project.shots[0]?.image || fallbackImages[0];
+
+  const buildDefaultCover = (): ProjectCover => ({
     enabled: true,
     template: "commercial",
     title: project.name,
     subtitle: "商业广告与短视频创意分镜脚本",
+    description: "",
     client: project.client || "ulefone",
     director: "王文志",
     dop: "待定",
     producer: "MediaStory Studio",
-    date: project.createdAt ? formatProjectDate(project.createdAt).replace("创建 ", "") : "2026/11/28",
+    date: defaultDate,
     version: "V1.0",
-    heroImage: project.shots[0]?.image || fallbackImages[0],
-  };
+    heroImage: defaultHero,
+  });
 
-  const [coverData, setCoverData] = useState<ProjectCover>({ ...current, enabled: current.enabled ?? true });
+  const current = project.cover || buildDefaultCover();
+  const [coverData, setCoverData] = useState<ProjectCover>({
+    ...buildDefaultCover(),
+    ...current,
+    enabled: current.enabled ?? true,
+  });
+  const [imgHint, setImgHint] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const templates: { key: CoverTemplateType; name: string; desc: string }[] = [
-    { key: "commercial", name: "商业广告极简", desc: "TVC标准卡片，居中16:9画面与四维信息" },
-    { key: "cinematic", name: "电影大片视觉", desc: "深色沉浸黑金质感，宽幅海报背景" },
-    { key: "classic", name: "经典分镜封面", desc: "工业标准装订档案封皮，参数网格表格" },
-    { key: "editorial", name: "现代画报封面", desc: "双栏画报排版，左侧整版视觉海报" },
+  const templates: { key: CoverTemplateType; name: string; desc: string; badge: string }[] = [
+    { key: "commercial", name: "商业广告极简", desc: "TVC标准白底，居中16:9主视觉与四维栏位", badge: "TVC" },
+    { key: "cinematic", name: "电影大片视觉", desc: "深邃黑金质感，宽幅海报渐变标题", badge: "FILM" },
+    { key: "classic", name: "经典分镜封面", desc: "工业标准装订档案封皮与参数表", badge: "PRO" },
+    { key: "editorial", name: "现代画报封面", desc: "双栏画报排版，左侧整版竖幅视觉", badge: "MAG" },
   ];
 
+  const shotWithImages = project.shots.filter((s) => Boolean(s.image));
+  const selectableShots = (shotWithImages.length > 0 ? shotWithImages : project.shots).slice(0, 24);
+
+  function handleCoverImageFile(file: File) {
+    if (!file.type.startsWith("image/")) {
+      setImgHint("请选择图片文件");
+      return;
+    }
+    if (file.size > 5_000_000) {
+      setImgHint("图片大小请控制在 5MB 以内");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setCoverData((p) => ({ ...p, heroImage: String(reader.result) }));
+      setImgHint("已更新封面主视觉图片");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleTodayDate() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    setCoverData((p) => ({ ...p, date: `${y}/${m}/${d}` }));
+  }
+
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div
+      className="modal-backdrop"
+      onClick={onClose}
+      onPaste={(e) => {
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        for (const item of Array.from(items)) {
+          if (item.type.startsWith("image/")) {
+            const file = item.getAsFile();
+            if (file) {
+              e.preventDefault();
+              handleCoverImageFile(file);
+            }
+            break;
+          }
+        }
+      }}
+    >
       <div className="cover-modal-dialog" onClick={(e) => e.stopPropagation()}>
         <header className="cover-modal-header">
           <div>
-            <h2>脚本封面设置</h2>
-            <p>为当前项目设置固定分镜封面模板，导出 PDF 时将作为第一页自动生成</p>
+            <h2>
+              <FilmSlate weight="fill" style={{ color: "#FFBE18" }} />
+              脚本封面编辑器
+            </h2>
+            <p>支持 4 套固定专业模板、自定义图片上传/粘贴与实时 A4 横向预览</p>
           </div>
-          <button type="button" className="close-btn" onClick={onClose}><X /></button>
+          <div className="cover-header-actions">
+            <button
+              type="button"
+              className="cover-reset-btn"
+              onClick={() => {
+                setCoverData(buildDefaultCover());
+                setImgHint("已重置为默认封面信息");
+              }}
+              title="恢复默认封面信息"
+            >
+              <ArrowCounterClockwise weight="bold" /> 恢复默认
+            </button>
+            <button type="button" className="close-btn" onClick={onClose} title="关闭">
+              <X />
+            </button>
+          </div>
         </header>
 
         <div className="cover-modal-body">
           <div className="cover-modal-controls">
             <div className="cover-enable-toggle">
-              <label>
+              <div className="cover-enable-copy">
+                <b>启用脚本封面（导出第 1 页）</b>
+                <p>开启后，导出预览及 PDF 第 1 页将自动生成独立脚本封面</p>
+              </div>
+              <label className="cover-switch" title={coverData.enabled ? "已启用" : "已关闭"}>
                 <input
                   type="checkbox"
                   checked={coverData.enabled}
                   onChange={(e) => setCoverData((p) => ({ ...p, enabled: e.target.checked }))}
                 />
-                <b>启用脚本封面</b>
-                <span>导出及预览时展示独立封面页</span>
+                <span className="cover-switch-slider" />
               </label>
             </div>
 
-            <div className="cover-form-group">
-              <label>封面模板</label>
+            <div className="cover-field-group">
+              <label>封面版式模板</label>
               <div className="cover-template-picker">
-                {templates.map((tpl) => (
-                  <button
-                    key={tpl.key}
-                    type="button"
-                    className={`tpl-card ${coverData.template === tpl.key ? "selected" : ""}`}
-                    onClick={() => setCoverData((p) => ({ ...p, template: tpl.key }))}
-                  >
-                    <b>{tpl.name}</b>
-                    <small>{tpl.desc}</small>
-                  </button>
-                ))}
+                {templates.map((tpl) => {
+                  const active = (coverData.template || "commercial") === tpl.key;
+                  return (
+                    <button
+                      key={tpl.key}
+                      type="button"
+                      className={`cover-template-option ${active ? "selected" : ""}`}
+                      onClick={() => setCoverData((p) => ({ ...p, template: tpl.key }))}
+                    >
+                      <div className="cover-tpl-head">
+                        <span className={`cover-tpl-mini cover-tpl-mini-${tpl.key}`} />
+                        <span className="cover-tpl-badge">{tpl.badge}</span>
+                        {active && <span className="cover-tpl-check"><Check weight="bold" /></span>}
+                      </div>
+                      <b>{tpl.name}</b>
+                      <span>{tpl.desc}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div className="cover-form-group">
-              <label>封面主标题</label>
+            <div className="cover-field-group">
+              <div className="cover-label-row">
+                <label>封面主标题</label>
+                <button
+                  type="button"
+                  className="cover-inline-action"
+                  onClick={() => setCoverData((p) => ({ ...p, title: project.name }))}
+                >
+                  同步项目名
+                </button>
+              </div>
               <input
                 type="text"
                 value={coverData.title || ""}
@@ -501,7 +598,7 @@ function CoverSettingsModal({
               />
             </div>
 
-            <div className="cover-form-group">
+            <div className="cover-field-group">
               <label>副标题 / 创意标语</label>
               <input
                 type="text"
@@ -511,75 +608,100 @@ function CoverSettingsModal({
               />
             </div>
 
-            <div className="cover-form-group">
+            <div className="cover-field-group">
+              <label>补充说明 / 故事梗概（可选）</label>
+              <textarea
+                rows={2}
+                value={coverData.description || ""}
+                onChange={(e) => setCoverData((p) => ({ ...p, description: e.target.value }))}
+                placeholder="补充创意方向、目标受众或制作备注（留空则不显示）"
+              />
+            </div>
+
+            <div className="cover-field-group">
               <label>品牌 / 客户</label>
               <div className="cover-brand-chips">
                 <button
                   type="button"
-                  className={coverData.client === "ulefone" ? "active" : ""}
+                  className={`cover-brand-chip ${(coverData.client || "").toLowerCase() === "ulefone" ? "selected" : ""}`}
                   onClick={() => setCoverData((p) => ({ ...p, client: "ulefone" }))}
                 >
-                  <img src="/brands/ulefone.png" alt="ulefone" style={{ height: 16 }} />
+                  <img src="/brands/ulefone.png" alt="ulefone" style={{ height: 15 }} />
                 </button>
                 <button
                   type="button"
-                  className={coverData.client === "RugOne" ? "active" : ""}
+                  className={`cover-brand-chip ${(coverData.client || "").toLowerCase() === "rugone" ? "selected" : ""}`}
                   onClick={() => setCoverData((p) => ({ ...p, client: "RugOne" }))}
                 >
-                  <img src="/brands/rugone.png" alt="RugOne" style={{ height: 16 }} />
+                  <img src="/brands/rugone.png" alt="RugOne" style={{ height: 15 }} />
+                </button>
+                <button
+                  type="button"
+                  className={`cover-brand-chip ${(coverData.client || "").toLowerCase() === "mediastory" ? "selected" : ""}`}
+                  onClick={() => setCoverData((p) => ({ ...p, client: "MediaStory" }))}
+                >
+                  MediaStory
                 </button>
                 <input
                   type="text"
                   value={coverData.client || ""}
                   onChange={(e) => setCoverData((p) => ({ ...p, client: e.target.value }))}
                   placeholder="自定义品牌名"
-                  style={{ width: 130, padding: "4px 8px", fontSize: 12 }}
+                  style={{ flex: 1, minWidth: 110 }}
                 />
               </div>
             </div>
 
             <div className="cover-grid-row">
-              <div className="cover-form-group">
+              <div className="cover-field-group">
                 <label>导演 (Director)</label>
                 <input
                   type="text"
                   value={coverData.director || ""}
                   onChange={(e) => setCoverData((p) => ({ ...p, director: e.target.value }))}
+                  placeholder="输入导演姓名"
                 />
               </div>
-              <div className="cover-form-group">
+              <div className="cover-field-group">
                 <label>摄影指导 (D.O.P.)</label>
                 <input
                   type="text"
                   value={coverData.dop || ""}
                   onChange={(e) => setCoverData((p) => ({ ...p, dop: e.target.value }))}
+                  placeholder="输入摄影指导"
                 />
               </div>
             </div>
 
             <div className="cover-grid-row">
-              <div className="cover-form-group">
+              <div className="cover-field-group">
                 <label>制作团队 / 制片</label>
                 <input
                   type="text"
                   value={coverData.producer || ""}
                   onChange={(e) => setCoverData((p) => ({ ...p, producer: e.target.value }))}
+                  placeholder="输入制作团队"
                 />
               </div>
-              <div className="cover-form-group">
-                <label>版本号 / 日期</label>
-                <div style={{ display: "flex", gap: 8 }}>
+              <div className="cover-field-group">
+                <div className="cover-label-row">
+                  <label>版本 / 日期</label>
+                  <button type="button" className="cover-inline-action" onClick={handleTodayDate}>
+                    今天
+                  </button>
+                </div>
+                <div className="cover-inline-inputs">
                   <input
                     type="text"
-                    placeholder="版本号"
-                    value={coverData.version || "V1.0"}
+                    placeholder="V1.0"
+                    value={coverData.version || ""}
                     onChange={(e) => setCoverData((p) => ({ ...p, version: e.target.value }))}
-                    style={{ flex: 1 }}
+                    style={{ width: 76, flexShrink: 0 }}
                   />
                   <input
                     type="text"
-                    placeholder="日期"
-                    value={coverData.date || "2026/11/28"}
+                    placeholder="2026/12/02"
+                    value={coverData.date || ""}
                     onChange={(e) => setCoverData((p) => ({ ...p, date: e.target.value }))}
                     style={{ flex: 1 }}
                   />
@@ -587,34 +709,82 @@ function CoverSettingsModal({
               </div>
             </div>
 
-            <div className="cover-form-group">
-              <label>封面焦点画面 (从镜头选择)</label>
-              <div className="cover-shots-picker">
-                {project.shots.slice(0, 12).map((shot) => (
+            <div className="cover-field-group">
+              <div className="cover-label-row">
+                <label>封面主视觉画面（支持上传 / Ctrl+V 粘贴 / 从镜头挑选）</label>
+                <div className="cover-img-toolbar">
                   <button
-                    key={shot.id}
                     type="button"
-                    className={`shot-thumb ${coverData.heroImage === (shot.image || fallbackImages[0]) ? "selected" : ""}`}
-                    onClick={() => setCoverData((p) => ({ ...p, heroImage: shot.image || fallbackImages[0] }))}
+                    className="cover-inline-action"
+                    onClick={() => fileInputRef.current?.click()}
                   >
-                    <img src={shot.image || fallbackImages[0]} alt="" />
-                    <span>镜 {shot.no}</span>
+                    <UploadSimple weight="bold" /> 上传图片
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    className="cover-inline-action"
+                    onClick={() => {
+                      setCoverData((p) => ({ ...p, heroImage: defaultHero }));
+                      setImgHint("已恢复项目首帧图片");
+                    }}
+                  >
+                    恢复首帧
+                  </button>
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleCoverImageFile(file);
+                    e.target.value = "";
+                  }}
+                />
               </div>
+              {imgHint && <div className="cover-img-hint">{imgHint}</div>}
+              {selectableShots.length > 0 && (
+                <div className="cover-shots-picker">
+                  {selectableShots.map((shot) => {
+                    const thumbSrc = shot.image || fallbackImages[0];
+                    return (
+                      <button
+                        key={shot.id}
+                        type="button"
+                        className={`shot-thumb ${coverData.heroImage === thumbSrc ? "selected" : ""}`}
+                        onClick={() => {
+                          setCoverData((p) => ({ ...p, heroImage: thumbSrc }));
+                          setImgHint("");
+                        }}
+                        title={`选择第 ${shot.no} 镜作为封面主图`}
+                      >
+                        <img src={thumbSrc} alt="" />
+                        <span>镜 {shot.no}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
           <div className="cover-modal-preview">
-            <div className="cover-preview-label">实时效果预览 (A4 横向)</div>
+            <div className="cover-preview-header">
+              <div className="cover-preview-label">实时效果预览 · A4 横向 (1.414:1)</div>
+              <span className={`cover-status-pill ${coverData.enabled ? "on" : "off"}`}>
+                {coverData.enabled ? "已启用（导出第 1 页）" : "未启用"}
+              </span>
+            </div>
             <div className="cover-preview-canvas">
               <CoverView project={project} cover={coverData} />
             </div>
+            <p className="cover-preview-tip">提示：可直接在本窗口按 Ctrl+V 粘贴剪贴板图片作为封面主视觉</p>
           </div>
         </div>
 
         <footer className="cover-modal-footer">
-          <button type="button" className="round-btn cancel" onClick={onClose}>
+          <button type="button" className="pill-button" onClick={onClose}>
             取消
           </button>
           <button
@@ -625,7 +795,7 @@ function CoverSettingsModal({
               onClose();
             }}
           >
-            保存封面设置
+            <Check weight="bold" /> 保存封面设置
           </button>
         </footer>
       </div>
