@@ -8,7 +8,7 @@ import {
   Nut, PencilSimple, Play, Plus, Rows, ShareNetwork, SlidersHorizontal,
   SquaresFour, TextT, Trash, UploadSimple, UserPlus, UsersThree, X,
 } from "@phosphor-icons/react";
-import { ChangeEvent, DragEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, DragEvent, ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 
 type Shot = {
   id: string; no: number; scene: string; title: string; description: string;
@@ -63,9 +63,13 @@ const fallbackImages = [
 const flowTabs = ["分镜制作", "故事板", "拍摄计划", "拍摄通告"];
 
 function MediaStoryLogo({ className = "", size = 38 }: { className?: string; size?: number; dotColor?: string }) {
+  const uid = useId().replace(/:/g, "");
+  const bgId = `ms-bg-${uid}`;
+  const goldId = `ms-gold-${uid}`;
+  const glowId = `ms-glow-${uid}`;
   return (
     <svg
-      viewBox="0 0 100 100"
+      viewBox="0 0 512 512"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
@@ -73,20 +77,31 @@ function MediaStoryLogo({ className = "", size = 38 }: { className?: string; siz
       style={{ width: `${size}px`, height: `${size}px`, display: "block" }}
     >
       <defs>
-        <linearGradient id="msYellowBg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#FFCE20" />
-          <stop offset="100%" stopColor="#FFB300" />
+        <radialGradient id={bgId} cx="50%" cy="30%" r="75%">
+          <stop offset="0%" stopColor="#242B35" />
+          <stop offset="100%" stopColor="#0C0E12" />
+        </radialGradient>
+        <linearGradient id={goldId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFE066" />
+          <stop offset="50%" stopColor="#FFBE18" />
+          <stop offset="100%" stopColor="#F59E0B" />
         </linearGradient>
+        <filter id={glowId} x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="0" dy="6" stdDeviation="10" floodColor="#000000" floodOpacity="0.55" />
+        </filter>
       </defs>
-      <rect width="100" height="100" rx="26" fill="url(#msYellowBg)" />
-      <path
-        d="M 23 72 L 23 28 L 50 54 L 77 28 L 77 72"
-        fill="none"
-        stroke="#18181B"
-        strokeWidth="11"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <circle cx="256" cy="256" r="238" fill={`url(#${bgId})`} stroke="#2D343E" strokeWidth="6" />
+      <g filter={`url(#${glowId})`}>
+        <path
+          d="M 124 336 C 124 212, 168 152, 212 152 C 242 152, 253 192, 256 218 C 259 192, 270 152, 300 152 C 344 152, 388 212, 388 336"
+          fill="none"
+          stroke="#FFFFFF"
+          strokeWidth="46"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="256" cy="326" r="24" fill={`url(#${goldId})`} />
+      </g>
     </svg>
   );
 }
@@ -305,6 +320,7 @@ function formatProjectDate(isoStr?: string) {
   if (!isoStr) return "刚刚";
   try {
     const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return "刚刚";
     const m = String(d.getMonth() + 1).padStart(2, "0");
     const day = String(d.getDate()).padStart(2, "0");
     const h = String(d.getHours()).padStart(2, "0");
@@ -552,18 +568,22 @@ function CoverSettingsModal({
               </div>
               <div className="cover-form-group">
                 <label>版本号 / 日期</label>
-                <input
-                  type="text"
-                  value={`${coverData.version || "V1.0"} · ${coverData.date || "2026/11/28"}`}
-                  onChange={(e) => {
-                    const parts = e.target.value.split("·");
-                    setCoverData((p) => ({
-                      ...p,
-                      version: parts[0]?.trim() || "V1.0",
-                      date: parts[1]?.trim() || "2026/11/28",
-                    }));
-                  }}
-                />
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input
+                    type="text"
+                    placeholder="版本号"
+                    value={coverData.version || "V1.0"}
+                    onChange={(e) => setCoverData((p) => ({ ...p, version: e.target.value }))}
+                    style={{ flex: 1 }}
+                  />
+                  <input
+                    type="text"
+                    placeholder="日期"
+                    value={coverData.date || "2026/11/28"}
+                    onChange={(e) => setCoverData((p) => ({ ...p, date: e.target.value }))}
+                    style={{ flex: 1 }}
+                  />
+                </div>
               </div>
             </div>
 
@@ -681,6 +701,12 @@ export default function Home() {
   const [storyboardSettingsMenu, setStoryboardSettingsMenu] = useState(false);
   const [history, setHistory] = useState<Array<{ shots: Shot[]; columnSettings: ColumnSetting[] }>>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
+
+  // 重置撤销/重做状态
+  function resetHistory() {
+    setHistory([]);
+    setHistoryIndex(-1);
+  }
   const [selectedCells, setSelectedCells] = useState<Set<string>>(new Set());
   const [lastActiveCell, setLastActiveCell] = useState<{ shotId: string; colKey: string } | null>(null);
   const [showBatchInputModal, setShowBatchInputModal] = useState(false);
@@ -784,6 +810,7 @@ export default function Home() {
         if (pTab && ["分镜制作", "故事板", "拍摄计划", "拍摄通告"].includes(pTab)) {
           setTab(pTab);
         }
+        resetHistory();
         setWorkspace((prev) => ({ ...prev, activeProjectId: pId }));
         localStorage.setItem("mediastory-last-screen", s);
         localStorage.setItem("mediastory-last-project", pId);
@@ -969,24 +996,48 @@ export default function Home() {
       if (typeof window !== "undefined") {
         localStorage.removeItem("mediastory-key");
         sessionStorage.removeItem("mediastory-key");
+        document.cookie = "mediastory-key=; path=/; max-age=0";
       }
     } finally { setLoading(false); }
   }
 
-  async function persist(next: Workspace) {
-    setWorkspace(next); setSaveState("保存中…");
-    try {
-      const res = await fetch("/api/workspace", {
-        method: "PUT",
-        headers: { "content-type": "application/json", "x-access-key": accessKey },
-        body: JSON.stringify(next),
-      });
-      if (!res.ok) throw new Error();
-      setSaveState("已保存");
-    } catch { setSaveState("保存失败"); }
+  // 防抖 + 串行队列：避免频繁保存和并发覆盖
+  let persistTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingPromise: Promise<void> | null = null;
+
+  function persist(next: Workspace) {
+    if (persistTimer) clearTimeout(persistTimer);
+    const previous = workspace;
+    setWorkspace(next);
+    setSaveState("保存中…");
+    persistTimer = setTimeout(() => {
+      persistTimer = null;
+      pendingPromise = (async () => {
+        try {
+          const res = await fetch("/api/workspace", {
+            method: "PUT",
+            headers: { "content-type": "application/json", "x-access-key": accessKey },
+            body: JSON.stringify(next),
+          });
+          if (!res.ok) throw new Error("保存失败");
+          setSaveState("已保存");
+        } catch {
+          setSaveState("保存失败");
+          // 保存失败时回滚到之前的状态
+          setWorkspace(previous);
+        }
+      })();
+    }, 1000);
+    return pendingPromise;
   }
 
   function pushHistory(shots: Shot[], cols: ColumnSetting[]) {
+    if (historyIndex < 0) {
+      // 第一次操作：先保存初始快照，再保存当前操作
+      setHistory([{ shots: project?.shots ?? [], columnSettings: project?.columnSettings ?? columnSettings }, { shots, columnSettings: cols }]);
+      setHistoryIndex(1);
+      return;
+    }
     setHistory((prev) => {
       const upToCurrent = prev.slice(0, historyIndex + 1);
       return [...upToCurrent, { shots, columnSettings: cols }].slice(-30);
@@ -1911,7 +1962,7 @@ export default function Home() {
                   <label>网站图标 (Icon)</label>
                   <div className="account-field-val" style={{ display: "flex", alignItems: "center", gap: 10 }}>
                     <MediaStoryLogo size={32} />
-                    <span style={{ fontSize: 13, color: "#64748b" }}>黄色底几何 M 标志（统一版）</span>
+                    <span style={{ fontSize: 13, color: "#64748b" }}>黑金圆标 M 标志（统一版）</span>
                   </div>
                 </div>
               </div>
