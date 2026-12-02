@@ -2339,7 +2339,7 @@ export default function Home() {
           {projects.map((item) => (
             <article className="folder-card" key={item.id}>
               <button className="folder-open" onClick={() => openProject(item.id)}>
-                <StoryboardFolderVisual count={item.shots.length} />
+                <div className="folder-visual"><Folder weight="fill" /><span>{item.shots.length}</span></div>
                 <h3>{item.name}</h3>
                 <small>{formatProjectDate(item.createdAt)}</small>
               </button>
