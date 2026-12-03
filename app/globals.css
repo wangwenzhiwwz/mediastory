@@ -2949,3 +2949,36 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   font-weight: 700;
   color: #0f172a;
 }
+
+/* 2 Image + 2 Text-Only Template Badges & Thumbnails */
+.tpl-option-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tpl-kind-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  line-height: 1.3;
+}
+.tpl-kind-badge.with-img {
+  background: #eff6ff;
+  color: #2563eb;
+}
+.tpl-kind-badge.text-only {
+  background: #f1f5f9;
+  color: #475569;
+}
+.tpl-thumb-commercial span {
+  inset: 5px 6px 11px 6px !important;
+  background: #e2e8f0 !important;
+  border: 0 !important;
+  border-radius: 2px !important;
+}
+.tpl-thumb-editorial span {
+  inset: 0 21px 0 0 !important;
+  background: #ffbe18 !important;
+  border: 0 !important;
+}
