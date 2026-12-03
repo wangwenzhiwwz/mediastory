@@ -38,11 +38,22 @@ export type ProjectCover = {
   description?: string;
 };
 
+export type ShootPlan = {
+  id: string;
+  scene: string;
+  timeOfDay?: string;
+  interior?: string;
+  date?: string;
+  time?: string;
+  location?: string;
+};
+
 type Project = {
   id: string; name: string; client: string; format: string; dueDate: string;
   script: string; shots: Shot[]; createdAt?: string; notices?: Notice[];
   columnSettings?: ColumnSetting[];
   cover?: ProjectCover;
+  shootPlans?: ShootPlan[];
 };
 type Notice = {
   id: string; title: string; date: string; firstRoll: string; location: string;
@@ -1196,6 +1207,7 @@ export default function Home() {
   const [showAccountModal, setShowAccountModal] = useState(false);
   const [showCoverModal, setShowCoverModal] = useState(false);
   const [showScreeningModal, setShowScreeningModal] = useState(false);
+  const [planModalDraft, setPlanModalDraft] = useState<{ mode: "create" | "edit"; originalScene?: string; plan: ShootPlan } | null>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
   const [newProjectMenu, setNewProjectMenu] = useState(false);
@@ -1250,7 +1262,15 @@ export default function Home() {
   const totalDuration = useMemo(() => project?.shots.reduce((sum, s) => sum + Number(s.duration), 0) ?? 0, [project]);
   const sceneGroups = useMemo(() => {
     const groups = new Map<string, Shot[]>();
-    project?.shots.forEach((shot) => groups.set(shot.scene || "未规划镜头", [...(groups.get(shot.scene || "未规划镜头") || []), shot]));
+    project?.shootPlans?.forEach((plan) => {
+      if (plan.scene && !groups.has(plan.scene)) {
+        groups.set(plan.scene, []);
+      }
+    });
+    project?.shots.forEach((shot) => {
+      const key = shot.scene || "未规划镜头";
+      groups.set(key, [...(groups.get(key) || []), shot]);
+    });
     return [...groups.entries()];
   }, [project]);
   const storyboardPages = useMemo(() => chunk(project?.shots || [], 6), [project?.shots]);
@@ -2354,16 +2374,23 @@ export default function Home() {
     }
   }
 
-  function reorder(targetId?: string, targetScene?: string) {
-    if (!project || !dragId || dragId === targetId) return;
+  function reorder(targetId?: string, targetScene?: string, position?: "before" | "after", explicitSourceId?: string) {
+    const activeDrag = explicitSourceId || dragId;
+    if (!project || !activeDrag || activeDrag === targetId) return;
     const shots = [...project.shots];
-    const from = shots.findIndex((shot) => shot.id === dragId);
+    const from = shots.findIndex((shot) => shot.id === activeDrag);
     if (from < 0) return;
     const [moved] = shots.splice(from, 1);
     if (targetScene !== undefined) moved.scene = targetScene;
     if (targetId) {
       const newTargetIndex = shots.findIndex((shot) => shot.id === targetId);
-      const insertIndex = newTargetIndex < 0 ? shots.length : (from < newTargetIndex ? newTargetIndex + 1 : newTargetIndex);
+      const insertIndex = newTargetIndex < 0
+        ? shots.length
+        : position === "before"
+          ? newTargetIndex
+          : position === "after"
+            ? newTargetIndex + 1
+            : (from < newTargetIndex ? newTargetIndex + 1 : newTargetIndex);
       shots.splice(insertIndex, 0, moved);
     } else if (targetScene !== undefined) {
       const lastSceneIndex = shots.reduce((last, shot, index) => shot.scene === targetScene ? index : last, -1);
@@ -2561,6 +2588,179 @@ export default function Home() {
           imageFor={imageFor}
           onClose={() => setShowScreeningModal(false)}
         />
+      )}
+
+      {planModalDraft && project && (
+        <div className="modal-backdrop" onClick={() => setPlanModalDraft(null)}>
+          <section className="plan-modal-dialog" onClick={(e) => e.stopPropagation()}>
+            <header className="plan-modal-header">
+              <h2>{planModalDraft.mode === "create" ? "新建拍摄计划" : "编辑拍摄计划"}</h2>
+              <button type="button" className="close-btn" onClick={() => setPlanModalDraft(null)}><X /></button>
+            </header>
+            <div className="plan-modal-body">
+              <label className="plan-modal-field">
+                <span><i>*</i>拍摄场次</span>
+                <input
+                  type="text"
+                  autoFocus
+                  value={planModalDraft.plan.scene}
+                  onChange={(e) =>
+                    setPlanModalDraft({
+                      ...planModalDraft,
+                      plan: { ...planModalDraft.plan, scene: e.target.value },
+                    })
+                  }
+                  placeholder="请填写需要拍摄场次的编号或者名称"
+                />
+              </label>
+
+              <div className="plan-modal-grid">
+                <label className="plan-modal-field">
+                  <span>时段</span>
+                  <select
+                    value={planModalDraft.plan.timeOfDay || ""}
+                    onChange={(e) =>
+                      setPlanModalDraft({
+                        ...planModalDraft,
+                        plan: { ...planModalDraft.plan, timeOfDay: e.target.value },
+                      })
+                    }
+                  >
+                    <option value="">请选择</option>
+                    <option value="日">日</option>
+                    <option value="夜">夜</option>
+                    <option value="晨">晨</option>
+                    <option value="昏">昏</option>
+                    <option value="全天">全天</option>
+                  </select>
+                </label>
+
+                <label className="plan-modal-field">
+                  <span>内/外景</span>
+                  <select
+                    value={planModalDraft.plan.interior || ""}
+                    onChange={(e) =>
+                      setPlanModalDraft({
+                        ...planModalDraft,
+                        plan: { ...planModalDraft.plan, interior: e.target.value },
+                      })
+                    }
+                  >
+                    <option value="">请选择</option>
+                    <option value="内景">内景</option>
+                    <option value="外景">外景</option>
+                    <option value="内外景">内外景</option>
+                  </select>
+                </label>
+              </div>
+
+              <div className="plan-modal-grid">
+                <label className="plan-modal-field">
+                  <span>计划拍摄日期</span>
+                  <input
+                    type="date"
+                    value={planModalDraft.plan.date || ""}
+                    onChange={(e) =>
+                      setPlanModalDraft({
+                        ...planModalDraft,
+                        plan: { ...planModalDraft.plan, date: e.target.value },
+                      })
+                    }
+                  />
+                </label>
+
+                <label className="plan-modal-field">
+                  <span>计划拍摄时间</span>
+                  <input
+                    type="time"
+                    value={planModalDraft.plan.time || ""}
+                    onChange={(e) =>
+                      setPlanModalDraft({
+                        ...planModalDraft,
+                        plan: { ...planModalDraft.plan, time: e.target.value },
+                      })
+                    }
+                  />
+                </label>
+              </div>
+
+              <label className="plan-modal-field">
+                <span>拍摄地点</span>
+                <input
+                  type="text"
+                  value={planModalDraft.plan.location || ""}
+                  onChange={(e) =>
+                    setPlanModalDraft({
+                      ...planModalDraft,
+                      plan: { ...planModalDraft.plan, location: e.target.value },
+                    })
+                  }
+                  placeholder="请填写地址"
+                />
+              </label>
+            </div>
+
+            <footer className="plan-modal-footer">
+              {planModalDraft.mode === "edit" && (
+                <button
+                  type="button"
+                  className="plan-delete-btn"
+                  onClick={() => {
+                    const targetScene = planModalDraft.originalScene || planModalDraft.plan.scene;
+                    const nextPlans = (project.shootPlans || []).filter((p) => p.scene !== targetScene);
+                    const nextShots = project.shots.map((s) => (s.scene === targetScene ? { ...s, scene: "" } : s));
+                    updateProject({ shootPlans: nextPlans, shots: nextShots });
+                    setPlanModalDraft(null);
+                    setToast(`已删除拍摄计划“${targetScene}”`);
+                  }}
+                >
+                  删除场次
+                </button>
+              )}
+              <div style={{ display: "flex", gap: 10, marginLeft: "auto" }}>
+                <button
+                  type="button"
+                  className="yellow-btn plan-submit-btn"
+                  onClick={() => {
+                    const sceneName = planModalDraft.plan.scene.trim();
+                    if (!sceneName) {
+                      setToast("请填写拍摄场次");
+                      return;
+                    }
+                    const existingPlans = [...(project.shootPlans || [])];
+                    if (planModalDraft.mode === "create") {
+                      if (!existingPlans.some((p) => p.scene === sceneName)) {
+                        existingPlans.push({ ...planModalDraft.plan, scene: sceneName });
+                      }
+                      updateProject({ shootPlans: existingPlans });
+                      setToast(`已创建拍摄计划“${sceneName}”`);
+                    } else {
+                      const oldScene = planModalDraft.originalScene || sceneName;
+                      const idx = existingPlans.findIndex((p) => p.scene === oldScene);
+                      const updatedPlan = { ...planModalDraft.plan, scene: sceneName };
+                      if (idx >= 0) {
+                        existingPlans[idx] = updatedPlan;
+                      } else {
+                        existingPlans.push(updatedPlan);
+                      }
+                      const nextShots = oldScene !== sceneName
+                        ? project.shots.map((s) => (s.scene === oldScene ? { ...s, scene: sceneName } : s))
+                        : project.shots;
+                      updateProject({ shootPlans: existingPlans, shots: nextShots });
+                      setToast(`已更新拍摄计划“${sceneName}”`);
+                    }
+                    setPlanModalDraft(null);
+                  }}
+                >
+                  {planModalDraft.mode === "create" ? "创建" : "保存"}
+                </button>
+                <button type="button" className="plan-cancel-btn" onClick={() => setPlanModalDraft(null)}>
+                  取消
+                </button>
+              </div>
+            </footer>
+          </section>
+        </div>
       )}
 
       {showTemplatesLibraryModal && (
@@ -3897,70 +4097,201 @@ export default function Home() {
 
       {tab === "拍摄计划" && (
         <section className="flow-page soft-bg">
-          <div className="page-toolbar"><div><h1>制定拍摄计划 <button className="help-dot">?</button></h1><button className="yellow-btn" onClick={() => setToast("已根据场景整理镜头")}><Plus /> 新建拍摄计划</button><span className="quick-hint">可拖动排序，也可拖到其他场景</span></div><button className="pill-button"><SquaresFour /> 显示设置</button></div>
+          <div className="page-toolbar">
+            <div>
+              <h1>制定拍摄计划 <button className="help-dot">?</button></h1>
+              <button
+                className="yellow-btn"
+                onClick={() =>
+                  setPlanModalDraft({
+                    mode: "create",
+                    plan: {
+                      id: uid("plan"),
+                      scene: "",
+                      timeOfDay: "",
+                      interior: "",
+                      date: project.dueDate || "",
+                      time: "",
+                      location: "",
+                    },
+                  })
+                }
+              >
+                <Plus weight="bold" /> 新建拍摄计划
+              </button>
+              <span className="quick-hint">直接拖动卡片即可排序，或跨场次拖入其他拍摄计划</span>
+            </div>
+            <button className="pill-button"><SquaresFour /> 显示设置</button>
+          </div>
           <div className="plan-board">
-            {!sceneGroups.length && <article className="plan-column unplanned"><div className="plan-empty"><ImageSquare /><b>新建镜头后可在这里安排拍摄</b></div></article>}
-            {sceneGroups.map(([scene, shots]) => <article
-              className={`plan-column ${dropTargetId === `scene:${scene}` ? "is-drop-target" : ""}`}
-              key={scene}
-              onDragOver={(e) => {
-                e.preventDefault();
-                e.dataTransfer.dropEffect = "move";
-                if (dragId && dropTargetId !== `scene:${scene}`) setDropTargetId(`scene:${scene}`);
-              }}
-              onDragLeave={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                if (
-                  e.clientX < rect.left ||
-                  e.clientX >= rect.right ||
-                  e.clientY < rect.top ||
-                  e.clientY >= rect.bottom
-                ) {
-                  if (dropTargetId === `scene:${scene}`) setDropTargetId("");
-                }
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                reorder(undefined, scene === "未规划镜头" ? "" : scene);
-              }}
-            ><header><div><h2>{scene}</h2><p><Clock /> {project.dueDate} · {shots.reduce((sum, s) => sum + s.duration, 0)} 秒</p></div><span>{shots.length}</span><button title="编辑场景名称"><PencilSimple /></button></header><div className="plan-list">{shots.map((shot) => <div
-              className={`plan-shot ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`}
-              key={shot.id}
-              onDragOver={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                e.dataTransfer.dropEffect = "move";
-                if (dragId && dragId !== shot.id && dropTargetId !== shot.id) setDropTargetId(shot.id);
-              }}
-              onDragLeave={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                if (
-                  e.clientX < rect.left ||
-                  e.clientX >= rect.right ||
-                  e.clientY < rect.top ||
-                  e.clientY >= rect.bottom
-                ) {
-                  if (dropTargetId === shot.id) setDropTargetId("");
-                }
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                const activeDragId = dragId || e.dataTransfer.getData("text/plain");
-                if (activeDragId && activeDragId !== shot.id) {
-                  reorder(shot.id, scene === "未规划镜头" ? "" : scene);
-                } else {
-                  endShotDrag();
-                }
-              }}
-            ><button
-                type="button"
-                className="plan-drag-handle"
-                draggable
-                onDragStart={(e) => startShotDrag(e, shot.id)}
-                onDragEnd={endShotDrag}
-                title="拖动排序或移动到其他场景"
-              ><DotsSixVertical /></button><input type="checkbox" checked={shot.status === "已完成"} onChange={(e) => updateShot(shot.id, { status: e.target.checked ? "已完成" : "待拍摄" })} /><img src={imageFor(shot)} alt="" /><div><small>镜头 {shot.no}</small><b>{shot.description || "暂无内容"}</b></div><button className="plan-edit-button" title="编辑镜头" onClick={() => setEditingShot(shot.id)}><PencilSimple /></button></div>)}</div></article>)}
+            {!sceneGroups.length && (
+              <article className="plan-column unplanned">
+                <div className="plan-empty">
+                  <ImageSquare />
+                  <b>点击左上角「新建拍摄计划」或先添加分镜镜头</b>
+                </div>
+              </article>
+            )}
+            {sceneGroups.map(([scene, shots]) => {
+              const planMeta = project.shootPlans?.find((p) => p.scene === scene);
+              const metaParts = [
+                planMeta?.timeOfDay,
+                planMeta?.interior,
+                planMeta?.date || project.dueDate,
+                planMeta?.time,
+                planMeta?.location,
+              ].filter(Boolean);
+              return (
+                <article
+                  className={`plan-column ${scene === "未规划镜头" ? "unplanned" : ""} ${dropTargetId === `scene:${scene}` ? "is-drop-target" : ""}`}
+                  key={scene}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+                    if (dragId && dropTargetId !== `scene:${scene}`) setDropTargetId(`scene:${scene}`);
+                  }}
+                  onDragLeave={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    if (
+                      e.clientX < rect.left ||
+                      e.clientX >= rect.right ||
+                      e.clientY < rect.top ||
+                      e.clientY >= rect.bottom
+                    ) {
+                      if (dropTargetId === `scene:${scene}`) setDropTargetId("");
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const activeDragId = dragId || e.dataTransfer.getData("text/plain");
+                    if (activeDragId) {
+                      reorder(undefined, scene === "未规划镜头" ? "" : scene, undefined, activeDragId);
+                    } else {
+                      endShotDrag();
+                    }
+                  }}
+                >
+                  <header>
+                    <div>
+                      <h2>{scene}</h2>
+                      <p>
+                        <Clock /> {metaParts.join(" · ")} · {shots.reduce((sum, s) => sum + Number(s.duration || 0), 0)} 秒
+                      </p>
+                    </div>
+                    <span>{shots.length}</span>
+                    {scene !== "未规划镜头" && (
+                      <button
+                        type="button"
+                        title="编辑拍摄计划"
+                        onClick={() =>
+                          setPlanModalDraft({
+                            mode: "edit",
+                            originalScene: scene,
+                            plan: planMeta
+                              ? { ...planMeta }
+                              : {
+                                  id: uid("plan"),
+                                  scene,
+                                  timeOfDay: "",
+                                  interior: "",
+                                  date: project.dueDate || "",
+                                  time: "",
+                                  location: "",
+                                },
+                          })
+                        }
+                      >
+                        <PencilSimple />
+                      </button>
+                    )}
+                  </header>
+                  <div className="plan-list">
+                    {!shots.length && (
+                      <div className="plan-drop-empty">
+                        <span>将其他场次的镜头拖放到此处</span>
+                      </div>
+                    )}
+                    {shots.map((shot) => (
+                      <div
+                        className={`plan-shot ${dragId === shot.id ? "is-dragging" : ""} ${
+                          dropTargetId === shot.id
+                            ? dropPosition === "before"
+                              ? "is-drop-before"
+                              : "is-drop-after"
+                            : ""
+                        }`}
+                        key={shot.id}
+                        draggable
+                        onDragStart={(e) => startShotDrag(e, shot.id)}
+                        onDragEnd={endShotDrag}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          e.dataTransfer.dropEffect = "move";
+                          if (!dragId || dragId === shot.id) return;
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const pos: "before" | "after" = e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+                          if (dropTargetId !== shot.id) setDropTargetId(shot.id);
+                          if (dropPosition !== pos) setDropPosition(pos);
+                        }}
+                        onDragLeave={(e) => {
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          if (
+                            e.clientX < rect.left ||
+                            e.clientX >= rect.right ||
+                            e.clientY < rect.top ||
+                            e.clientY >= rect.bottom
+                          ) {
+                            if (dropTargetId === shot.id) {
+                              setDropTargetId("");
+                              setDropPosition(null);
+                            }
+                          }
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          const activeDragId = dragId || e.dataTransfer.getData("text/plain");
+                          if (activeDragId && activeDragId !== shot.id) {
+                            reorder(shot.id, scene === "未规划镜头" ? "" : scene, dropPosition || "after", activeDragId);
+                          } else {
+                            endShotDrag();
+                          }
+                        }}
+                      >
+                        <span className="plan-drag-handle" title="拖动排序或移动到其他场次">
+                          <DotsSixVertical />
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={shot.status === "已完成"}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onChange={(e) => updateShot(shot.id, { status: e.target.checked ? "已完成" : "待拍摄" })}
+                        />
+                        <img src={imageFor(shot)} alt="" draggable={false} />
+                        <div className="plan-shot-info" onClick={() => setEditingShot(shot.id)}>
+                          <small>
+                            镜头 {shot.no}
+                            {shot.shotSize ? ` · ${shot.shotSize}` : ""}
+                            {shot.duration ? ` · ${shot.duration}s` : ""}
+                          </small>
+                          <b>{shot.description || "暂无内容"}</b>
+                        </div>
+                        <button
+                          type="button"
+                          className="plan-edit-button"
+                          title="编辑镜头"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={() => setEditingShot(shot.id)}
+                        >
+                          <PencilSimple />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </section>
       )}

@@ -3568,3 +3568,174 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 .screening-thumb.active .screening-thumb-meta b {
   color: #ffbe18;
 }
+
+/* =========================================================================
+   New/Edit Shooting Plan Modal & Enhanced Plan Drag-and-Drop
+   ========================================================================= */
+.plan-modal-dialog {
+  width: min(500px, calc(100vw - 32px));
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  animation: modalScaleUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.plan-modal-header {
+  padding: 20px 24px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.plan-modal-header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.plan-modal-header .close-btn {
+  border: 0;
+  background: transparent;
+  color: #1e293b;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+}
+.plan-modal-header .close-btn:hover {
+  background: #f1f5f9;
+}
+.plan-modal-body {
+  padding: 12px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.plan-modal-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.plan-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.plan-modal-field span {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+.plan-modal-field span i {
+  font-style: normal;
+  color: #ef4444;
+  margin-right: 3px;
+}
+.plan-modal-field input,
+.plan-modal-field select {
+  height: 40px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: #0f172a;
+  background: #ffffff;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.plan-modal-field input:focus,
+.plan-modal-field select:focus {
+  border-color: #ffbe18;
+  box-shadow: 0 0 0 3px rgba(255, 190, 24, 0.2);
+}
+.plan-modal-field input::placeholder {
+  color: #cbd5e1;
+}
+.plan-modal-footer {
+  padding: 8px 24px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.plan-submit-btn {
+  min-width: 96px;
+  height: 40px !important;
+  border-radius: 8px !important;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.plan-cancel-btn {
+  min-width: 96px;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.plan-cancel-btn:hover {
+  background: #f8fafc;
+}
+.plan-delete-btn {
+  border: 1px solid #fee2e2;
+  background: #fef2f2;
+  color: #dc2626;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.plan-delete-btn:hover {
+  background: #fee2e2;
+}
+
+/* Enhanced Plan Card Drag & Drop */
+.plan-shot {
+  cursor: grab;
+  user-select: none;
+  background: #ffffff;
+  transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s, opacity 0.15s, background 0.15s;
+}
+.plan-shot:active {
+  cursor: grabbing;
+}
+.plan-shot.is-dragging {
+  opacity: 0.42 !important;
+  transform: scale(0.98);
+  background: #fffbeb !important;
+}
+.plan-shot.is-drop-before {
+  box-shadow: inset 0 3px 0 #ffbe18 !important;
+  background: #fffdf5 !important;
+}
+.plan-shot.is-drop-after {
+  box-shadow: inset 0 -3px 0 #ffbe18 !important;
+  background: #fffdf5 !important;
+}
+.plan-shot-info {
+  cursor: pointer;
+  min-width: 0;
+}
+.plan-column.is-drop-target {
+  border-color: #ffbe18 !important;
+  background: #fffdf7 !important;
+  box-shadow: 0 0 0 4px rgba(255, 190, 24, 0.16) !important;
+}
+.plan-drop-empty {
+  height: 110px;
+  border: 2px dashed #e2e8f0;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  color: #94a3b8;
+  font-size: 12px;
+}
