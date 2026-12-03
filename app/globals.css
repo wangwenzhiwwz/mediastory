@@ -4169,3 +4169,74 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   aspect-ratio: auto !important;
   background: #0a0c10 !important;
 }
+
+/* =========================================================================
+   Single Scrollbar Shell, Visible Select-All Checkbox & Smooth Column Resize
+   ========================================================================= */
+.project-shell {
+  height: 100vh !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+}
+.project-header {
+  flex-shrink: 0 !important;
+}
+.flow-page {
+  flex: 1 !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+}
+.shot-table {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+}
+.table-head,
+.shot-row {
+  min-width: max-content;
+  width: 100%;
+}
+
+/* Fix header select-all checkbox stretched by .table-head span */
+.table-head > span {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border-right: 1px dashed #e2e8f0;
+  user-select: none;
+  text-align: center;
+}
+.head-select-all-btn {
+  border-right: 1px dashed #e2e8f0 !important;
+}
+.head-select-all-btn .circle-checkbox {
+  width: 16px !important;
+  height: 16px !important;
+  padding: 0 !important;
+  border: 1.5px solid #94a3b8 !important;
+  border-radius: 50% !important;
+  display: grid !important;
+  place-items: center !important;
+  flex-shrink: 0;
+}
+.head-select-all-btn .circle-checkbox.checked {
+  border-color: #ffbe18 !important;
+}
+.row-select-btn {
+  opacity: 0.72 !important;
+  transition: opacity 0.15s;
+}
+.shot-row:hover .row-select-btn,
+.row-select-btn.is-active {
+  opacity: 1 !important;
+}
+.row-select-btn .circle-checkbox {
+  border-color: #94a3b8;
+}
+.row-select-btn .circle-checkbox.checked {
+  border-color: #ffbe18;
+}

@@ -1507,11 +1507,8 @@ export default function Home() {
   } as React.CSSProperties), [activeAspect.cssRatio, sbImageFit, sbTextAlign, sbFontSize]);
 
   const tableTemplate = useMemo(() => {
-    const colWidths = visibleColumnSettings.map((column) => {
-      if (column.key === "content") return `minmax(${column.width || 240}px, 1fr)`;
-      return `${column.width}px`;
-    });
-    return ["44px", "28px", "46px", ...colWidths, "44px"].join(" ");
+    const colWidths = visibleColumnSettings.map((column) => `${Math.max(56, column.width || 140)}px`);
+    return ["44px", "36px", "48px", ...colWidths, "44px"].join(" ");
   }, [visibleColumnSettings]);
 
   function syncRouteState(
@@ -1892,7 +1889,8 @@ export default function Home() {
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
-    const startW = initialWidth || (colKey === "image" ? 240 : 120);
+    const measuredW = e.currentTarget.parentElement?.getBoundingClientRect().width;
+    const startW = Math.round(measuredW || initialWidth || (colKey === "image" ? 240 : 120));
     setResizingColKey(colKey);
     if (typeof document !== "undefined") {
       document.body.classList.add("is-resizing-col");
@@ -1903,7 +1901,7 @@ export default function Home() {
     const onMouseMove = (moveEvent: MouseEvent) => {
       moveEvent.preventDefault();
       const deltaX = moveEvent.clientX - startX;
-      const minW = colKey === "image" ? 140 : 40;
+      const minW = colKey === "image" ? 140 : 56;
       const nextW = Math.max(minW, Math.round(startW + deltaX));
       currentW = nextW;
       setColumnSettings((prev) =>
@@ -3598,7 +3596,6 @@ export default function Home() {
           >
             <UserWAvatar size={30} />
           </button>
-          <button className="round-button"><Bell /></button>
           <div className="menu-anchor">
             <button
               className="round-button"
@@ -3700,7 +3697,7 @@ export default function Home() {
           ) : (
             <div className="page-toolbar">
               <div>
-                <h1>制作分镜 <button className="help-dot">?</button></h1>
+                <h1>制作分镜</h1>
                 <div className="menu-anchor">
                   <button className="yellow-btn" onClick={() => setNewMenu(!newMenu)}>
                     <Plus weight="bold" /> 新建 <CaretDown />
@@ -3717,13 +3714,9 @@ export default function Home() {
                     </div>
                   )}
                 </div>
-                <span className="quick-hint">图片位支持点击上传、拖入或 Ctrl+V 粘贴　Alt+N 新建镜头</span>
               </div>
               <div>
                 <span className="save-indicator"><Check weight="bold" /> {saveState}</span>
-                <button className="pill-button" onClick={() => projectExcelInputRef.current?.click()} title="导入 Excel (.xlsx) 或 CSV 表格">
-                  <FileArrowDown /> 导入Excel
-                </button>
                 <button
                   className="pill-button"
                   onClick={() => {
