@@ -929,6 +929,14 @@ function ScreeningPlayerModal({
   };
 
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
+
+  useEffect(() => {
     wakeControls();
     return () => {
       if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
