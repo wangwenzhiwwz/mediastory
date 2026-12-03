@@ -21,7 +21,7 @@ type ColumnSetting = {
   key: string; label: string; width: number; visible: boolean; custom?: boolean;
 };
 type ColumnTemplate = { id: string; name: string; columns: ColumnSetting[] };
-export type CoverTemplateType = "commercial" | "cinematic" | "classic" | "editorial";
+export type CoverTemplateType = "commercial" | "typographic" | "classic" | "editorial" | "cinematic";
 
 export type ProjectCover = {
   enabled: boolean;
@@ -144,41 +144,41 @@ function BrandLogoDisplay({ logo, className = "", height = 24, invert = false }:
 }
 
 function CoverView({ project, cover }: { project: Project; cover?: ProjectCover }) {
-  const t = cover?.template || "commercial";
+  const rawTemplate = cover?.template || "commercial";
+  const t = rawTemplate === "cinematic" ? "typographic" : rawTemplate;
   const title = cover?.title || project.name || "未命名脚本";
   const subtitle = cover?.subtitle || "短视频与广告创意脚本 · 分镜故事板";
   const client = cover?.client || project.client || "ulefone";
   const director = cover?.director || "王文志";
   const dop = cover?.dop || "待定";
   const producer = cover?.producer || "MediaStory Studio";
-  const date = cover?.date || (project.createdAt ? formatProjectDate(project.createdAt).replace("创建 ", "") : "2026/11/28");
+  const date = cover?.date || (project.createdAt ? formatProjectDate(project.createdAt).replace("创建 ", "") : "2026/12/03");
   const version = cover?.version || "V1.0";
-  const heroImage = cover?.heroImage || (project.shots[0] ? (project.shots[0].image || fallbackImages[0]) : fallbackImages[0]);
   const format = project.format || "16:9";
+  const totalSec = project.shots.reduce((sum, s) => sum + Number(s.duration || 0), 0);
 
-  if (t === "cinematic") {
+  if (t === "typographic") {
     return (
-      <div className="cover-card-view cover-view-cinematic">
-        <div className="cover-cine-top">
-          <div className="cover-cine-brand">
-            <BrandLogoDisplay logo={client} height={26} invert={true} />
+      <div className="cover-card-view cover-type-centered">
+        <div className="cover-type-centered-frame">
+          <div className="cover-type-centered-top">
+            <BrandLogoDisplay logo={client} height={22} />
+            <span className="cover-type-kicker">STORYBOARD · {version}</span>
           </div>
-          <span className="cover-cine-gold-tag">OFFICIAL STORYBOARD</span>
-        </div>
-        <div className="cover-cine-hero-wrap">
-          <img src={heroImage} alt="" />
-          <div className="cover-cine-hero-overlay">
-            <h1 className="cover-cine-title">{title}</h1>
-            <p className="cover-cine-sub">{subtitle}</p>
+          <div className="cover-type-centered-body">
+            <span className="cover-type-eyebrow">CREATIVE SCRIPT &amp; SHOT LIST</span>
+            <h1 className="cover-type-centered-title">{title}</h1>
+            <div className="cover-type-rule" />
+            <p className="cover-type-centered-sub">{subtitle}</p>
+            {cover?.description && <p className="cover-type-centered-desc">{cover.description}</p>}
           </div>
-        </div>
-        <div className="cover-cine-footer">
-          <div className="cover-cine-credits">
-            <span>DIRECTOR: <b>{director}</b></span>
-            <span>D.O.P.: <b>{dop}</b></span>
-            <span>PRODUCER: <b>{producer}</b></span>
+          <div className="cover-type-centered-footer">
+            <span>导演 <b>{director}</b></span>
+            <span>摄影 <b>{dop}</b></span>
+            <span>制片 <b>{producer}</b></span>
+            <span>规格 <b>{format} · {project.shots.length}镜 · {totalSec}秒</b></span>
+            <span>日期 <b>{date}</b></span>
           </div>
-          <div>{date} · {version} · {format}</div>
         </div>
       </div>
     );
@@ -186,34 +186,33 @@ function CoverView({ project, cover }: { project: Project; cover?: ProjectCover 
 
   if (t === "classic") {
     return (
-      <div className="cover-card-view cover-view-classic">
+      <div className="cover-card-view cover-type-classic">
         <div className="cover-clas-header">
           <div>
             <h1>STORYBOARD SCRIPT</h1>
-            <small style={{ color: "#64748b", fontSize: 11 }}>PRODUCTION CODE: {project.id.replace(/^project-/i, "").toUpperCase().slice(0, 14)}</small>
+            <small style={{ color: "#64748b", fontSize: 11 }}>
+              PRODUCTION CODE: {project.id.replace(/^project-/i, "").toUpperCase().slice(0, 14)}
+            </small>
           </div>
           <BrandLogoDisplay logo={client} height={24} />
         </div>
-        <div className="cover-clas-grid">
+        <div className="cover-type-classic-body">
           <table className="cover-clas-table">
             <tbody>
-              <tr><th>项目名称</th><td><b>{title}</b></td></tr>
-              <tr><th>客户/品牌</th><td>{client}</td></tr>
-              <tr><th>副标题</th><td>{subtitle}</td></tr>
-              <tr><th>导演</th><td>{director}</td></tr>
-              <tr><th>摄影指导</th><td>{dop}</td></tr>
-              <tr><th>制作团队</th><td>{producer}</td></tr>
-              <tr><th>画幅比例</th><td>{format}</td></tr>
-              <tr><th>版本/日期</th><td>{version} / {date}</td></tr>
+              <tr><th>项目名称</th><td><b>{title}</b></td><th>客户 / 品牌</th><td>{client}</td></tr>
+              <tr><th>副标题</th><td colSpan={3}>{subtitle}</td></tr>
+              <tr><th>导演</th><td>{director}</td><th>摄影指导</th><td>{dop}</td></tr>
+              <tr><th>制作团队</th><td>{producer}</td><th>画幅 / 镜头</th><td>{format} · {project.shots.length} 镜 ({totalSec} 秒)</td></tr>
+              <tr><th>版本</th><td>{version}</td><th>日期</th><td>{date}</td></tr>
+              {cover?.description && (
+                <tr><th>创意阐述</th><td colSpan={3} className="cover-clas-desc-cell">{cover.description}</td></tr>
+              )}
             </tbody>
           </table>
-          <div className="cover-clas-hero">
-            <img src={heroImage} alt="" />
-          </div>
         </div>
         <div className="cover-clas-footer">
           <span>CONFIDENTIAL · FOR PRODUCTION CREW ONLY</span>
-          <span>{project.name} · 镜头总数: {project.shots.length}</span>
+          <span>{project.name} · {version}</span>
         </div>
       </div>
     );
@@ -221,53 +220,53 @@ function CoverView({ project, cover }: { project: Project; cover?: ProjectCover 
 
   if (t === "editorial") {
     return (
-      <div className="cover-card-view cover-view-editorial">
-        <div className="cover-edit-left">
-          <img src={heroImage} alt="" />
+      <div className="cover-card-view cover-type-split">
+        <div className="cover-split-top">
+          <BrandLogoDisplay logo={client} height={22} />
+          <span className="cover-split-tag">STORYBOARD / {version}</span>
         </div>
-        <div className="cover-edit-right">
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span className="cover-edit-tag">STORYBOARD</span>
-              <BrandLogoDisplay logo={client} height={22} />
-            </div>
-            <h1 className="cover-edit-title">{title}</h1>
-            <p className="cover-edit-desc">{subtitle}</p>
-            {cover?.description && <p className="cover-edit-desc" style={{ marginTop: 8 }}>{cover.description}</p>}
+        <div className="cover-split-main">
+          <div className="cover-split-left">
+            <span className="cover-split-num">01</span>
+            <h1 className="cover-split-title">{title}</h1>
+            <p className="cover-split-sub">{subtitle}</p>
           </div>
-          <div className="cover-edit-meta">
-            <div>
-              <div style={{ color: "#94a3b8", fontSize: 10 }}>DIRECTOR / D.O.P.</div>
-              <div>{director} / {dop}</div>
+          <div className="cover-split-right">
+            <div className="cover-split-brief">
+              <label>PROJECT BRIEF / 创意说明</label>
+              <p>{cover?.description || "本分镜脚本用于前期创意沟通、现场拍摄调度及后期剪辑参考，请各部门按镜号与时长标准执行。"}</p>
             </div>
-            <div>
-              <div style={{ color: "#94a3b8", fontSize: 10 }}>CLIENT</div>
-              <div>{client}</div>
-            </div>
-            <div>
-              <div style={{ color: "#94a3b8", fontSize: 10 }}>DATE / VER</div>
-              <div>{date} {version}</div>
+            <div className="cover-split-specs">
+              <div><label>客户 / 品牌</label><span>{client}</span></div>
+              <div><label>画幅与规模</label><span>{format} · {project.shots.length} 镜 / {totalSec} 秒</span></div>
             </div>
           </div>
+        </div>
+        <div className="cover-split-footer">
+          <div><label>DIRECTOR</label><span>{director}</span></div>
+          <div><label>D.O.P.</label><span>{dop}</span></div>
+          <div><label>PRODUCER</label><span>{producer}</span></div>
+          <div><label>DATE / VERSION</label><span>{date} · {version}</span></div>
         </div>
       </div>
     );
   }
 
-  // Default: Commercial (商业广告极简)
+  // Default: Commercial (瑞士极简排版)
   return (
-    <div className="cover-card-view cover-view-commercial">
-      <div className="cover-comm-top">
+    <div className="cover-card-view cover-type-swiss">
+      <div className="cover-swiss-top">
         <BrandLogoDisplay logo={client} height={24} />
-        <span className="cover-comm-badge">TVC / COMMERCIAL STORYBOARD</span>
+        <span className="cover-comm-badge">STORYBOARD · {format} · {version}</span>
       </div>
-      <div className="cover-comm-hero-wrap">
-        <img src={heroImage} alt="" />
-      </div>
-      <div className="cover-comm-titles">
-        <h1 className="cover-comm-title">{title}</h1>
-        <p className="cover-comm-subtitle">{subtitle}</p>
-        {cover?.description && <p className="cover-comm-desc">{cover.description}</p>}
+      <div className="cover-swiss-center">
+        <div className="cover-swiss-accent" />
+        <div className="cover-swiss-text">
+          <span className="cover-swiss-kicker">PRODUCTION STORYBOARD</span>
+          <h1 className="cover-swiss-title">{title}</h1>
+          <p className="cover-swiss-subtitle">{subtitle}</p>
+          {cover?.description && <p className="cover-swiss-desc">{cover.description}</p>}
+        </div>
       </div>
       <div className="cover-comm-footer">
         <div className="cover-comm-item"><label>客户 / 品牌</label><span>{client}</span></div>
@@ -441,58 +440,24 @@ function CoverSettingsModal({
     producer: "MediaStory Studio",
     date: project.createdAt ? formatProjectDate(project.createdAt).replace("创建 ", "") : "2026/12/03",
     version: "V1.0",
-    heroImage: project.shots.find((s) => s.image)?.image || fallbackImages[0],
   });
 
-  const current = project.cover ? { ...buildDefaultCover(), ...project.cover } : buildDefaultCover();
+  const rawCurrent = project.cover ? { ...buildDefaultCover(), ...project.cover } : buildDefaultCover();
+  const current: ProjectCover = {
+    ...rawCurrent,
+    template: rawCurrent.template === "cinematic" ? "typographic" : rawCurrent.template,
+  };
   const [coverData, setCoverData] = useState<ProjectCover>({ ...current, enabled: current.enabled ?? true });
-  const coverImageInputRef = useRef<HTMLInputElement>(null);
 
   const templates: { key: CoverTemplateType; name: string; desc: string }[] = [
-    { key: "commercial", name: "商业广告极简", desc: "TVC标准卡片，16:9主视觉与四维信息" },
-    { key: "cinematic", name: "电影大片视觉", desc: "深色沉浸黑金质感，宽幅海报背景" },
-    { key: "classic", name: "经典分镜封面", desc: "工业标准档案封皮，参数网格表格" },
-    { key: "editorial", name: "现代画报封面", desc: "双栏画报排版，左侧整版视觉海报" },
+    { key: "commercial", name: "瑞士极简排版", desc: "纯白留白，左侧金线大标题与四栏信息" },
+    { key: "typographic", name: "居中纯字画报", desc: "居中对称排版，极简线框与优雅留白" },
+    { key: "classic", name: "标准制片档案", desc: "工业级分镜封皮，清晰参数网格表格" },
+    { key: "editorial", name: "现代双栏纯字", desc: "左大字号序号标题，右创意阐述与规格" },
   ];
 
-  const handleCoverImageFile = (file: File) => {
-    if (!file.type.startsWith("image/")) return;
-    if (file.size > 8_000_000) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxW = 1600;
-        const scale = img.width > maxW ? maxW / img.width : 1;
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          setCoverData((p) => ({ ...p, heroImage: canvas.toDataURL("image/jpeg", 0.88) }));
-        } else {
-          setCoverData((p) => ({ ...p, heroImage: String(reader.result) }));
-        }
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
-  };
-
   return (
-    <div
-      className="modal-backdrop"
-      onClick={onClose}
-      onPaste={(e) => {
-        const item = [...(e.clipboardData?.items || [])].find((it) => it.type.startsWith("image/"));
-        const file = item?.getAsFile();
-        if (file) {
-          e.preventDefault();
-          handleCoverImageFile(file);
-        }
-      }}
-    >
+    <div className="modal-backdrop" onClick={onClose}>
       <div className="cover-modal-dialog" onClick={(e) => e.stopPropagation()}>
         <header className="cover-modal-header">
           <div>
@@ -500,7 +465,7 @@ function CoverSettingsModal({
               <FilmSlate weight="duotone" style={{ color: "#f59e0b" }} />
               脚本封面设置
             </h2>
-            <p>自定义项目分镜脚本封面，支持自由切换 4 套固定模板、上传/粘贴焦点图，导出 PDF 时自动作为第 1 页</p>
+            <p>极简纯文字排版封面，4 套白底版式自由切换，导出与打印预览自动作为第 1 页</p>
           </div>
           <button type="button" className="close-btn" onClick={onClose} title="关闭"><X /></button>
         </header>
@@ -657,50 +622,6 @@ function CoverSettingsModal({
               </div>
             </div>
 
-            <div className="cover-field-group">
-              <div className="cover-hero-label-row">
-                <label>封面焦点画面（支持上传、Ctrl+V 粘贴或从分镜选取）</label>
-                <div className="cover-img-actions">
-                  <button type="button" onClick={() => coverImageInputRef.current?.click()}>
-                    <UploadSimple weight="bold" /> 上传图片
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCoverData((p) => ({ ...p, heroImage: project.shots.find((s) => s.image)?.image || fallbackImages[0] }))}
-                  >
-                    默认首镜
-                  </button>
-                </div>
-                <input
-                  ref={coverImageInputRef}
-                  type="file"
-                  accept="image/*"
-                  style={{ display: "none" }}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handleCoverImageFile(f);
-                    e.target.value = "";
-                  }}
-                />
-              </div>
-              <div className="cover-shots-picker">
-                {project.shots.slice(0, 20).map((shot) => {
-                  const thumb = shot.image || fallbackImages[0];
-                  return (
-                    <button
-                      key={shot.id}
-                      type="button"
-                      className={`shot-thumb ${coverData.heroImage === thumb ? "selected" : ""}`}
-                      onClick={() => setCoverData((p) => ({ ...p, heroImage: thumb }))}
-                      title={`使用镜头 ${shot.no} 作为封面主图`}
-                    >
-                      <img src={thumb} alt={`镜 ${shot.no}`} />
-                      <span>镜 {shot.no}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           </div>
 
           <div className="cover-modal-preview">
@@ -725,7 +646,6 @@ function CoverSettingsModal({
             <div className={`cover-preview-canvas ${!coverData.enabled ? "is-dimmed" : ""}`}>
               <CoverView project={project} cover={coverData} />
             </div>
-            <p className="cover-preview-tip">提示：可以直接在弹窗内按 Ctrl + V 粘贴剪贴板图片作为封面主视觉</p>
           </div>
         </div>
 
