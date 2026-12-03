@@ -4112,12 +4112,37 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 }
 
 /* Apply dynamic Storyboard Display Variables to table & story cards */
-.shot-table .row-image {
+.shot-table.aspect-landscape .row-image {
+  width: 100% !important;
+  min-width: 120px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: 175px !important;
   aspect-ratio: var(--sb-aspect, 16 / 9) !important;
-  max-height: 170px;
+  margin: 0 auto !important;
+}
+.shot-table.aspect-square .row-image {
+  width: auto !important;
+  min-width: 0 !important;
+  height: 156px !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+  aspect-ratio: 1 / 1 !important;
+  margin: 0 auto !important;
+}
+.shot-table.aspect-portrait .row-image {
+  width: auto !important;
+  min-width: 0 !important;
+  height: 176px !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+  aspect-ratio: var(--sb-aspect, 9 / 16) !important;
+  margin: 0 auto !important;
 }
 .shot-table .row-image img {
-  object-fit: var(--sb-fit, contain) !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: var(--sb-fit, cover) !important;
 }
 .shot-table .shot-row textarea,
 .shot-table .shot-row input.cell-input,
@@ -4131,6 +4156,12 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   height: auto !important;
   object-fit: var(--sb-fit, cover) !important;
   background: #f1f5f9;
+}
+.story-grid.aspect-portrait .story-card > img {
+  width: auto !important;
+  max-width: 100% !important;
+  max-height: 320px !important;
+  margin: 0 auto !important;
 }
 
 /* Override screening-frame fixed 100vw/100vh so inline aspect-ratio scales cleanly */

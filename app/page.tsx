@@ -1495,9 +1495,10 @@ export default function Home() {
   const activeAspect = useMemo(() => parseAspectRatio(project?.format), [project?.format]);
   const sbSettings = project?.storyboardSettings || {};
   const sbFontSize = sbSettings.fontSize || "小";
-  const sbImageFit = sbSettings.imageFit || "适应";
+  const sbImageFit = sbSettings.imageFit || "填充";
   const sbTextAlign = sbSettings.textAlign || "居中";
   const sbShotNoMode = sbSettings.shotNoMode || "数字";
+  const aspectOrientationClass = activeAspect.ratio < 0.99 ? "aspect-portrait" : activeAspect.ratio <= 1.01 ? "aspect-square" : "aspect-landscape";
   const sbTableVars = useMemo(() => ({
     "--sb-aspect": activeAspect.cssRatio,
     "--sb-fit": sbImageFit === "适应" ? "contain" : "cover",
@@ -4059,7 +4060,7 @@ export default function Home() {
               </div>
             </div>
           )}
-          <div className="shot-table" style={sbTableVars}>
+          <div className={`shot-table ${aspectOrientationClass}`} style={sbTableVars}>
             <div className="table-head" style={{ gridTemplateColumns: tableTemplate }}>
               <span>排序</span>
               <button
@@ -4456,7 +4457,7 @@ export default function Home() {
       {tab === "故事板" && (
         <section className="flow-page soft-bg">
           <div className="page-toolbar"><div><h1>预览故事版 <button className="help-dot">?</button></h1><button className="yellow-btn" onClick={() => addShot()}><Plus /> 新建镜头</button><span className="quick-hint">拖动卡片右上角抓手调整顺序</span></div><div><button className="pill-button" onClick={() => { setTab("分镜制作"); setStoryboardSettingsMenu(true); syncRouteState("project", project.id, "分镜制作", "replace"); }}><CirclesFour /> 显示设置</button><button className="pill-button" onClick={() => setShowScreeningModal(true)}><Play weight="fill" /> 放映模式</button></div></div>
-          <div className="story-grid" style={sbTableVars}>{project.shots.map((shot) => <article
+          <div className={`story-grid ${aspectOrientationClass}`} style={sbTableVars}>{project.shots.map((shot) => <article
             className={`story-card ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`}
             key={shot.id}
             onDragOver={(e) => {
