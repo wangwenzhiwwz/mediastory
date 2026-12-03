@@ -190,7 +190,7 @@ function CoverView({ project, cover }: { project: Project; cover?: ProjectCover 
         <div className="cover-clas-header">
           <div>
             <h1>STORYBOARD SCRIPT</h1>
-            <small style={{ color: "#64748b", fontSize: 11 }}>PRODUCTION CODE: {project.id.slice(0, 8).toUpperCase()}</small>
+            <small style={{ color: "#64748b", fontSize: 11 }}>PRODUCTION CODE: {project.id.replace(/^project-/i, "").toUpperCase().slice(0, 14)}</small>
           </div>
           <BrandLogoDisplay logo={client} height={24} />
         </div>
@@ -2727,6 +2727,7 @@ export default function Home() {
         {exportType === "拍摄计划" && planPages.map((blocks, pageIndex) => previewPage(<div className="export-plan">{blocks.map((block) => <section key={`${block.scene}-${block.shots[0]?.id || "empty"}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); reorder(undefined, block.targetScene); }}><header><h2>{block.scene}</h2><span>{project.dueDate} · {block.shots.length}镜 · {block.shots.reduce((sum, shot) => sum + shot.duration, 0)}秒</span></header>{block.shots.map((shot) => <div className={`export-plan-row ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`} draggable onDragStart={() => setDragId(shot.id)} onDragEnd={endShotDrag} onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); if (dragId && dragId !== shot.id) setDropTargetId(shot.id); }} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); reorder(shot.id, block.targetScene); }} key={shot.id}><b>镜头 {shot.no}</b><img src={imageFor(shot)} alt="" /><p>{shot.description || "暂无内容"}</p><span>{shot.shotSize || "未设置"}</span><span>{shot.status}</span></div>)}</section>)}</div>, pageIndex + 1, planPages.length))}
         {exportType === "拍摄通告" && noticePages.map((notices, pageIndex) => previewPage(<div className="export-notice">{notices.length ? notices.map((notice) => <section key={notice.id}><h2>{notice.title}</h2><div><b>拍摄日期</b><span>{notice.date}</span><b>第一镜时间</b><span>{notice.firstRoll || "待定"}</span><b>地点</b><span>{notice.location || "待定"}</span><b>天气</b><span>{notice.weather || "待定"}</span></div><p>{notice.note}</p></section>) : <p className="empty-export">暂无拍摄通告</p>}</div>, pageIndex + 1, noticePages.length))}
       </section>
+      {renderTemplateModals()}
     </main>
   );
 
