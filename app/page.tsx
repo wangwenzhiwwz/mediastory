@@ -1203,6 +1203,7 @@ export default function Home() {
     projectName: string;
     shots: Shot[];
     columnSettings: ColumnSetting[];
+    items?: Array<{ projectName: string; shots: Shot[]; columnSettings: ColumnSetting[] }>;
   } | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const excelInputRef = useRef<HTMLInputElement>(null);
@@ -2115,12 +2116,15 @@ export default function Home() {
     syncRouteState("project", newProject.id, "分镜制作", "push");
   }
 
-  async function handleFileImport(file: File, target: "new" | "current") {
+  async function handleFileImport(filesInput: FileList | File[] | File, target: "new" | "current") {
+    const fileList = filesInput instanceof File ? [filesInput] : Array.from(filesInput || []);
+    if (!fileList.length) return;
+
     setIsImporting(true);
-    setToast("正在解析分镜表格…");
+    setToast(fileList.length > 1 ? `正在批量解析 ${fileList.length} 个分镜表格…` : "正在解析分镜表格…");
     try {
       const formData = new FormData();
-      formData.append("file", file);
+      fileList.forEach((f) => formData.append("files", f));
       const res = await fetch("/api/import", {
         method: "POST",
         headers: { "x-access-key": accessKey },
@@ -2135,32 +2139,53 @@ export default function Home() {
         projectName: string;
         shots: Shot[];
         columnSettings: ColumnSetting[];
+        items?: Array<{ projectName: string; shots: Shot[]; columnSettings: ColumnSetting[] }>;
       };
-      if (!data.shots || data.shots.length === 0) {
+      const items = data.items?.length
+        ? data.items.filter((it) => it.shots && it.shots.length > 0)
+        : data.shots?.length
+          ? [{ projectName: data.projectName, shots: data.shots, columnSettings: data.columnSettings }]
+          : [];
+
+      if (!items.length) {
         throw new Error("表格中未找到分镜镜头数据");
       }
 
       if (target === "new" || !project || project.shots.length === 0) {
-        const newProj: Project = {
+        const now = Date.now();
+        const createdProjects: Project[] = items.map((item, idx) => ({
           id: uid("project"),
-          name: data.projectName || file.name.replace(/\.[^/.]+$/, ""),
+          name: item.projectName || `导入分镜项目 ${idx + 1}`,
           client: "ulefone",
           format: "16:9",
-          dueDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
-          script: `${data.projectName} 广告分镜`,
-          createdAt: new Date().toISOString(),
-          columnSettings: data.columnSettings?.length ? data.columnSettings : defaultColumns,
-          shots: data.shots,
-        };
-        const nextProjects = [newProj, ...workspace.projects];
-        await persist({ ...workspace, projects: nextProjects, activeProjectId: newProj.id });
-        setColumnSettings(newProj.columnSettings || defaultColumns);
-        setScreen("project");
-        setTab("分镜制作");
-        syncRouteState("project", newProj.id, "分镜制作", "push");
-        setToast(`已成功导入项目 “${newProj.name}”（共 ${newProj.shots.length} 个镜头）`);
+          dueDate: new Date(now + 7 * 86400000).toISOString().slice(0, 10),
+          script: `${item.projectName} 广告分镜`,
+          createdAt: new Date(now + idx).toISOString(),
+          columnSettings: item.columnSettings?.length ? item.columnSettings : defaultColumns,
+          shots: item.shots,
+        }));
+        const nextProjects = [...createdProjects, ...workspace.projects];
+        const firstProj = createdProjects[0];
+        await persist({ ...workspace, projects: nextProjects, activeProjectId: firstProj.id });
+        if (createdProjects.length === 1) {
+          setColumnSettings(firstProj.columnSettings || defaultColumns);
+          setScreen("project");
+          setTab("分镜制作");
+          syncRouteState("project", firstProj.id, "分镜制作", "push");
+          setToast(`已成功导入项目 “${firstProj.name}”（共 ${firstProj.shots.length} 个镜头）`);
+        } else {
+          const totalShots = createdProjects.reduce((sum, p) => sum + p.shots.length, 0);
+          setScreen("projects");
+          syncRouteState("projects", undefined, undefined, "push");
+          setToast(`已成功批量导入 ${createdProjects.length} 个分镜项目（共 ${totalShots} 个镜头）`);
+        }
       } else {
-        setImportModalData(data);
+        setImportModalData({
+          projectName: items.length > 1 ? `${items.length} 个分镜表` : items[0].projectName,
+          shots: items.flatMap((it) => it.shots),
+          columnSettings: items[0].columnSettings,
+          items,
+        });
       }
     } catch (err: any) {
       alert(err.message || "导入分镜表格失败");
@@ -2200,24 +2225,36 @@ export default function Home() {
 
   function handleCreateAsNewFromModal() {
     if (!importModalData) return;
-    const newProj: Project = {
+    const items = importModalData.items?.length
+      ? importModalData.items
+      : [{ projectName: importModalData.projectName, shots: importModalData.shots, columnSettings: importModalData.columnSettings }];
+    const now = Date.now();
+    const createdProjects: Project[] = items.map((item, idx) => ({
       id: uid("project"),
-      name: importModalData.projectName || "新导入分镜项目",
+      name: item.projectName || `新导入分镜项目 ${idx + 1}`,
       client: "ulefone",
       format: "16:9",
-      dueDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
-      script: `${importModalData.projectName} 广告分镜`,
-      createdAt: new Date().toISOString(),
-      columnSettings: importModalData.columnSettings?.length ? importModalData.columnSettings : defaultColumns,
-      shots: importModalData.shots,
-    };
-    const nextProjects = [newProj, ...workspace.projects];
-    void persist({ ...workspace, projects: nextProjects, activeProjectId: newProj.id });
-    setColumnSettings(newProj.columnSettings || defaultColumns);
-    setScreen("project");
-    setTab("分镜制作");
-    syncRouteState("project", newProj.id, "分镜制作", "push");
-    setToast(`已作为新项目导入 “${newProj.name}”（共 ${newProj.shots.length} 个镜头）`);
+      dueDate: new Date(now + 7 * 86400000).toISOString().slice(0, 10),
+      script: `${item.projectName} 广告分镜`,
+      createdAt: new Date(now + idx).toISOString(),
+      columnSettings: item.columnSettings?.length ? item.columnSettings : defaultColumns,
+      shots: item.shots,
+    }));
+    const nextProjects = [...createdProjects, ...workspace.projects];
+    const firstProj = createdProjects[0];
+    void persist({ ...workspace, projects: nextProjects, activeProjectId: firstProj.id });
+    if (createdProjects.length === 1) {
+      setColumnSettings(firstProj.columnSettings || defaultColumns);
+      setScreen("project");
+      setTab("分镜制作");
+      syncRouteState("project", firstProj.id, "分镜制作", "push");
+      setToast(`已作为新项目导入 “${firstProj.name}”（共 ${firstProj.shots.length} 个镜头）`);
+    } else {
+      const totalShots = createdProjects.reduce((sum, p) => sum + p.shots.length, 0);
+      setScreen("projects");
+      syncRouteState("projects", undefined, undefined, "push");
+      setToast(`已批量创建 ${createdProjects.length} 个独立项目（共 ${totalShots} 个镜头）`);
+    }
     setImportModalData(null);
   }
 
@@ -2912,10 +2949,11 @@ export default function Home() {
         ref={excelInputRef}
         type="file"
         accept=".xlsx,.xls,.csv"
+        multiple
         style={{ display: "none" }}
         onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) void handleFileImport(file, "new");
+          const files = e.target.files;
+          if (files?.length) void handleFileImport(files, "new");
         }}
       />
       {renderTemplateModals()}
@@ -4314,7 +4352,11 @@ export default function Home() {
               </button>
               <button className="import-choice-btn" onClick={handleCreateAsNewFromModal}>
                 <b>创建为全新独立项目</b>
-                <span>保留当前项目不变，在项目列表中新建并打开“{importModalData.projectName}”</span>
+                <span>
+                  {importModalData.items && importModalData.items.length > 1
+                    ? `保留当前项目不变，在项目列表中批量新建 ${importModalData.items.length} 个独立项目`
+                    : `保留当前项目不变，在项目列表中新建并打开“${importModalData.projectName}”`}
+                </span>
               </button>
             </div>
             <div className="modal-actions">
@@ -4706,10 +4748,11 @@ export default function Home() {
         ref={projectExcelInputRef}
         type="file"
         accept=".xlsx,.xls,.csv"
+        multiple
         style={{ display: "none" }}
         onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) void handleFileImport(file, "current");
+          const files = e.target.files;
+          if (files?.length) void handleFileImport(files, "current");
         }}
       />
       {toast && <div className="toast"><Check /> {toast}</div>}

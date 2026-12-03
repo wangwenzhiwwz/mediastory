@@ -120,58 +120,72 @@ function cellToText(val: any): string {
   return String(val || "").trim();
 }
 
-function extractRowsAndImagesFromExcel(buffer: Buffer) {
-  const wb = new ExcelJS.Workbook();
-  return wb.xlsx.load(buffer as unknown as ExcelJS.Buffer).then(() => {
-    const sheet = wb.worksheets.find((s) => s.name.includes("分镜") || s.name.includes("Shot")) || wb.worksheets[0];
-    if (!sheet) return { rawRows: [] as string[][], rowImages: new Map<number, string>() };
-
-    const rawRows: string[][] = [];
-    sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
-      while (rawRows.length < rowNumber - 1) {
-        rawRows.push([]);
-      }
-      const rowArr: string[] = [];
-      const colCount = Math.max(sheet.columnCount || 0, Array.isArray(row.values) ? row.values.length : 0);
-      for (let c = 1; c <= colCount; c++) {
-        const cell = row.getCell(c);
-        rowArr.push(cellToText(cell.value));
-      }
-      rawRows.push(rowArr);
-    });
-
-    const rowImages = new Map<number, string>();
-    try {
-      const images = sheet.getImages();
-      for (const img of images) {
-        if (!img.range?.tl) continue;
-        const rowIdx = (img.range.tl as any).nativeRow !== undefined ? (img.range.tl as any).nativeRow : (img.range.tl as any).row;
-        const media = (wb.model as any)?.media;
-        let retrieved = null;
-        if (media && Array.isArray(media)) {
-          const m = media[Number(img.imageId)];
-          if (m?.buffer) retrieved = m;
-        }
-        if (!retrieved && typeof (wb as any).getImage === "function") {
-          try {
-            retrieved = (wb as any).getImage(Number(img.imageId));
-          } catch {
-            // ignore
-          }
-        }
-        if (retrieved?.buffer) {
-          const ext = retrieved.extension || "jpeg";
-          const mime = ext === "png" ? "image/png" : ext === "gif" ? "image/gif" : "image/jpeg";
-          const dataUrl = `data:${mime};base64,${Buffer.from(retrieved.buffer).toString("base64")}`;
-          rowImages.set(rowIdx, dataUrl);
-        }
-      }
-    } catch {
-      // ignore image extract error
+function extractSheetRowsAndImages(wb: ExcelJS.Workbook, sheet: ExcelJS.Worksheet) {
+  const rawRows: string[][] = [];
+  sheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
+    while (rawRows.length < rowNumber - 1) {
+      rawRows.push([]);
     }
-
-    return { rawRows, rowImages };
+    const rowArr: string[] = [];
+    const colCount = Math.max(sheet.columnCount || 0, Array.isArray(row.values) ? row.values.length : 0);
+    for (let c = 1; c <= colCount; c++) {
+      const cell = row.getCell(c);
+      rowArr.push(cellToText(cell.value));
+    }
+    rawRows.push(rowArr);
   });
+
+  const rowImages = new Map<number, string>();
+  try {
+    const images = sheet.getImages();
+    for (const img of images) {
+      if (!img.range?.tl) continue;
+      const rowIdx = (img.range.tl as any).nativeRow !== undefined ? (img.range.tl as any).nativeRow : (img.range.tl as any).row;
+      const media = (wb.model as any)?.media;
+      let retrieved = null;
+      if (media && Array.isArray(media)) {
+        const m = media[Number(img.imageId)];
+        if (m?.buffer) retrieved = m;
+      }
+      if (!retrieved && typeof (wb as any).getImage === "function") {
+        try {
+          retrieved = (wb as any).getImage(Number(img.imageId));
+        } catch {
+          // ignore
+        }
+      }
+      if (retrieved?.buffer) {
+        const ext = retrieved.extension || "jpeg";
+        const mime = ext === "png" ? "image/png" : ext === "gif" ? "image/gif" : "image/jpeg";
+        const dataUrl = `data:${mime};base64,${Buffer.from(retrieved.buffer).toString("base64")}`;
+        rowImages.set(rowIdx, dataUrl);
+      }
+    }
+  } catch {
+    // ignore image extract error
+  }
+
+  return { rawRows, rowImages };
+}
+
+async function extractAllSheetsFromExcel(buffer: Buffer, fileName: string) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buffer as unknown as ExcelJS.Buffer);
+
+  const items: Array<{ projectName: string; columnSettings: ColumnSetting[]; shots: Shot[] }> = [];
+  const baseFileName = fileName.replace(/\.[^/.]+$/, "") || "导入分镜项目";
+
+  for (const sheet of wb.worksheets) {
+    const { rawRows, rowImages } = extractSheetRowsAndImages(wb, sheet);
+    if (!rawRows.length) continue;
+    const fallbackTitle = wb.worksheets.length > 1 && sheet.name ? `${baseFileName} - ${sheet.name}` : baseFileName;
+    const parsed = processRawRows(rawRows, rowImages, fallbackTitle);
+    if (parsed.shots.length > 0) {
+      items.push(parsed);
+    }
+  }
+
+  return items;
 }
 
 function processRawRows(rawRows: string[][], rowImages: Map<number, string>, fileName: string) {
@@ -225,7 +239,7 @@ function processRawRows(rawRows: string[][], rowImages: Map<number, string>, fil
       colMappings.push({ colIdx, field: "no" });
     } else if (/^(画面|分镜|图片|参考图|shot|image)$/i.test(name)) {
       colMappings.push({ colIdx, field: "image" });
-      columnSettings.push({ key: "image", label: name, width: 180, visible: true });
+      columnSettings.push({ key: "image", label: name, width: 240, visible: true });
     } else if (/^(景别|镜头景别|size|shot size)$/i.test(name)) {
       colMappings.push({ colIdx, field: "shotSize" });
       columnSettings.push({ key: "shotSize", label: name, width: 80, visible: true });
@@ -340,22 +354,43 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    let buffer: Buffer;
-    let fileName = "导入分镜.xlsx";
+    const allItems: Array<{ projectName: string; columnSettings: ColumnSetting[]; shots: Shot[] }> = [];
+
+    const parseBuffer = async (buffer: Buffer, fileName: string) => {
+      const isZipOrXlsx = buffer.length > 4 && buffer[0] === 0x50 && buffer[1] === 0x4B;
+      if (isZipOrXlsx) {
+        const sheetItems = await extractAllSheetsFromExcel(buffer, fileName);
+        allItems.push(...sheetItems);
+      } else {
+        const text = decodeText(buffer);
+        const rawRows = parseCsv(text);
+        const parsed = processRawRows(rawRows, new Map<number, string>(), fileName);
+        if (parsed.shots.length > 0) {
+          allItems.push(parsed);
+        }
+      }
+    };
 
     const contentType = request.headers.get("content-type") || "";
     if (contentType.includes("multipart/form-data")) {
       const formData = await request.formData();
-      const file = formData.get("file") as File | null;
-      if (!file) {
+      const files = [
+        ...formData.getAll("file"),
+        ...formData.getAll("files"),
+      ].filter((f): f is File => f instanceof File);
+
+      if (!files.length) {
         return NextResponse.json({ error: "未接收到上传文件" }, { status: 400 });
       }
-      fileName = file.name;
-      const arrayBuffer = await file.arrayBuffer();
-      buffer = Buffer.from(arrayBuffer);
+
+      for (const file of files) {
+        const arrayBuffer = await file.arrayBuffer();
+        await parseBuffer(Buffer.from(arrayBuffer), file.name);
+      }
     } else {
       const body = await request.json();
-      fileName = body.fileName || "导入分镜.xlsx";
+      const fileName = body.fileName || "导入分镜.xlsx";
+      let buffer: Buffer;
       if (body.fileData) {
         if (typeof body.fileData === "string" && body.fileData.startsWith("data:")) {
           const base64Data = body.fileData.split(",")[1];
@@ -365,33 +400,20 @@ export async function POST(request: NextRequest) {
         } else {
           buffer = Buffer.from(body.fileData, "utf8");
         }
+        await parseBuffer(buffer, fileName);
       } else {
         return NextResponse.json({ error: "未接收到文件数据" }, { status: 400 });
       }
     }
 
-    // Check if buffer is an Excel ZIP archive (PK..)
-    const isZipOrXlsx = buffer.length > 4 && buffer[0] === 0x50 && buffer[1] === 0x4B;
-
-    let rawRows: string[][] = [];
-    let rowImages = new Map<number, string>();
-
-    if (isZipOrXlsx) {
-      const result = await extractRowsAndImagesFromExcel(buffer);
-      rawRows = result.rawRows;
-      rowImages = result.rowImages;
-    } else {
-      const text = decodeText(buffer);
-      rawRows = parseCsv(text);
-    }
-
-    const { projectName, columnSettings, shots } = processRawRows(rawRows, rowImages, fileName);
+    const first = allItems[0] || { projectName: "导入分镜项目", columnSettings: [], shots: [] };
 
     return NextResponse.json({
       success: true,
-      projectName,
-      columnSettings,
-      shots,
+      projectName: first.projectName,
+      columnSettings: first.columnSettings,
+      shots: first.shots,
+      items: allItems,
     });
   } catch (error: any) {
     console.error("Import error:", error);
