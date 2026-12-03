@@ -907,6 +907,15 @@ function ScreeningPlayerModal({
     return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
   };
 
+  const hideControlsImmediate = () => {
+    if (hideTimerRef.current) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+    setControlsVisible(false);
+    setShowShotDrawer(false);
+  };
+
   const wakeControls = () => {
     setControlsVisible(true);
     if (hideTimerRef.current) {
@@ -1001,7 +1010,6 @@ function ScreeningPlayerModal({
   // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      wakeControls();
       if (e.key === "Escape") {
         if (showShotDrawer) {
           setShowShotDrawer(false);
@@ -1011,18 +1019,23 @@ function ScreeningPlayerModal({
       } else if (e.key === " ") {
         e.preventDefault();
         setPlaying((p) => !p);
+        hideControlsImmediate();
       } else if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "PageDown") {
         e.preventDefault();
         goNext();
+        hideControlsImmediate();
       } else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") {
         e.preventDefault();
         goPrev();
+        hideControlsImmediate();
       } else if (e.key === "Home") {
         e.preventDefault();
         goToShot(0);
+        hideControlsImmediate();
       } else if (e.key === "End") {
         e.preventDefault();
         goToShot(shots.length - 1);
+        hideControlsImmediate();
       } else if (e.key.toLowerCase() === "m") {
         e.preventDefault();
         setPlaying((p) => !p);
@@ -1066,29 +1079,30 @@ function ScreeningPlayerModal({
         if (now - wheelLockRef.current < 260) return;
         if (Math.abs(e.deltaY) > 12 || Math.abs(e.deltaX) > 12) {
           wheelLockRef.current = now;
-          wakeControls();
           if (e.deltaY > 0 || e.deltaX > 0) goNext();
           else goPrev();
+          hideControlsImmediate();
         }
       }}
     >
+      <button
+        type="button"
+        className="screening-close-circle screening-close-pinned"
+        onClick={() => {
+          if (document.fullscreenElement) void document.exitFullscreen();
+          onClose();
+        }}
+        title="退出放映 (Esc)"
+      >
+        <X weight="bold" />
+      </button>
+
       <header
         className="screening-topbar"
         onMouseEnter={() => setIsHoveringControls(true)}
         onMouseLeave={() => setIsHoveringControls(false)}
       >
         <div className="screening-top-left">
-          <button
-            type="button"
-            className="screening-close-circle"
-            onClick={() => {
-              if (document.fullscreenElement) void document.exitFullscreen();
-              onClose();
-            }}
-            title="退出放映 (Esc)"
-          >
-            <X weight="bold" />
-          </button>
           <span className="screening-project-name">{project.name}</span>
         </div>
 
@@ -1127,7 +1141,7 @@ function ScreeningPlayerModal({
         </div>
       </header>
 
-      <div className="screening-stage" onClick={() => { wakeControls(); goNext(); }}>
+      <div className="screening-stage" onClick={() => { goNext(); hideControlsImmediate(); }}>
         {shots.length > 1 && (
           <>
             <button
@@ -1135,8 +1149,8 @@ function ScreeningPlayerModal({
               className="screening-side-arrow left"
               onClick={(e) => {
                 e.stopPropagation();
-                wakeControls();
                 goPrev();
+                hideControlsImmediate();
               }}
               title="上一镜 (←)"
             >
@@ -1147,8 +1161,8 @@ function ScreeningPlayerModal({
               className="screening-side-arrow right"
               onClick={(e) => {
                 e.stopPropagation();
-                wakeControls();
                 goNext();
+                hideControlsImmediate();
               }}
               title="下一镜 (→)"
             >
