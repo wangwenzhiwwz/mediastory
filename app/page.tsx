@@ -870,14 +870,19 @@ function ScreeningPlayerModal({
 }) {
   const shots = project.shots;
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(false); // Default: 手动放映
   const [speed, setSpeed] = useState<number>(1);
   const [loop, setLoop] = useState(true);
   const [showSubtitles, setShowSubtitles] = useState(true);
+  const [showShotDrawer, setShowShotDrawer] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [isHoveringControls, setIsHoveringControls] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [shotElapsed, setShotElapsed] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
   const filmstripRef = useRef<HTMLDivElement>(null);
+  const hideTimerRef = useRef<number | null>(null);
+  const wheelLockRef = useRef<number>(0);
 
   const activeShot = shots[currentIndex];
   const getShotDuration = (shot?: Shot) => Math.max(1, Number(shot?.duration || 0) || 2);
@@ -902,6 +907,25 @@ function ScreeningPlayerModal({
     return `${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
   };
 
+  const wakeControls = () => {
+    setControlsVisible(true);
+    if (hideTimerRef.current) {
+      window.clearTimeout(hideTimerRef.current);
+    }
+    if (!isHoveringControls && !showShotDrawer) {
+      hideTimerRef.current = window.setTimeout(() => {
+        setControlsVisible(false);
+      }, 2400);
+    }
+  };
+
+  useEffect(() => {
+    wakeControls();
+    return () => {
+      if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
+    };
+  }, [isHoveringControls, showShotDrawer]);
+
   const goToShot = (idx: number) => {
     if (!shots.length) return;
     const clamped = Math.max(0, Math.min(shots.length - 1, idx));
@@ -923,10 +947,12 @@ function ScreeningPlayerModal({
 
   const goPrev = () => {
     if (!shots.length) return;
-    if (shotElapsed > 0.8 || currentIndex === 0) {
-      setShotElapsed(0);
-    } else {
+    if (currentIndex > 0) {
       goToShot(currentIndex - 1);
+    } else if (loop) {
+      goToShot(shots.length - 1);
+    } else {
+      setShotElapsed(0);
     }
   };
 
@@ -948,7 +974,7 @@ function ScreeningPlayerModal({
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
 
-  // Playback timer tick (50ms smooth progress)
+  // Auto playback timer tick (only active in 自动放映 mode)
   useEffect(() => {
     if (!playing || !shots.length) return;
     const timer = window.setInterval(() => {
@@ -975,17 +1001,34 @@ function ScreeningPlayerModal({
   // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      wakeControls();
       if (e.key === "Escape") {
-        if (!document.fullscreenElement) onClose();
+        if (showShotDrawer) {
+          setShowShotDrawer(false);
+        } else if (!document.fullscreenElement) {
+          onClose();
+        }
       } else if (e.key === " ") {
         e.preventDefault();
         setPlaying((p) => !p);
-      } else if (e.key === "ArrowRight") {
+      } else if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "PageDown") {
         e.preventDefault();
         goNext();
-      } else if (e.key === "ArrowLeft") {
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") {
         e.preventDefault();
         goPrev();
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        goToShot(0);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        goToShot(shots.length - 1);
+      } else if (e.key.toLowerCase() === "m") {
+        e.preventDefault();
+        setPlaying((p) => !p);
+      } else if (e.key.toLowerCase() === "c") {
+        e.preventDefault();
+        setShowSubtitles((s) => !s);
       } else if (e.key.toLowerCase() === "f") {
         e.preventDefault();
         void toggleFullscreen();
@@ -998,33 +1041,68 @@ function ScreeningPlayerModal({
   // Auto-scroll active thumbnail into view
   useEffect(() => {
     const strip = filmstripRef.current;
-    if (!strip) return;
+    if (!strip || !showShotDrawer) return;
     const activeEl = strip.querySelector(`[data-shot-idx="${currentIndex}"]`) as HTMLElement | null;
     if (activeEl) {
       activeEl.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
     }
-  }, [currentIndex]);
+  }, [currentIndex, showShotDrawer]);
 
-  const progressPct = totalDurationSec > 0 ? Math.min(100, (totalElapsed / totalDurationSec) * 100) : 0;
+  const progressPct = playing && totalDurationSec > 0
+    ? Math.min(100, (totalElapsed / totalDurationSec) * 100)
+    : shots.length > 0
+      ? ((currentIndex + 1) / shots.length) * 100
+      : 0;
 
   return (
-    <div className="screening-overlay" ref={containerRef} role="dialog" aria-label="放映模式">
-      <header className="screening-topbar">
-        <div className="screening-title-group">
-          <span className="screening-live-badge">放映模式</span>
-          <h2>{project.name}</h2>
-          {activeShot && (
-            <span className="screening-shot-counter">
-              镜 {activeShot.no} / {shots.length}
-            </span>
-          )}
+    <div
+      className={`screening-overlay ${controlsVisible ? "controls-visible" : "controls-hidden"}`}
+      ref={containerRef}
+      role="dialog"
+      aria-label="放映模式"
+      onMouseMove={wakeControls}
+      onWheel={(e) => {
+        const now = Date.now();
+        if (now - wheelLockRef.current < 260) return;
+        if (Math.abs(e.deltaY) > 12 || Math.abs(e.deltaX) > 12) {
+          wheelLockRef.current = now;
+          wakeControls();
+          if (e.deltaY > 0 || e.deltaX > 0) goNext();
+          else goPrev();
+        }
+      }}
+    >
+      <header
+        className="screening-topbar"
+        onMouseEnter={() => setIsHoveringControls(true)}
+        onMouseLeave={() => setIsHoveringControls(false)}
+      >
+        <div className="screening-top-left">
+          <button
+            type="button"
+            className="screening-close-circle"
+            onClick={() => {
+              if (document.fullscreenElement) void document.exitFullscreen();
+              onClose();
+            }}
+            title="退出放映 (Esc)"
+          >
+            <X weight="bold" />
+          </button>
+          <span className="screening-project-name">{project.name}</span>
         </div>
+
+        <div className="screening-top-center">
+          <span>放映模式</span>
+          {activeShot && <small>镜 {activeShot.no} / {shots.length}</small>}
+        </div>
+
         <div className="screening-top-actions">
           <button
             type="button"
             className={`screening-icon-btn ${showSubtitles ? "active" : ""}`}
             onClick={() => setShowSubtitles((s) => !s)}
-            title="显示/隐藏字幕与备注"
+            title="显示/隐藏字幕 (C)"
           >
             <ClosedCaptioning weight={showSubtitles ? "fill" : "regular"} />
             <span>字幕</span>
@@ -1036,24 +1114,49 @@ function ScreeningPlayerModal({
             title="全屏 (F)"
           >
             {isFullscreen ? <ArrowsIn weight="bold" /> : <ArrowsOut weight="bold" />}
-            <span>{isFullscreen ? "退出全屏" : "全屏"}</span>
           </button>
           <button
             type="button"
-            className="screening-close-btn"
-            onClick={() => {
-              if (document.fullscreenElement) void document.exitFullscreen();
-              onClose();
-            }}
-            title="退出放映 (Esc)"
+            className={`screening-icon-btn ${showShotDrawer ? "active" : ""}`}
+            onClick={() => setShowShotDrawer((v) => !v)}
+            title="展开/收起镜头列表"
           >
-            <X weight="bold" />
-            <span>退出</span>
+            <List weight="bold" />
+            <span>切换镜头</span>
           </button>
         </div>
       </header>
 
-      <div className="screening-stage" onClick={() => shots.length && setPlaying((p) => !p)}>
+      <div className="screening-stage" onClick={() => { wakeControls(); goNext(); }}>
+        {shots.length > 1 && (
+          <>
+            <button
+              type="button"
+              className="screening-side-arrow left"
+              onClick={(e) => {
+                e.stopPropagation();
+                wakeControls();
+                goPrev();
+              }}
+              title="上一镜 (←)"
+            >
+              <ArrowLeft weight="bold" />
+            </button>
+            <button
+              type="button"
+              className="screening-side-arrow right"
+              onClick={(e) => {
+                e.stopPropagation();
+                wakeControls();
+                goNext();
+              }}
+              title="下一镜 (→)"
+            >
+              <ArrowLeft weight="bold" style={{ transform: "rotate(180deg)" }} />
+            </button>
+          </>
+        )}
+
         {!shots.length ? (
           <div className="screening-empty">
             <FilmSlate weight="duotone" style={{ width: 48, height: 48, color: "#64748b" }} />
@@ -1062,13 +1165,8 @@ function ScreeningPlayerModal({
         ) : (
           <div className="screening-frame">
             <img src={imageFor(activeShot)} alt={`镜头 ${activeShot.no}`} />
-            <div className="screening-frame-hud">
-              <span className="screening-hud-pill">镜 {activeShot.no}</span>
-              {activeShot.shotSize && <span className="screening-hud-pill">{activeShot.shotSize}</span>}
-              <span className="screening-hud-pill gold">{activeDuration}s</span>
-            </div>
-            {showSubtitles && (activeShot.description || activeShot.note || activeShot.dialogue) && (
-              <div className="screening-subtitle-box" onClick={(e) => e.stopPropagation()}>
+            {showSubtitles && (
+              <div className="screening-subtitle-minimal" onClick={(e) => e.stopPropagation()}>
                 {activeShot.description && <p className="screening-sub-main">{activeShot.description}</p>}
                 {(activeShot.dialogue || activeShot.note) && (
                   <p className="screening-sub-meta">
@@ -1077,6 +1175,11 @@ function ScreeningPlayerModal({
                     {activeShot.note ? `备注：${activeShot.note}` : ""}
                   </p>
                 )}
+                <div className="screening-sub-pills">
+                  <span>镜 {activeShot.no}</span>
+                  {activeShot.shotSize && <span>{activeShot.shotSize}</span>}
+                  <span>{activeDuration}s</span>
+                </div>
               </div>
             )}
           </div>
@@ -1084,7 +1187,31 @@ function ScreeningPlayerModal({
       </div>
 
       {shots.length > 0 && (
-        <footer className="screening-controls-bar">
+        <footer
+          className="screening-controls-bar"
+          onMouseEnter={() => setIsHoveringControls(true)}
+          onMouseLeave={() => setIsHoveringControls(false)}
+        >
+          {showShotDrawer && (
+            <div className="screening-filmstrip" ref={filmstripRef}>
+              {shots.map((shot, idx) => (
+                <button
+                  key={shot.id}
+                  type="button"
+                  data-shot-idx={idx}
+                  className={`screening-thumb ${idx === currentIndex ? "active" : ""}`}
+                  onClick={() => goToShot(idx)}
+                >
+                  <img src={imageFor(shot)} alt={`镜 ${shot.no}`} />
+                  <div className="screening-thumb-meta">
+                    <b>镜 {shot.no}</b>
+                    <span>{getShotDuration(shot)}s</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="screening-timeline-row">
             <div className="screening-progress-track">
               <div className="screening-progress-fill" style={{ width: `${progressPct}%` }} />
@@ -1093,6 +1220,34 @@ function ScreeningPlayerModal({
 
           <div className="screening-transport-row">
             <div className="screening-transport-left">
+              <div className="screening-mode-switch">
+                <button
+                  type="button"
+                  className={!playing ? "active" : ""}
+                  onClick={() => setPlaying(false)}
+                >
+                  手动放映
+                </button>
+                <button
+                  type="button"
+                  className={playing ? "active" : ""}
+                  onClick={() => {
+                    if (currentIndex === shots.length - 1 && shotElapsed >= activeDuration) {
+                      goToShot(0);
+                    }
+                    setPlaying(true);
+                  }}
+                >
+                  自动放映
+                </button>
+              </div>
+
+              <span className="screening-shortcut-hint">
+                快捷键：← → / ↑ ↓ / 滚轮 切镜 · Space 自动/暂停 · F 全屏
+              </span>
+            </div>
+
+            <div className="screening-transport-right">
               <button type="button" className="screening-ctrl-btn" onClick={goPrev} title="上一镜 (←)">
                 <SkipBack weight="fill" />
               </button>
@@ -1105,31 +1260,33 @@ function ScreeningPlayerModal({
                   }
                   setPlaying((p) => !p);
                 }}
-                title="播放/暂停 (Space)"
+                title={playing ? "暂停 (Space)" : "自动放映 (Space)"}
               >
                 {playing ? <Pause weight="fill" /> : <Play weight="fill" />}
               </button>
               <button type="button" className="screening-ctrl-btn" onClick={goNext} title="下一镜 (→)">
                 <SkipForward weight="fill" />
               </button>
+
               <span className="screening-timecode">
                 {formatTime(totalElapsed)} / {formatTime(totalDurationSec)}
               </span>
-            </div>
 
-            <div className="screening-transport-right">
-              <div className="screening-speed-group">
-                {[0.5, 1, 1.5, 2].map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    className={speed === s ? "active" : ""}
-                    onClick={() => setSpeed(s)}
-                  >
-                    {s}x
-                  </button>
-                ))}
-              </div>
+              {playing && (
+                <div className="screening-speed-group">
+                  {[0.5, 1, 1.5, 2].map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className={speed === s ? "active" : ""}
+                      onClick={() => setSpeed(s)}
+                    >
+                      {s}x
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <button
                 type="button"
                 className={`screening-icon-btn ${loop ? "active" : ""}`}
@@ -1137,27 +1294,8 @@ function ScreeningPlayerModal({
                 title="循环播放"
               >
                 <Repeat weight="bold" />
-                <span>循环</span>
               </button>
             </div>
-          </div>
-
-          <div className="screening-filmstrip" ref={filmstripRef}>
-            {shots.map((shot, idx) => (
-              <button
-                key={shot.id}
-                type="button"
-                data-shot-idx={idx}
-                className={`screening-thumb ${idx === currentIndex ? "active" : ""}`}
-                onClick={() => goToShot(idx)}
-              >
-                <img src={imageFor(shot)} alt={`镜 ${shot.no}`} />
-                <div className="screening-thumb-meta">
-                  <b>镜 {shot.no}</b>
-                  <span>{getShotDuration(shot)}s</span>
-                </div>
-              </button>
-            ))}
           </div>
         </footer>
       )}

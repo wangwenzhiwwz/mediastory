@@ -3739,3 +3739,190 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   color: #94a3b8;
   font-size: 12px;
 }
+
+/* =========================================================================
+   Manual-First Auto-Hiding Screening Mode Overrides
+   ========================================================================= */
+.screening-overlay {
+  background: #000000 !important;
+}
+.screening-overlay .screening-topbar,
+.screening-overlay .screening-controls-bar,
+.screening-overlay .screening-side-arrow {
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+.screening-overlay.controls-hidden {
+  cursor: none;
+}
+.screening-overlay.controls-hidden .screening-topbar {
+  opacity: 0;
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+.screening-overlay.controls-hidden .screening-controls-bar {
+  opacity: 0;
+  transform: translateY(100%);
+  pointer-events: none;
+}
+.screening-overlay.controls-hidden .screening-side-arrow {
+  opacity: 0;
+  pointer-events: none;
+}
+.screening-topbar {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  height: 52px !important;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0) 100%) !important;
+  border-bottom: 0 !important;
+}
+.screening-top-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.screening-close-circle {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.screening-close-circle:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+.screening-project-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+.screening-top-center {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+}
+.screening-top-center small {
+  color: #94a3b8;
+  font-weight: 600;
+}
+.screening-stage {
+  padding: 0 !important;
+  position: relative;
+}
+.screening-frame {
+  max-width: min(1280px, calc(100vh * 16 / 9)) !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: #000000 !important;
+}
+.screening-side-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 8;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+.screening-side-arrow:hover {
+  background: rgba(255, 255, 255, 0.26);
+}
+.screening-side-arrow.left {
+  left: 20px;
+}
+.screening-side-arrow.right {
+  right: 20px;
+}
+.screening-subtitle-minimal {
+  position: absolute;
+  left: 28px;
+  bottom: 24px;
+  max-width: 72%;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+  pointer-events: auto;
+}
+.screening-subtitle-minimal .screening-sub-main {
+  font-size: clamp(15px, 1.5vw, 19px);
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0 0 8px;
+}
+.screening-subtitle-minimal .screening-sub-meta {
+  font-size: 12.5px;
+  color: #e2e8f0;
+  margin: 0 0 8px;
+}
+.screening-sub-pills {
+  display: flex;
+  gap: 6px;
+}
+.screening-sub-pills span {
+  background: rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(4px);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+.screening-controls-bar {
+  position: absolute !important;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  background: rgba(15, 23, 42, 0.88) !important;
+  backdrop-filter: blur(12px);
+  padding: 8px 24px 12px !important;
+}
+.screening-mode-switch {
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 7px;
+  padding: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.screening-mode-switch button {
+  border: 0;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.screening-mode-switch button.active {
+  background: #ffbe18;
+  color: #0f172a;
+  font-weight: 700;
+}
+.screening-shortcut-hint {
+  font-size: 11.5px;
+  color: #94a3b8;
+  margin-left: 6px;
+}
+@media (max-width: 900px) {
+  .screening-shortcut-hint {
+    display: none;
+  }
+}
