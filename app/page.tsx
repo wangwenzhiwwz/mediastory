@@ -48,12 +48,20 @@ export type ShootPlan = {
   location?: string;
 };
 
+export type StoryboardDisplaySettings = {
+  fontSize?: "小" | "中" | "大";
+  imageFit?: "适应" | "填充";
+  textAlign?: "居中" | "左对齐" | "右对齐";
+  shotNoMode?: "数字" | "补零" | "S前缀";
+};
+
 type Project = {
   id: string; name: string; client: string; format: string; dueDate: string;
   script: string; shots: Shot[]; createdAt?: string; notices?: Notice[];
   columnSettings?: ColumnSetting[];
   cover?: ProjectCover;
   shootPlans?: ShootPlan[];
+  storyboardSettings?: StoryboardDisplaySettings;
 };
 type Notice = {
   id: string; title: string; date: string; firstRoll: string; location: string;
@@ -72,6 +80,30 @@ const fallbackImages = [
   "https://images.unsplash.com/photo-1553456558-aff63285bdd1?auto=format&fit=crop&w=900&q=82",
 ];
 const flowTabs = ["分镜制作", "故事板", "拍摄计划", "拍摄通告"];
+
+function parseAspectRatio(format?: string) {
+  const match = (format || "").match(/(\d+(?:\.\d+)?)\s*[:：/]\s*(\d+(?:\.\d+)?)/);
+  if (match) {
+    const w = parseFloat(match[1]);
+    const h = parseFloat(match[2]);
+    if (w > 0 && h > 0) {
+      return { w, h, ratio: w / h, cssRatio: `${w} / ${h}`, label: `${match[1]}:${match[2]}` };
+    }
+  }
+  return { w: 16, h: 9, ratio: 16 / 9, cssRatio: "16 / 9", label: "16:9" };
+}
+
+function formatShotNo(no: number, mode?: "数字" | "补零" | "S前缀") {
+  if (mode === "补零") return String(no).padStart(2, "0");
+  if (mode === "S前缀") return `S${String(no).padStart(2, "0")}`;
+  return String(no);
+}
+
+const ASPECT_RATIO_PRESETS = [
+  "1:1", "16:9", "2:1", "1.85:1",
+  "2.35:1", "2.39:1", "1.66:1", "4:3",
+  "9:16", "1:2", "3:4",
+];
 
 function MediaStoryLogo({ className = "", size = 38 }: { className?: string; size?: number; dotColor?: string }) {
   const uid = useId().replace(/:/g, "");
@@ -885,6 +917,8 @@ function ScreeningPlayerModal({
   const wheelLockRef = useRef<number>(0);
 
   const activeShot = shots[currentIndex];
+  const aspectInfo = useMemo(() => parseAspectRatio(project.format), [project.format]);
+  const imageFitCss = project.storyboardSettings?.imageFit === "适应" ? "contain" : "cover";
   const getShotDuration = (shot?: Shot) => Math.max(1, Number(shot?.duration || 0) || 2);
   const activeDuration = getShotDuration(activeShot);
 
@@ -1116,7 +1150,8 @@ function ScreeningPlayerModal({
 
         <div className="screening-top-center">
           <span>放映模式</span>
-          {activeShot && <small>镜 {activeShot.no} / {shots.length}</small>}
+          <small>{aspectInfo.label}</small>
+          {activeShot && <small>· 镜 {formatShotNo(activeShot.no, project.storyboardSettings?.shotNoMode)} / {shots.length}</small>}
         </div>
 
         <div className="screening-top-actions">
@@ -1185,8 +1220,19 @@ function ScreeningPlayerModal({
             <p>当前项目暂无镜头，请先添加分镜后再使用放映模式</p>
           </div>
         ) : (
-          <div className="screening-frame">
-            <img src={imageFor(activeShot)} alt={`镜头 ${activeShot.no}`} />
+          <div
+            className="screening-frame"
+            style={{
+              width: `min(100vw, calc(100vh * ${aspectInfo.ratio}))`,
+              height: `min(100vh, calc(100vw / ${aspectInfo.ratio}))`,
+              aspectRatio: aspectInfo.cssRatio,
+            }}
+          >
+            <img
+              src={imageFor(activeShot)}
+              alt={`镜头 ${activeShot.no}`}
+              style={{ objectFit: imageFitCss }}
+            />
             {showSubtitles && (
               <div className="screening-subtitle-minimal" onClick={(e) => e.stopPropagation()}>
                 {activeShot.description && <p className="screening-sub-main">{activeShot.description}</p>}
@@ -1394,6 +1440,7 @@ export default function Home() {
   const [resizingColKey, setResizingColKey] = useState<string | null>(null);
   const [topMoreMenu, setTopMoreMenu] = useState(false);
   const [storyboardSettingsMenu, setStoryboardSettingsMenu] = useState(false);
+  const [settingsSubmenu, setSettingsSubmenu] = useState<"fontSize" | "aspect" | "imageFit" | "textAlign" | "shotNo" | "templates" | null>("aspect");
   const [history, setHistory] = useState<Array<{ shots: Shot[]; columnSettings: ColumnSetting[] }>>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
 
@@ -1445,6 +1492,19 @@ export default function Home() {
   const planPages = useMemo(() => chunk(planBlocks, 3), [planBlocks]);
   const noticePages = useMemo(() => chunk(project?.notices || [], 2), [project?.notices]);
   const visibleColumnSettings = useMemo(() => columnSettings.filter((column) => column.visible), [columnSettings]);
+  const activeAspect = useMemo(() => parseAspectRatio(project?.format), [project?.format]);
+  const sbSettings = project?.storyboardSettings || {};
+  const sbFontSize = sbSettings.fontSize || "小";
+  const sbImageFit = sbSettings.imageFit || "适应";
+  const sbTextAlign = sbSettings.textAlign || "居中";
+  const sbShotNoMode = sbSettings.shotNoMode || "数字";
+  const sbTableVars = useMemo(() => ({
+    "--sb-aspect": activeAspect.cssRatio,
+    "--sb-fit": sbImageFit === "适应" ? "contain" : "cover",
+    "--sb-align": sbTextAlign === "左对齐" ? "left" : sbTextAlign === "右对齐" ? "right" : "center",
+    "--sb-font-size": sbFontSize === "大" ? "14.5px" : sbFontSize === "中" ? "13px" : "12px",
+  } as React.CSSProperties), [activeAspect.cssRatio, sbImageFit, sbTextAlign, sbFontSize]);
+
   const tableTemplate = useMemo(() => {
     const colWidths = visibleColumnSettings.map((column) => {
       if (column.key === "content") return `minmax(${column.width || 240}px, 1fr)`;
@@ -3733,81 +3793,263 @@ export default function Home() {
                       setStoryboardSettingsMenu(!storyboardSettingsMenu);
                     }}
                   >
-                    <SlidersHorizontal /> 分镜设置 <CaretDown />
+                    <SlidersHorizontal /> 分镜设置 {storyboardSettingsMenu ? <CaretUp /> : <CaretDown />}
                   </button>
                   {storyboardSettingsMenu && (
-                    <div className="action-popover storyboard-settings-popover" onClick={(e) => e.stopPropagation()}>
-                      <div className="popover-section-title">分镜画幅比例</div>
-                      <div className="format-pills">
-                        {["16:9", "9:16", "4:3", "2.39:1"].map((fmt) => (
+                    <div className="sb-settings-wrapper" onClick={(e) => e.stopPropagation()}>
+                      {settingsSubmenu === "aspect" && (
+                        <div className="sb-submenu-card sb-aspect-panel">
+                          <div className="sb-aspect-grid">
+                            {ASPECT_RATIO_PRESETS.map((fmt) => {
+                              const info = parseAspectRatio(fmt);
+                              const boxScale = 34;
+                              const bw = info.ratio >= 1 ? boxScale : Math.max(12, Math.round(boxScale * info.ratio));
+                              const bh = info.ratio >= 1 ? Math.max(12, Math.round(boxScale / info.ratio)) : boxScale;
+                              const isActive = activeAspect.label === fmt;
+                              return (
+                                <button
+                                  key={fmt}
+                                  type="button"
+                                  className={`sb-aspect-item ${isActive ? "active" : ""}`}
+                                  onClick={() => {
+                                    updateProject({ format: fmt });
+                                    setToast(`已设置图片比例为 ${fmt}`);
+                                  }}
+                                >
+                                  <div className="sb-aspect-thumb-wrap">
+                                    <div className="sb-aspect-thumb" style={{ width: `${bw}px`, height: `${bh}px` }} />
+                                  </div>
+                                  <span>{fmt}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      {settingsSubmenu === "fontSize" && (
+                        <div className="sb-submenu-card sb-list-panel">
+                          {(["小", "中", "大"] as const).map((sz) => (
+                            <button
+                              key={sz}
+                              type="button"
+                              className={sbFontSize === sz ? "active" : ""}
+                              onClick={() => {
+                                updateProject({ storyboardSettings: { ...sbSettings, fontSize: sz } });
+                                setToast(`文字大小已设为“${sz}”`);
+                              }}
+                            >
+                              <span>{sz}</span>
+                              {sbFontSize === sz && <Check weight="bold" />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {settingsSubmenu === "imageFit" && (
+                        <div className="sb-submenu-card sb-list-panel">
+                          {(["适应", "填充"] as const).map((fit) => (
+                            <button
+                              key={fit}
+                              type="button"
+                              className={sbImageFit === fit ? "active" : ""}
+                              onClick={() => {
+                                updateProject({ storyboardSettings: { ...sbSettings, imageFit: fit } });
+                                setToast(`图片适配已设为“${fit}”`);
+                              }}
+                            >
+                              <div>
+                                <b>{fit}</b>
+                                <small>{fit === "适应" ? "完整展示画面不裁剪" : "铺满整个画框"}</small>
+                              </div>
+                              {sbImageFit === fit && <Check weight="bold" />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {settingsSubmenu === "textAlign" && (
+                        <div className="sb-submenu-card sb-list-panel">
+                          {(["居中", "左对齐", "右对齐"] as const).map((al) => (
+                            <button
+                              key={al}
+                              type="button"
+                              className={sbTextAlign === al ? "active" : ""}
+                              onClick={() => {
+                                updateProject({ storyboardSettings: { ...sbSettings, textAlign: al } });
+                                setToast(`文字对齐已设为“${al}”`);
+                              }}
+                            >
+                              <span>{al}</span>
+                              {sbTextAlign === al && <Check weight="bold" />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {settingsSubmenu === "shotNo" && (
+                        <div className="sb-submenu-card sb-list-panel">
+                          {([
+                            { mode: "数字", example: "1, 2, 3" },
+                            { mode: "补零", example: "01, 02, 03" },
+                            { mode: "S前缀", example: "S01, S02" },
+                          ] as const).map((item) => (
+                            <button
+                              key={item.mode}
+                              type="button"
+                              className={sbShotNoMode === item.mode ? "active" : ""}
+                              onClick={() => {
+                                updateProject({ storyboardSettings: { ...sbSettings, shotNoMode: item.mode } });
+                                setToast(`镜号格式已设为“${item.mode}”`);
+                              }}
+                            >
+                              <div>
+                                <b>{item.mode}</b>
+                                <small>{item.example}</small>
+                              </div>
+                              {sbShotNoMode === item.mode && <Check weight="bold" />}
+                            </button>
+                          ))}
+                          <div className="popover-divider" />
                           <button
-                            key={fmt}
                             type="button"
-                            className={project.format === fmt ? "pill-item active" : "pill-item"}
                             onClick={() => {
-                              updateProject({ format: fmt });
-                              setToast(`已设置画幅为 ${fmt}`);
+                              updateProject({ shots: project.shots.map((s, i) => ({ ...s, no: i + 1 })) });
+                              setToast("已重新连续编排镜号");
                             }}
                           >
-                            {fmt}
+                            <span>重新连续编排镜号 (1~{project.shots.length})</span>
                           </button>
-                        ))}
-                      </div>
-                      <div className="popover-divider" />
-                      <div className="popover-section-title">套用模板</div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStoryboardSettingsMenu(false);
-                          commitColumns(standard7Columns.map((c) => ({ ...c })));
-                          setToast("已套用 标准7列 模板");
-                        }}
-                      >
-                        标准 7 列
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStoryboardSettingsMenu(false);
-                          commitColumns(movie8Columns.map((c) => ({ ...c })));
-                          setToast("已套用 影视商业8列 模板");
-                        }}
-                      >
-                        影视商业 8 列
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStoryboardSettingsMenu(false);
-                          commitColumns(minimal4Columns.map((c) => ({ ...c })));
-                          setToast("已套用 极简4列 模板");
-                        }}
-                      >
-                        极简 4 列
-                      </button>
-                      {(workspace.columnTemplates || []).map((tmpl) => (
+                        </div>
+                      )}
+
+                      {settingsSubmenu === "templates" && (
+                        <div className="sb-submenu-card sb-list-panel">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStoryboardSettingsMenu(false);
+                              commitColumns(standard7Columns.map((c) => ({ ...c })));
+                              setToast("已套用 标准7列 模板");
+                            }}
+                          >
+                            <span>标准 7 列</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStoryboardSettingsMenu(false);
+                              commitColumns(movie8Columns.map((c) => ({ ...c })));
+                              setToast("已套用 影视商业8列 模板");
+                            }}
+                          >
+                            <span>影视商业 8 列</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStoryboardSettingsMenu(false);
+                              commitColumns(minimal4Columns.map((c) => ({ ...c })));
+                              setToast("已套用 极简4列 模板");
+                            }}
+                          >
+                            <span>极简 4 列</span>
+                          </button>
+                          {(workspace.columnTemplates || []).map((tmpl) => (
+                            <button
+                              key={tmpl.id}
+                              type="button"
+                              onClick={() => {
+                                setStoryboardSettingsMenu(false);
+                                applyColumnTemplate(tmpl.id);
+                                setToast(`已套用模板 “${tmpl.name}”`);
+                              }}
+                            >
+                              <span>⭐ {tmpl.name}</span>
+                            </button>
+                          ))}
+                          <div className="popover-divider" />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStoryboardSettingsMenu(false);
+                              saveColumnTemplate();
+                            }}
+                          >
+                            <span><SquaresFour /> 保存当前列为模板…</span>
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="sb-main-menu">
                         <button
-                          key={tmpl.id}
                           type="button"
-                          onClick={() => {
-                            setStoryboardSettingsMenu(false);
-                            applyColumnTemplate(tmpl.id);
-                            setToast(`已套用模板 “${tmpl.name}”`);
-                          }}
+                          className={settingsSubmenu === "fontSize" ? "active" : ""}
+                          onMouseEnter={() => setSettingsSubmenu("fontSize")}
+                          onClick={() => setSettingsSubmenu("fontSize")}
                         >
-                          ⭐ {tmpl.name}
+                          <TextT />
+                          <span className="sb-menu-label">文字大小</span>
+                          <span className="sb-menu-val">{sbFontSize}</span>
+                          <CaretDown style={{ transform: "rotate(-90deg)", width: 13, height: 13 }} />
                         </button>
-                      ))}
-                      <div className="popover-divider" />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStoryboardSettingsMenu(false);
-                          saveColumnTemplate();
-                        }}
-                      >
-                        <SquaresFour /> 保存当前列为模板…
-                      </button>
+                        <button
+                          type="button"
+                          className={settingsSubmenu === "aspect" ? "active" : ""}
+                          onMouseEnter={() => setSettingsSubmenu("aspect")}
+                          onClick={() => setSettingsSubmenu("aspect")}
+                        >
+                          <ImageSquare />
+                          <span className="sb-menu-label">图片比例</span>
+                          <span className="sb-menu-val">{activeAspect.label}</span>
+                          <CaretDown style={{ transform: "rotate(-90deg)", width: 13, height: 13 }} />
+                        </button>
+                        <button
+                          type="button"
+                          className={settingsSubmenu === "imageFit" ? "active" : ""}
+                          onMouseEnter={() => setSettingsSubmenu("imageFit")}
+                          onClick={() => setSettingsSubmenu("imageFit")}
+                        >
+                          <Rows />
+                          <span className="sb-menu-label">图片适配</span>
+                          <span className="sb-menu-val">{sbImageFit}</span>
+                          <CaretDown style={{ transform: "rotate(-90deg)", width: 13, height: 13 }} />
+                        </button>
+                        <button
+                          type="button"
+                          className={settingsSubmenu === "textAlign" ? "active" : ""}
+                          onMouseEnter={() => setSettingsSubmenu("textAlign")}
+                          onClick={() => setSettingsSubmenu("textAlign")}
+                        >
+                          <List />
+                          <span className="sb-menu-label">文字对齐</span>
+                          <span className="sb-menu-val">{sbTextAlign}</span>
+                          <CaretDown style={{ transform: "rotate(-90deg)", width: 13, height: 13 }} />
+                        </button>
+                        <button
+                          type="button"
+                          className={settingsSubmenu === "shotNo" ? "active" : ""}
+                          onMouseEnter={() => setSettingsSubmenu("shotNo")}
+                          onClick={() => setSettingsSubmenu("shotNo")}
+                        >
+                          <FilmSlate />
+                          <span className="sb-menu-label">镜号设置</span>
+                          <span className="sb-menu-val">{sbShotNoMode}</span>
+                          <CaretDown style={{ transform: "rotate(-90deg)", width: 13, height: 13 }} />
+                        </button>
+                        <div className="popover-divider" />
+                        <button
+                          type="button"
+                          className={settingsSubmenu === "templates" ? "active" : ""}
+                          onMouseEnter={() => setSettingsSubmenu("templates")}
+                          onClick={() => setSettingsSubmenu("templates")}
+                        >
+                          <SquaresFour />
+                          <span className="sb-menu-label">列模板</span>
+                          <span className="sb-menu-val"></span>
+                          <CaretDown style={{ transform: "rotate(-90deg)", width: 13, height: 13 }} />
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -3817,7 +4059,7 @@ export default function Home() {
               </div>
             </div>
           )}
-          <div className="shot-table">
+          <div className="shot-table" style={sbTableVars}>
             <div className="table-head" style={{ gridTemplateColumns: tableTemplate }}>
               <span>排序</span>
               <button
@@ -4037,7 +4279,7 @@ export default function Home() {
                       </span>
                     </button>
                   </div>
-                  <b className="shot-no-cell">{shot.no}</b>
+                  <b className="shot-no-cell">{formatShotNo(shot.no, sbShotNoMode)}</b>
                   {visibleColumnSettings.map((column) => {
                     const cellKey = `${shot.id}:::${column.key}`;
                     const isCellSelected = selectedCells.has(cellKey);
@@ -4213,8 +4455,8 @@ export default function Home() {
 
       {tab === "故事板" && (
         <section className="flow-page soft-bg">
-          <div className="page-toolbar"><div><h1>预览故事版 <button className="help-dot">?</button></h1><button className="yellow-btn" onClick={() => addShot()}><Plus /> 新建镜头</button><span className="quick-hint">拖动卡片右上角抓手调整顺序</span></div><div><button className="pill-button"><CirclesFour /> 显示设置</button><button className="pill-button" onClick={() => setShowScreeningModal(true)}><Play weight="fill" /> 放映模式</button></div></div>
-          <div className="story-grid">{project.shots.map((shot) => <article
+          <div className="page-toolbar"><div><h1>预览故事版 <button className="help-dot">?</button></h1><button className="yellow-btn" onClick={() => addShot()}><Plus /> 新建镜头</button><span className="quick-hint">拖动卡片右上角抓手调整顺序</span></div><div><button className="pill-button" onClick={() => { setTab("分镜制作"); setStoryboardSettingsMenu(true); syncRouteState("project", project.id, "分镜制作", "replace"); }}><CirclesFour /> 显示设置</button><button className="pill-button" onClick={() => setShowScreeningModal(true)}><Play weight="fill" /> 放映模式</button></div></div>
+          <div className="story-grid" style={sbTableVars}>{project.shots.map((shot) => <article
             className={`story-card ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`}
             key={shot.id}
             onDragOver={(e) => {

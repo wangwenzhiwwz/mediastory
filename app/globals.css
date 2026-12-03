@@ -3950,11 +3950,8 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   padding-left: 42px;
 }
 .screening-frame {
-  width: 100vw !important;
-  height: 100vh !important;
   max-width: 100vw !important;
   max-height: 100vh !important;
-  aspect-ratio: auto !important;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3962,5 +3959,182 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 .screening-frame img {
   width: 100% !important;
   height: 100% !important;
-  object-fit: contain !important;
+}
+
+/* =========================================================================
+   Cascading Storyboard Settings Menu & Dynamic Table/Card Variables
+   ========================================================================= */
+.sb-settings-wrapper {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.sb-main-menu {
+  width: 224px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 8px;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sb-main-menu button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  padding: 10px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #1e293b;
+  cursor: pointer;
+  transition: background 0.14s;
+  text-align: left;
+}
+.sb-main-menu button:hover,
+.sb-main-menu button.active {
+  background: #f1f5f9;
+}
+.sb-main-menu button svg:first-child {
+  width: 17px;
+  height: 17px;
+  color: #334155;
+  flex-shrink: 0;
+}
+.sb-menu-label {
+  flex: 1;
+}
+.sb-menu-val {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 600;
+}
+.sb-submenu-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14);
+}
+.sb-aspect-panel {
+  width: 356px;
+}
+.sb-aspect-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.sb-aspect-item {
+  border: 1.5px solid transparent;
+  background: #f8fafc;
+  border-radius: 10px;
+  padding: 10px 4px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.sb-aspect-item:hover {
+  background: #f1f5f9;
+}
+.sb-aspect-item.active {
+  background: #fffdf5;
+  border-color: #ffbe18;
+  box-shadow: 0 0 0 2px rgba(255, 190, 24, 0.18);
+}
+.sb-aspect-thumb-wrap {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sb-aspect-thumb {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 2px;
+}
+.sb-aspect-item span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #1e293b;
+}
+.sb-list-panel {
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px;
+}
+.sb-list-panel button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #1e293b;
+  cursor: pointer;
+  text-align: left;
+}
+.sb-list-panel button:hover {
+  background: #f8fafc;
+}
+.sb-list-panel button.active {
+  background: #fffbeb;
+  color: #b45309;
+  font-weight: 700;
+}
+.sb-list-panel button b {
+  display: block;
+  font-size: 12.5px;
+}
+.sb-list-panel button small {
+  display: block;
+  font-size: 10.5px;
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+/* Apply dynamic Storyboard Display Variables to table & story cards */
+.shot-table .row-image {
+  aspect-ratio: var(--sb-aspect, 16 / 9) !important;
+  max-height: 170px;
+}
+.shot-table .row-image img {
+  object-fit: var(--sb-fit, contain) !important;
+}
+.shot-table .shot-row textarea,
+.shot-table .shot-row input.cell-input,
+.shot-table .shot-row select {
+  font-size: var(--sb-font-size, 12px) !important;
+  text-align: var(--sb-align, center) !important;
+  text-align-last: var(--sb-align, center) !important;
+}
+.story-grid .story-card > img {
+  aspect-ratio: var(--sb-aspect, 16 / 9) !important;
+  height: auto !important;
+  object-fit: var(--sb-fit, cover) !important;
+  background: #f1f5f9;
+}
+
+/* Override screening-frame fixed 100vw/100vh so inline aspect-ratio scales cleanly */
+.screening-frame {
+  aspect-ratio: auto !important;
+  background: #0a0c10 !important;
 }
