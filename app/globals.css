@@ -4298,6 +4298,16 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 }
 
 /* Chevron / arrow top workflow navigation tabs */
+.project-header {
+  grid-template-columns: 38px minmax(140px, 200px) 1fr auto !important;
+  gap: 8px;
+}
+.project-tools {
+  flex-shrink: 0;
+}
+.project-tools .pill-button {
+  white-space: nowrap;
+}
 .flow-nav {
   height: 100%;
   display: flex;
@@ -4306,9 +4316,9 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 }
 .flow-nav button {
   position: relative;
-  min-width: 142px;
+  min-width: 130px;
   height: 100%;
-  padding: 0 24px 0 28px;
+  padding: 0 22px 0 26px;
   border: 0;
   background: #ffffff;
   color: #94a3b8;
