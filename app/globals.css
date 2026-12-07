@@ -4368,13 +4368,22 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 /* Redesigned Shooting Plan Board */
 .plan-flow-page {
   overflow-y: hidden !important;
+  padding-bottom: 0 !important;
   display: flex;
   flex-direction: column;
+}
+.plan-flow-page .page-toolbar {
+  background: transparent !important;
+  border-bottom: 0 !important;
+  padding: 12px 20px 10px !important;
+  height: auto !important;
+  min-height: 54px !important;
+  flex-shrink: 0;
 }
 .plan-board {
   flex: 1;
   min-height: 0;
-  padding: 4px 20px 84px !important;
+  padding: 2px 20px 24px !important;
   display: flex !important;
   flex-direction: row !important;
   align-items: flex-start !important;
@@ -4391,11 +4400,34 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   background: #ffffff !important;
   border: 1px solid #eef2f6 !important;
   border-radius: 14px !important;
-  padding: 16px !important;
-  max-height: calc(100vh - 172px) !important;
+  padding: 0 16px 16px !important;
+  max-height: 100% !important;
   overflow-y: auto !important;
+  overflow-x: hidden !important;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
   transition: border-color 0.16s, box-shadow 0.16s, opacity 0.16s, transform 0.16s;
+}
+.plan-board::-webkit-scrollbar,
+.plan-column::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.plan-board::-webkit-scrollbar-track,
+.plan-column::-webkit-scrollbar-track {
+  background: transparent;
+}
+.plan-board::-webkit-scrollbar-thumb,
+.plan-column::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+.plan-board:hover::-webkit-scrollbar-thumb,
+.plan-column:hover::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.55);
+}
+.plan-board:hover::-webkit-scrollbar-thumb:hover,
+.plan-column:hover::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.78);
 }
 .plan-column.unplanned {
   min-height: auto !important;
@@ -4414,9 +4446,9 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   align-items: stretch !important;
   gap: 0 !important;
   position: sticky;
-  top: -14px;
+  top: 0 !important;
   background: #ffffff;
-  padding: 6px 0 12px !important;
+  padding: 16px 0 12px !important;
   z-index: 3;
 }
 .plan-column > header.is-draggable-col-header {
