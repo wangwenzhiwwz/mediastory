@@ -4240,3 +4240,49 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 .row-select-btn .circle-checkbox.checked {
   border-color: #ffbe18;
 }
+
+/* Vertically center all editable text in storyboard table rows */
+.shot-table .shot-row > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.shot-table .shot-row textarea {
+  display: block !important;
+  width: calc(100% - 12px);
+  height: calc(100% - 16px) !important;
+  min-height: 86px !important;
+  max-height: 128px !important;
+  padding: 8px 8px !important;
+  line-height: 1.5 !important;
+  align-content: center !important;
+  align-content: safe center !important;
+  overflow-y: auto !important;
+}
+.shot-table .shot-row input:not([type="checkbox"]):not([type="radio"]),
+.shot-table .shot-row select {
+  height: 34px;
+  line-height: 32px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  outline: 0;
+  padding: 0 6px;
+  color: #1e293b;
+  text-align: var(--sb-align, center);
+  text-align-last: var(--sb-align, center);
+}
+.shot-table .shot-row input:not([type="checkbox"]):not([type="radio"]):focus,
+.shot-table .shot-row input:not([type="checkbox"]):not([type="radio"]):hover {
+  border-color: #e2e8f0;
+  background: #fff;
+}
+.shot-table .shot-row .batch-cell-display {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: var(--sb-align, center);
+}
+.shot-table .shot-row .batch-text-slot {
+  text-align: var(--sb-align, center);
+}
