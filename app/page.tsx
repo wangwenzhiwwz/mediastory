@@ -1523,7 +1523,7 @@ export default function Home() {
     return imageSizeSetting === "大" ? 4 : imageSizeSetting === "中" ? 5 : 6;
   }, [orientation, imageSizeSetting]);
   const storyboardPages = useMemo(() => chunk(project?.shots || [], exportRowsPerPage), [project?.shots, exportRowsPerPage]);
-  const storyPages = useMemo(() => chunk(project?.shots || [], orientation === "竖" ? 9 : 8), [project?.shots, orientation]);
+  const storyPages = useMemo(() => chunk(project?.shots || [], orientation === "竖" ? 9 : 15), [project?.shots, orientation]);
   const planBlocks = useMemo(() => sceneGroups.flatMap(([scene, shots]) =>
     chunk(shots, 5).map((pageShots, index) => ({
       scene: `${scene}${index ? "（续）" : ""}`,

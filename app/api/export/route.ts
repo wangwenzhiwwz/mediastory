@@ -703,18 +703,18 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
 
   page();
   if (exportType === "故事板") {
-    const cols = isPortrait ? 3 : 4;
-    const rows = isPortrait ? 3 : 2;
+    const cols = isPortrait ? 3 : 5;
+    const rows = 3;
     const perPage = cols * rows;
     const marginX = 24;
-    const gapX = 10;
-    const gapY = 12;
-    const startY = 84;
+    const gapX = 8;
+    const gapY = 8;
+    const startY = 82;
     const availW = pageWidth - marginX * 2;
-    const availH = pageHeight - 48 - startY;
+    const availH = pageHeight - 46 - startY;
     const cardWidth = (availW - gapX * (cols - 1)) / cols;
     const cardHeight = (availH - gapY * (rows - 1)) / rows;
-    const imgW = cardWidth - 10;
+    const imgW = cardWidth - 8;
     const imgH = Math.min(cardHeight * 0.56, imgW / Math.max(0.5, projectRatio));
 
     project.shots.forEach((shot, index) => {
@@ -724,27 +724,27 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
       const row = Math.floor(local / cols);
       const x = marginX + col * (cardWidth + gapX);
       const y = startY + row * (cardHeight + gapY);
-      doc.roundedRect(x, y, cardWidth, cardHeight, 6).lineWidth(0.6).strokeColor("#CBD5E1").stroke();
+      doc.roundedRect(x, y, cardWidth, cardHeight, 5).lineWidth(0.55).strokeColor("#CBD5E1").stroke();
       if (images[index]) {
         try {
           const box = fitAspect(imgW, imgH, projectRatio);
-          doc.image(images[index]!, x + 5 + (imgW - box.width) / 2, y + 5 + (imgH - box.height) / 2, {
+          doc.image(images[index]!, x + 4 + (imgW - box.width) / 2, y + 4 + (imgH - box.height) / 2, {
             cover: [box.width, box.height], align: "center", valign: "center",
           });
         } catch {}
       } else {
-        doc.rect(x + 5, y + 5, imgW, imgH).fill("#F1F5F9");
+        doc.rect(x + 4, y + 4, imgW, imgH).fill("#F1F5F9");
       }
-      const metaY = y + imgH + 10;
-      doc.font(fontPath).fillColor("#64748B").fontSize(7.5).text(
-        `镜头 ${shot.no}  ·  ${shot.shotSize || "未设置"}  ·  ${shot.duration || 0}s`,
-        x + 6, metaY, { width: cardWidth - 12 },
+      const metaY = y + imgH + 7;
+      doc.font(fontPath).fillColor("#64748B").fontSize(7).text(
+        `镜头 ${shot.no} · ${shot.shotSize || "未设置"} · ${shot.duration || 0}s`,
+        x + 5, metaY, { width: cardWidth - 10 },
       );
-      const descY = metaY + 14;
-      const descH = Math.max(24, y + cardHeight - descY - 6);
-      doc.fillColor("#0F172A").fontSize(8.5).text(
+      const descY = metaY + 12;
+      const descH = Math.max(18, y + cardHeight - descY - 4);
+      doc.fillColor("#0F172A").fontSize(7.5).text(
         shot.description || "暂无内容",
-        x + 6, descY, { width: cardWidth - 12, height: descH, ellipsis: true, lineGap: 2 },
+        x + 5, descY, { width: cardWidth - 10, height: descH, ellipsis: true, lineGap: 1.5 },
       );
     });
   } else if (exportType === "拍摄计划") {
@@ -1126,7 +1126,7 @@ async function makeVisualExcel(project: ExportProject, exportType: string, optio
           ext: { width: box.width, height: box.height }, editAs: "oneCell",
         });
       }
-      if ((index + 1) % 10 === 0 && index < project.shots.length - 1) sheet.getRow(imageRow + 3).addPageBreak();
+      if ((index + 1) % 15 === 0 && index < project.shots.length - 1) sheet.getRow(imageRow + 3).addPageBreak();
     });
   } else {
     sheet.columns = [{ width: 20 }, { width: 26 }, { width: 16 }, { width: 16 }, { width: 26 }, { width: 24 }, { width: 22 }, { width: 22 }];

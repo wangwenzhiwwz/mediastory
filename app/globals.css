@@ -2452,9 +2452,9 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 /* Compact Storyboard Export Grid (reduce excessive whitespace) */
 .print-grid {
   display: grid !important;
-  grid-template-columns: repeat(4, 1fr) !important;
+  grid-template-columns: repeat(5, 1fr) !important;
   grid-template-rows: auto !important;
-  gap: 12px !important;
+  gap: 10px !important;
   align-content: start !important;
 }
 .print-grid.is-portrait {
