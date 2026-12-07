@@ -1416,6 +1416,19 @@ export default function Home() {
   const [exportFormat, setExportFormat] = useState("PDF 文件");
   const [selectedExportScenes, setSelectedExportScenes] = useState<string[] | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState<{
+    open: boolean;
+    formatLabel: "PDF" | "Excel";
+    exportType: string;
+    percent: number;
+    stage: string;
+    estimatedTotalSec: number;
+    remainingSec: number;
+    shotCount: number;
+    done: boolean;
+    error?: string;
+    fileName?: string;
+  } | null>(null);
   const [toast, setToast] = useState("");
   const [dragId, setDragId] = useState("");
   const [dropTargetId, setDropTargetId] = useState("");
@@ -2673,9 +2686,68 @@ export default function Home() {
 
   async function exportCurrent() {
     if (!project || exporting) return;
+    const format = exportFormat === "Excel 文件" ? "xlsx" : "pdf";
+    const formatLabel: "PDF" | "Excel" = format === "xlsx" ? "Excel" : "PDF";
+    const relevantShotCount =
+      exportType === "拍摄计划"
+        ? project.shots.filter((s) => effectiveSelectedExportScenes.includes(s.scene || "未规划镜头")).length
+        : exportType === "拍摄通告"
+          ? (() => {
+              const attachedScenes = new Set(
+                (project.notices || []).flatMap((n) => (n.planSchedules || []).map((ps) => ps.scene).filter(Boolean))
+              );
+              return project.shots.filter((s) => attachedScenes.has(s.scene || "")).length;
+            })()
+          : project.shots.length;
+    const estimatedTotalSec = Math.max(
+      2,
+      Math.min(
+        45,
+        Math.ceil(
+          1.2 +
+            relevantShotCount * (format === "pdf" ? 0.16 : 0.12) +
+            (exportType === "分镜" && project.cover?.enabled ? 1.2 : 0)
+        )
+      )
+    );
+    const startedAt = Date.now();
+    const targetFileName = `${project.name}-${exportType}.${format}`;
+
     setExporting(true);
+    setExportProgress({
+      open: true,
+      formatLabel,
+      exportType,
+      percent: 10,
+      stage: "正在整理分镜数据与排版参数…",
+      estimatedTotalSec,
+      remainingSec: estimatedTotalSec,
+      shotCount: relevantShotCount,
+      done: false,
+    });
+
+    const timer = window.setInterval(() => {
+      const elapsedSec = (Date.now() - startedAt) / 1000;
+      const ratio = Math.min(1, elapsedSec / estimatedTotalSec);
+      const eased = 12 + Math.round(76 * (1 - Math.pow(1 - ratio, 1.8)));
+      const nextPercent = Math.min(88, Math.max(12, eased));
+      const rem = Math.max(1, Math.ceil(estimatedTotalSec - elapsedSec));
+      const stageText =
+        nextPercent < 40
+          ? "正在处理高清分镜画面与画幅适配…"
+          : nextPercent < 72
+            ? formatLabel === "PDF"
+              ? "正在排版生成 A4 打印级 PDF 页面…"
+              : "正在生成 Excel 工作表与嵌入图片…"
+            : "即将完成，正在打包输出文件…";
+      setExportProgress((prev) =>
+        prev && !prev.done && !prev.error
+          ? { ...prev, percent: nextPercent, remainingSec: rem, stage: stageText }
+          : prev
+      );
+    }, 220);
+
     try {
-      const format = exportFormat === "Excel 文件" ? "xlsx" : "pdf";
       const res = await fetch("/api/export", {
         method: "POST",
         headers: { "content-type": "application/json", "x-access-key": accessKey },
@@ -2698,19 +2770,52 @@ export default function Home() {
         }),
       });
       if (!res.ok) throw new Error("导出失败");
+
+      setExportProgress((prev) =>
+        prev ? { ...prev, percent: 95, remainingSec: 1, stage: "正在接收文件并触发浏览器下载…" } : prev
+      );
+
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${project.name}-${exportType}.${format}`;
+      link.download = targetFileName;
       document.body.appendChild(link);
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      setToast(`${format === "xlsx" ? "Excel" : "PDF"} 文件已导出`);
+
+      window.clearInterval(timer);
+      setExportProgress({
+        open: true,
+        formatLabel,
+        exportType,
+        percent: 100,
+        stage: `导出成功！已开始下载 ${targetFileName}`,
+        estimatedTotalSec,
+        remainingSec: 0,
+        shotCount: relevantShotCount,
+        done: true,
+        fileName: targetFileName,
+      });
+      setToast(`${formatLabel} 文件已导出`);
+      window.setTimeout(() => {
+        setExportProgress((prev) => (prev?.done ? null : prev));
+      }, 1600);
     } catch {
-      setToast("导出失败，请稍后重试");
+      window.clearInterval(timer);
+      setExportProgress((prev) =>
+        prev
+          ? {
+              ...prev,
+              stage: "导出未能完成，请检查网络或稍后重试。",
+              remainingSec: 0,
+              error: "导出失败，请稍后重试",
+            }
+          : null
+      );
     } finally {
+      window.clearInterval(timer);
       setExporting(false);
     }
   }
@@ -3805,6 +3910,76 @@ export default function Home() {
           return builtPages.map((pg, idx) => previewPage(pg.node, idx + 1, builtPages.length));
         })()}
       </section>
+      {exportProgress?.open && (
+        <div className="modal-overlay export-progress-overlay">
+          <div className="export-progress-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="export-progress-head">
+              <div className={`export-progress-icon ${exportProgress.done ? "is-done" : ""} ${exportProgress.error ? "is-error" : ""}`}>
+                {exportProgress.done ? (
+                  <Check weight="bold" />
+                ) : exportProgress.error ? (
+                  <X weight="bold" />
+                ) : (
+                  <DownloadSimple weight="bold" />
+                )}
+              </div>
+              <div>
+                <h3>
+                  {exportProgress.done
+                    ? `${exportProgress.formatLabel} 导出完成`
+                    : exportProgress.error
+                      ? "导出失败"
+                      : `正在导出${exportProgress.exportType} (${exportProgress.formatLabel})`}
+                </h3>
+                <p>
+                  {exportProgress.shotCount > 0 ? `共 ${exportProgress.shotCount} 个镜头` : "正在打包导出内容"}
+                  {" · "}
+                  {exportProgress.done
+                    ? "已完成文件下载"
+                    : exportProgress.error
+                      ? exportProgress.error
+                      : `预计总耗时约 ${exportProgress.estimatedTotalSec} 秒 · 还需约 ${exportProgress.remainingSec} 秒`}
+                </p>
+              </div>
+            </div>
+            <div className="export-progress-bar-row">
+              <div className="export-progress-track">
+                <div
+                  className={`export-progress-fill ${exportProgress.done ? "is-done" : ""} ${exportProgress.error ? "is-error" : ""}`}
+                  style={{ width: `${exportProgress.percent}%` }}
+                />
+              </div>
+              <span className="export-progress-pct">{exportProgress.percent}%</span>
+            </div>
+            <div className="export-progress-stage">{exportProgress.stage}</div>
+            <div className="export-progress-actions">
+              {exportProgress.error ? (
+                <>
+                  <button type="button" className="pill-button" onClick={() => setExportProgress(null)}>
+                    关闭
+                  </button>
+                  <button
+                    type="button"
+                    className="yellow-btn"
+                    onClick={() => {
+                      setExportProgress(null);
+                      void exportCurrent();
+                    }}
+                  >
+                    重新导出
+                  </button>
+                </>
+              ) : exportProgress.done ? (
+                <button type="button" className="yellow-btn" onClick={() => setExportProgress(null)}>
+                  完成
+                </button>
+              ) : (
+                <span className="export-progress-wait-note">请勿关闭页面，导出完成后将自动下载…</span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
       {renderTemplateModals()}
     </main>
   );
