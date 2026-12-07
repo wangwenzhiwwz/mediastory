@@ -4458,7 +4458,8 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   gap: 2px;
   flex-shrink: 0;
 }
-.plan-col-actions button {
+.plan-col-actions > button,
+.plan-col-actions > .menu-anchor > button {
   width: 26px;
   height: 26px;
   border: 0;
@@ -4469,7 +4470,8 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   color: #475569;
   cursor: pointer;
 }
-.plan-col-actions button:hover {
+.plan-col-actions > button:hover,
+.plan-col-actions > .menu-anchor > button:hover {
   background: #f1f5f9;
   color: #0f172a;
 }

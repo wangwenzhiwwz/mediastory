@@ -2164,7 +2164,7 @@ export default function Home() {
         scene: sceneName,
         timeOfDay: "",
         interior: "",
-        date: project.dueDate || "",
+        date: "",
         time: "",
         location: "",
       }
