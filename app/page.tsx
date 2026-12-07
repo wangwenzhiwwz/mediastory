@@ -1416,6 +1416,7 @@ export default function Home() {
   const [selectedPlanShotIds, setSelectedPlanShotIds] = useState<string[]>([]);
   const [showPlanAddToMenu, setShowPlanAddToMenu] = useState(false);
   const [draggingPlanScene, setDraggingPlanScene] = useState<string | null>(null);
+  const [livePlanOrder, setLivePlanOrder] = useState<string[] | null>(null);
   const [dropPlanScene, setDropPlanScene] = useState<string | null>(null);
   const [openPlanMenuScene, setOpenPlanMenuScene] = useState<string | null>(null);
   const [showPlanDisplayMenu, setShowPlanDisplayMenu] = useState(false);
@@ -1480,8 +1481,15 @@ export default function Home() {
       const key = shot.scene || "未规划镜头";
       groups.set(key, [...(groups.get(key) || []), shot]);
     });
-    return [...groups.entries()];
-  }, [project]);
+    const entries = [...groups.entries()];
+    if (!livePlanOrder) return entries;
+    const orderMap = new Map(livePlanOrder.map((name, idx) => [name, idx]));
+    const unplanned = entries.filter(([s]) => s === "未规划镜头");
+    const planned = entries
+      .filter(([s]) => s !== "未规划镜头")
+      .sort((a, b) => (orderMap.get(a[0]) ?? 9999) - (orderMap.get(b[0]) ?? 9999));
+    return [...unplanned, ...planned];
+  }, [project, livePlanOrder]);
   const storyboardPages = useMemo(() => chunk(project?.shots || [], 6), [project?.shots]);
   const storyPages = useMemo(() => chunk(project?.shots || [], 10), [project?.shots]);
   const planBlocks = useMemo(() => sceneGroups.flatMap(([scene, shots]) =>
@@ -2147,18 +2155,11 @@ export default function Home() {
     setShowPlanAddToMenu(false);
   }
 
-  function reorderPlanColumn(fromScene: string, toScene: string) {
-    if (!project || !fromScene || !toScene || fromScene === toScene || fromScene === "未规划镜头" || toScene === "未规划镜头") {
-      setDraggingPlanScene(null);
-      setDropPlanScene(null);
-      return;
-    }
+  function commitPlanOrder(order: string[]) {
+    if (!project || order.length === 0) return;
     const existingPlans = [...(project.shootPlans || [])];
-    const allSceneNames = sceneGroups
-      .map(([s]) => s)
-      .filter((s) => s !== "未规划镜头");
     const planMap = new Map(existingPlans.map((p) => [p.scene, p]));
-    const normalizedPlans: ShootPlan[] = allSceneNames.map((sceneName) =>
+    const normalizedPlans: ShootPlan[] = order.map((sceneName) =>
       planMap.get(sceneName) || {
         id: uid("plan"),
         scene: sceneName,
@@ -2169,32 +2170,25 @@ export default function Home() {
         location: "",
       }
     );
-    const fromIdx = normalizedPlans.findIndex((p) => p.scene === fromScene);
-    const toIdx = normalizedPlans.findIndex((p) => p.scene === toScene);
-    if (fromIdx === -1 || toIdx === -1) {
-      setDraggingPlanScene(null);
-      setDropPlanScene(null);
-      return;
-    }
-    const [moved] = normalizedPlans.splice(fromIdx, 1);
-    normalizedPlans.splice(toIdx, 0, moved);
     updateProject({ shootPlans: normalizedPlans });
-    setDraggingPlanScene(null);
-    setDropPlanScene(null);
   }
 
   function startPlanColumnPointerDrag(scene: string, e: React.PointerEvent) {
     if (e.button !== 0 || scene === "未规划镜头") return;
     const startX = e.clientX;
     const startY = e.clientY;
+    const initialOrder = sceneGroups
+      .map(([s]) => s)
+      .filter((s) => s !== "未规划镜头");
+    let currentOrder = [...initialOrder];
     let active = false;
-    let currentTarget: string | null = null;
 
     const onMove = (ev: PointerEvent) => {
       if (!active) {
         if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
         active = true;
         setDraggingPlanScene(scene);
+        setLivePlanOrder([...currentOrder]);
         document.body.classList.add("is-dragging-plan-col");
       }
       const board = document.querySelector(".plan-board") as HTMLElement | null;
@@ -2209,13 +2203,22 @@ export default function Home() {
         const colScene = col.dataset.planScene;
         if (!colScene || colScene === "未规划镜头") continue;
         const rect = col.getBoundingClientRect();
-        if (ev.clientX >= rect.left && ev.clientX <= rect.right) {
+        if (ev.clientX >= rect.left + 8 && ev.clientX <= rect.right - 8) {
           found = colScene;
           break;
         }
       }
-      currentTarget = found && found !== scene ? found : null;
-      setDropPlanScene(currentTarget);
+      if (found && found !== scene) {
+        const fromIdx = currentOrder.indexOf(scene);
+        const toIdx = currentOrder.indexOf(found);
+        if (fromIdx !== -1 && toIdx !== -1 && fromIdx !== toIdx) {
+          const next = [...currentOrder];
+          const [moved] = next.splice(fromIdx, 1);
+          next.splice(toIdx, 0, moved);
+          currentOrder = next;
+          setLivePlanOrder(next);
+        }
+      }
     };
 
     const onUp = () => {
@@ -2223,12 +2226,16 @@ export default function Home() {
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
       document.body.classList.remove("is-dragging-plan-col");
-      if (active && currentTarget && currentTarget !== scene) {
-        reorderPlanColumn(scene, currentTarget);
-      } else {
-        setDraggingPlanScene(null);
-        setDropPlanScene(null);
+      const changed =
+        active &&
+        currentOrder.length === initialOrder.length &&
+        currentOrder.some((s, i) => s !== initialOrder[i]);
+      if (changed) {
+        commitPlanOrder(currentOrder);
       }
+      setLivePlanOrder(null);
+      setDraggingPlanScene(null);
+      setDropPlanScene(null);
     };
 
     window.addEventListener("pointermove", onMove);

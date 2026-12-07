@@ -4439,8 +4439,11 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   min-height: auto !important;
 }
 .plan-column.is-col-dragging {
-  opacity: 0.45;
-  transform: scale(0.985);
+  border-color: #ffbe18 !important;
+  background: #fffef9 !important;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14), 0 0 0 3px rgba(255, 190, 24, 0.22) !important;
+  transform: translateY(-4px) scale(1.01);
+  z-index: 10;
 }
 .plan-column.is-col-drop-target {
   border-color: #ffbe18 !important;
