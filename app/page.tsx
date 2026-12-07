@@ -4,8 +4,8 @@ import {
   ArrowLeft, ArrowCounterClockwise, ArrowClockwise, ArrowsIn, ArrowsOut, ArrowUUpLeft, ArrowUUpRight,
   Bell, CaretDown, CaretUp, Check, CirclesFour, Clock, ClosedCaptioning, Copy,
   DotsSixVertical, DotsThree, DownloadSimple, Eye, EyeSlash, Export, FileArrowDown,
-  FilmSlate, Folder, FolderOpen, GearSix, ImageSquare, List, MagnifyingGlass,
-  Nut, Pause, PencilSimple, Play, Plus, Repeat, Rows, ShareNetwork, SkipBack, SkipForward, SlidersHorizontal,
+  FilmSlate, Folder, FolderOpen, GearSix, ImageSquare, List, MagnifyingGlass, MapPin,
+  Nut, PaperPlaneTilt, Pause, PencilSimple, Play, Plus, Prohibit, Repeat, Rows, ShareNetwork, SkipBack, SkipForward, SlidersHorizontal,
   SquaresFour, TextT, Trash, UploadSimple, UserPlus, UsersThree, X,
 } from "@phosphor-icons/react";
 import { ChangeEvent, DragEvent, ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -1413,6 +1413,11 @@ export default function Home() {
   const [showCoverModal, setShowCoverModal] = useState(false);
   const [showScreeningModal, setShowScreeningModal] = useState(false);
   const [planModalDraft, setPlanModalDraft] = useState<{ mode: "create" | "edit"; originalScene?: string; plan: ShootPlan } | null>(null);
+  const [selectedPlanShotIds, setSelectedPlanShotIds] = useState<string[]>([]);
+  const [showPlanAddToMenu, setShowPlanAddToMenu] = useState(false);
+  const [draggingPlanScene, setDraggingPlanScene] = useState<string | null>(null);
+  const [dropPlanScene, setDropPlanScene] = useState<string | null>(null);
+  const [openPlanMenuScene, setOpenPlanMenuScene] = useState<string | null>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
   const [newProjectMenu, setNewProjectMenu] = useState(false);
@@ -1462,6 +1467,7 @@ export default function Home() {
   const totalDuration = useMemo(() => project?.shots.reduce((sum, s) => sum + Number(s.duration), 0) ?? 0, [project]);
   const sceneGroups = useMemo(() => {
     const groups = new Map<string, Shot[]>();
+    groups.set("未规划镜头", []);
     project?.shootPlans?.forEach((plan) => {
       if (plan.scene && !groups.has(plan.scene)) {
         groups.set(plan.scene, []);
@@ -1612,6 +1618,7 @@ export default function Home() {
       if (event.key === "Escape") {
         setNewMenu(false); setNewProjectMenu(false); setSettingsMenu(null); setSelectionMenu(false); setSelectedImageId(null); setImportModalData(null);
         setActiveColMenu(null); setShowAddColPopover(false); setTopMoreMenu(false); setStoryboardSettingsMenu(false); setEditingCol(null);
+        setShowPlanAddToMenu(false); setOpenPlanMenuScene(null);
       }
       if (event.altKey && event.key.toLowerCase() === "n" && screen === "project" && tab === "分镜制作") {
         event.preventDefault(); addShot();
@@ -2113,6 +2120,64 @@ export default function Home() {
     updateProject({ shots: nextShots });
     setToast(`已批量更新 ${selectedShotIds.length} 个镜头内容`);
     setShowBatchShotsFillModal(false);
+  }
+
+  function togglePlanShotSelect(shotId: string) {
+    setSelectedPlanShotIds((prev) =>
+      prev.includes(shotId) ? prev.filter((id) => id !== shotId) : [...prev, shotId]
+    );
+  }
+
+  function moveSelectedPlanShots(targetScene: string) {
+    if (!project || selectedPlanShotIds.length === 0) return;
+    const selectedSet = new Set(selectedPlanShotIds);
+    const nextShots = project.shots.map((shot) =>
+      selectedSet.has(shot.id) ? { ...shot, scene: targetScene } : shot
+    );
+    updateProject({ shots: nextShots });
+    setToast(
+      targetScene
+        ? `已将 ${selectedPlanShotIds.length} 个镜头添加至“${targetScene}”`
+        : `已将 ${selectedPlanShotIds.length} 个镜头移回“未规划镜头”`
+    );
+    setSelectedPlanShotIds([]);
+    setShowPlanAddToMenu(false);
+  }
+
+  function reorderPlanColumn(fromScene: string, toScene: string) {
+    if (!project || !fromScene || !toScene || fromScene === toScene || fromScene === "未规划镜头" || toScene === "未规划镜头") {
+      setDraggingPlanScene(null);
+      setDropPlanScene(null);
+      return;
+    }
+    const existingPlans = [...(project.shootPlans || [])];
+    const allSceneNames = sceneGroups
+      .map(([s]) => s)
+      .filter((s) => s !== "未规划镜头");
+    const planMap = new Map(existingPlans.map((p) => [p.scene, p]));
+    const normalizedPlans: ShootPlan[] = allSceneNames.map((sceneName) =>
+      planMap.get(sceneName) || {
+        id: uid("plan"),
+        scene: sceneName,
+        timeOfDay: "",
+        interior: "",
+        date: project.dueDate || "",
+        time: "",
+        location: "",
+      }
+    );
+    const fromIdx = normalizedPlans.findIndex((p) => p.scene === fromScene);
+    const toIdx = normalizedPlans.findIndex((p) => p.scene === toScene);
+    if (fromIdx === -1 || toIdx === -1) {
+      setDraggingPlanScene(null);
+      setDropPlanScene(null);
+      return;
+    }
+    const [moved] = normalizedPlans.splice(fromIdx, 1);
+    normalizedPlans.splice(toIdx, 0, moved);
+    updateProject({ shootPlans: normalizedPlans });
+    setDraggingPlanScene(null);
+    setDropPlanScene(null);
   }
 
   function openProject(id: string) {
@@ -4207,10 +4272,16 @@ export default function Home() {
       )}
 
       {tab === "拍摄计划" && (
-        <section className="flow-page soft-bg">
+        <section
+          className="flow-page soft-bg plan-flow-page"
+          onClick={() => {
+            setOpenPlanMenuScene(null);
+            setShowPlanAddToMenu(false);
+          }}
+        >
           <div className="page-toolbar">
             <div>
-              <h1>制定拍摄计划 <button className="help-dot">?</button></h1>
+              <h1>制定拍摄计划 <button className="help-dot" title="拖动列标题可调整拍摄计划顺序，勾选镜头可批量添加至其他场次">?</button></h1>
               <button
                 className="yellow-btn"
                 onClick={() =>
@@ -4230,35 +4301,48 @@ export default function Home() {
               >
                 <Plus weight="bold" /> 新建拍摄计划
               </button>
-              <span className="quick-hint">直接拖动卡片即可排序，或跨场次拖入其他拍摄计划</span>
             </div>
-            <button className="pill-button"><SquaresFour /> 显示设置</button>
+            <button
+              className="pill-button"
+              onClick={() => {
+                setTab("分镜制作");
+                setStoryboardSettingsMenu(true);
+                syncRouteState("project", project.id, "分镜制作", "replace");
+              }}
+            >
+              <SquaresFour /> 显示设置
+            </button>
           </div>
           <div className="plan-board">
-            {!sceneGroups.length && (
-              <article className="plan-column unplanned">
-                <div className="plan-empty">
-                  <ImageSquare />
-                  <b>点击左上角「新建拍摄计划」或先添加分镜镜头</b>
-                </div>
-              </article>
-            )}
             {sceneGroups.map(([scene, shots]) => {
+              const isUnplanned = scene === "未规划镜头";
               const planMeta = project.shootPlans?.find((p) => p.scene === scene);
-              const metaParts = [
+              const scheduleParts = [
+                planMeta?.date,
+                planMeta?.time,
                 planMeta?.timeOfDay,
                 planMeta?.interior,
-                planMeta?.date || project.dueDate,
-                planMeta?.time,
-                planMeta?.location,
               ].filter(Boolean);
+              const isColDropTarget = Boolean(
+                draggingPlanScene && !isUnplanned && dropPlanScene === scene && draggingPlanScene !== scene
+              );
               return (
                 <article
-                  className={`plan-column ${scene === "未规划镜头" ? "unplanned" : ""} ${dropTargetId === `scene:${scene}` ? "is-drop-target" : ""}`}
+                  className={`plan-column ${isUnplanned ? "unplanned" : ""} ${
+                    !draggingPlanScene && dropTargetId === `scene:${scene}` ? "is-drop-target" : ""
+                  } ${draggingPlanScene === scene ? "is-col-dragging" : ""} ${
+                    isColDropTarget ? "is-col-drop-target" : ""
+                  }`}
                   key={scene}
                   onDragOver={(e) => {
                     e.preventDefault();
                     e.dataTransfer.dropEffect = "move";
+                    if (draggingPlanScene) {
+                      if (!isUnplanned && draggingPlanScene !== scene && dropPlanScene !== scene) {
+                        setDropPlanScene(scene);
+                      }
+                      return;
+                    }
                     if (dragId && dropTargetId !== `scene:${scene}`) setDropTargetId(`scene:${scene}`);
                   }}
                   onDragLeave={(e) => {
@@ -4270,140 +4354,299 @@ export default function Home() {
                       e.clientY >= rect.bottom
                     ) {
                       if (dropTargetId === `scene:${scene}`) setDropTargetId("");
+                      if (dropPlanScene === scene) setDropPlanScene(null);
                     }
                   }}
                   onDrop={(e) => {
                     e.preventDefault();
+                    const planSceneFromData = e.dataTransfer.getData("text/plan-scene");
+                    const activePlanDrag = draggingPlanScene || planSceneFromData;
+                    if (activePlanDrag) {
+                      if (!isUnplanned) {
+                        reorderPlanColumn(activePlanDrag, scene);
+                      } else {
+                        setDraggingPlanScene(null);
+                        setDropPlanScene(null);
+                      }
+                      return;
+                    }
                     const activeDragId = dragId || e.dataTransfer.getData("text/plain");
                     if (activeDragId) {
-                      reorder(undefined, scene === "未规划镜头" ? "" : scene, undefined, activeDragId);
+                      reorder(undefined, isUnplanned ? "" : scene, undefined, activeDragId);
                     } else {
                       endShotDrag();
                     }
                   }}
                 >
-                  <header>
-                    <div>
-                      <h2>{scene}</h2>
-                      <p>
-                        <Clock /> {metaParts.join(" · ")} · {shots.reduce((sum, s) => sum + Number(s.duration || 0), 0)} 秒
-                      </p>
+                  <header
+                    className={!isUnplanned ? "is-draggable-col-header" : ""}
+                    draggable={!isUnplanned}
+                    onDragStart={(e) => {
+                      if (isUnplanned) return;
+                      e.stopPropagation();
+                      setDraggingPlanScene(scene);
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plan-scene", scene);
+                    }}
+                    onDragEnd={() => {
+                      setDraggingPlanScene(null);
+                      setDropPlanScene(null);
+                    }}
+                    title={!isUnplanned ? "按住可拖动调整列顺序" : undefined}
+                  >
+                    <div className="plan-col-title-row">
+                      <div className="plan-col-title-left">
+                        <h2>{scene}</h2>
+                        <span className="plan-col-count">{shots.length}</span>
+                      </div>
+                      {!isUnplanned && (
+                        <div className="plan-col-actions" onMouseDown={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            title="编辑拍摄计划"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setPlanModalDraft({
+                                mode: "edit",
+                                originalScene: scene,
+                                plan: planMeta
+                                  ? { ...planMeta }
+                                  : {
+                                      id: uid("plan"),
+                                      scene,
+                                      timeOfDay: "",
+                                      interior: "",
+                                      date: project.dueDate || "",
+                                      time: "",
+                                      location: "",
+                                    },
+                              });
+                            }}
+                          >
+                            <PencilSimple />
+                          </button>
+                          <div className="menu-anchor">
+                            <button
+                              type="button"
+                              title="更多操作"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenPlanMenuScene(openPlanMenuScene === scene ? null : scene);
+                              }}
+                            >
+                              <DotsThree weight="bold" />
+                            </button>
+                            {openPlanMenuScene === scene && (
+                              <div className="action-popover plan-col-more-menu" onClick={(e) => e.stopPropagation()}>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenPlanMenuScene(null);
+                                    setPlanModalDraft({
+                                      mode: "edit",
+                                      originalScene: scene,
+                                      plan: planMeta
+                                        ? { ...planMeta }
+                                        : {
+                                            id: uid("plan"),
+                                            scene,
+                                            timeOfDay: "",
+                                            interior: "",
+                                            date: project.dueDate || "",
+                                            time: "",
+                                            location: "",
+                                          },
+                                    });
+                                  }}
+                                >
+                                  <PencilSimple /> 编辑计划
+                                </button>
+                                <button
+                                  type="button"
+                                  className="danger-option"
+                                  onClick={() => {
+                                    setOpenPlanMenuScene(null);
+                                    const nextPlans = (project.shootPlans || []).filter((p) => p.scene !== scene);
+                                    const nextShots = project.shots.map((s) =>
+                                      s.scene === scene ? { ...s, scene: "" } : s
+                                    );
+                                    updateProject({ shootPlans: nextPlans, shots: nextShots });
+                                    setToast(`已删除拍摄计划“${scene}”`);
+                                  }}
+                                >
+                                  <Trash /> 删除计划
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <span>{shots.length}</span>
-                    {scene !== "未规划镜头" && (
-                      <button
-                        type="button"
-                        title="编辑拍摄计划"
-                        onClick={() =>
-                          setPlanModalDraft({
-                            mode: "edit",
-                            originalScene: scene,
-                            plan: planMeta
-                              ? { ...planMeta }
-                              : {
-                                  id: uid("plan"),
-                                  scene,
-                                  timeOfDay: "",
-                                  interior: "",
-                                  date: project.dueDate || "",
-                                  time: "",
-                                  location: "",
-                                },
-                          })
-                        }
-                      >
-                        <PencilSimple />
-                      </button>
+                    {!isUnplanned && (
+                      <div className="plan-col-meta">
+                        {scheduleParts.length > 0 ? (
+                          <p className="plan-meta-line">
+                            <Clock /> <span>{scheduleParts.join(" ")}</span>
+                          </p>
+                        ) : (
+                          <p className="plan-meta-line is-missing">
+                            <Clock /> <span>未指定拍摄时间</span>
+                          </p>
+                        )}
+                        {planMeta?.location && (
+                          <p className="plan-meta-line">
+                            <MapPin /> <span>{planMeta.location}</span>
+                          </p>
+                        )}
+                      </div>
                     )}
                   </header>
                   <div className="plan-list">
                     {!shots.length && (
-                      <div className="plan-drop-empty">
-                        <span>将其他场次的镜头拖放到此处</span>
+                      <div className={`plan-empty-box ${isUnplanned ? "is-unplanned-empty" : ""}`}>
+                        <ImageSquare weight="duotone" />
+                        <span>
+                          {isUnplanned ? "已经没有未规划的镜头了" : "你可以将未规划的镜头拖动到此处"}
+                        </span>
                       </div>
                     )}
-                    {shots.map((shot) => (
-                      <div
-                        className={`plan-shot ${dragId === shot.id ? "is-dragging" : ""} ${
-                          dropTargetId === shot.id
-                            ? dropPosition === "before"
-                              ? "is-drop-before"
-                              : "is-drop-after"
-                            : ""
-                        }`}
-                        key={shot.id}
-                        draggable
-                        onDragStart={(e) => startShotDrag(e, shot.id)}
-                        onDragEnd={endShotDrag}
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          e.dataTransfer.dropEffect = "move";
-                          if (!dragId || dragId === shot.id) return;
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          const pos: "before" | "after" = e.clientY < rect.top + rect.height / 2 ? "before" : "after";
-                          if (dropTargetId !== shot.id) setDropTargetId(shot.id);
-                          if (dropPosition !== pos) setDropPosition(pos);
-                        }}
-                        onDragLeave={(e) => {
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          if (
-                            e.clientX < rect.left ||
-                            e.clientX >= rect.right ||
-                            e.clientY < rect.top ||
-                            e.clientY >= rect.bottom
-                          ) {
-                            if (dropTargetId === shot.id) {
-                              setDropTargetId("");
-                              setDropPosition(null);
+                    {shots.map((shot) => {
+                      const isSelected = selectedPlanShotIds.includes(shot.id);
+                      return (
+                        <div
+                          className={`plan-shot ${isSelected ? "is-selected" : ""} ${
+                            dragId === shot.id ? "is-dragging" : ""
+                          } ${
+                            dropTargetId === shot.id
+                              ? dropPosition === "before"
+                                ? "is-drop-before"
+                                : "is-drop-after"
+                              : ""
+                          }`}
+                          key={shot.id}
+                          draggable
+                          onDragStart={(e) => {
+                            e.stopPropagation();
+                            startShotDrag(e, shot.id);
+                          }}
+                          onDragEnd={endShotDrag}
+                          onDragOver={(e) => {
+                            if (draggingPlanScene) return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            e.dataTransfer.dropEffect = "move";
+                            if (!dragId || dragId === shot.id) return;
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const pos: "before" | "after" = e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+                            if (dropTargetId !== shot.id) setDropTargetId(shot.id);
+                            if (dropPosition !== pos) setDropPosition(pos);
+                          }}
+                          onDragLeave={(e) => {
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            if (
+                              e.clientX < rect.left ||
+                              e.clientX >= rect.right ||
+                              e.clientY < rect.top ||
+                              e.clientY >= rect.bottom
+                            ) {
+                              if (dropTargetId === shot.id) {
+                                setDropTargetId("");
+                                setDropPosition(null);
+                              }
                             }
-                          }
-                        }}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          const activeDragId = dragId || e.dataTransfer.getData("text/plain");
-                          if (activeDragId && activeDragId !== shot.id) {
-                            reorder(shot.id, scene === "未规划镜头" ? "" : scene, dropPosition || "after", activeDragId);
-                          } else {
-                            endShotDrag();
-                          }
-                        }}
-                      >
-                        <span className="plan-drag-handle" title="拖动排序或移动到其他场次">
-                          <DotsSixVertical />
-                        </span>
-                        <input
-                          type="checkbox"
-                          checked={shot.status === "已完成"}
-                          onMouseDown={(e) => e.stopPropagation()}
-                          onChange={(e) => updateShot(shot.id, { status: e.target.checked ? "已完成" : "待拍摄" })}
-                        />
-                        <img src={imageFor(shot)} alt="" draggable={false} />
-                        <div className="plan-shot-info" onClick={() => setEditingShot(shot.id)}>
-                          <small>
-                            镜头 {shot.no}
-                            {shot.shotSize ? ` · ${shot.shotSize}` : ""}
-                            {shot.duration ? ` · ${shot.duration}s` : ""}
-                          </small>
-                          <b>{shot.description || "暂无内容"}</b>
-                        </div>
-                        <button
-                          type="button"
-                          className="plan-edit-button"
-                          title="编辑镜头"
-                          onMouseDown={(e) => e.stopPropagation()}
-                          onClick={() => setEditingShot(shot.id)}
+                          }}
+                          onDrop={(e) => {
+                            if (draggingPlanScene) return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const activeDragId = dragId || e.dataTransfer.getData("text/plain");
+                            if (activeDragId && activeDragId !== shot.id) {
+                              reorder(shot.id, isUnplanned ? "" : scene, dropPosition || "after", activeDragId);
+                            } else {
+                              endShotDrag();
+                            }
+                          }}
                         >
-                          <PencilSimple />
-                        </button>
-                      </div>
-                    ))}
+                          <button
+                            type="button"
+                            className={`plan-shot-select ${isSelected ? "is-active" : ""}`}
+                            title={isSelected ? "取消选择" : "选择镜头"}
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              togglePlanShotSelect(shot.id);
+                            }}
+                          >
+                            <span className={`circle-checkbox ${isSelected ? "checked" : ""}`}>
+                              {isSelected && <Check weight="bold" />}
+                            </span>
+                          </button>
+                          <div
+                            className="plan-shot-thumb"
+                            onClick={() => setEditingShot(shot.id)}
+                          >
+                            {shot.image ? (
+                              <img src={imageFor(shot)} alt="" draggable={false} />
+                            ) : (
+                              <div className="plan-shot-empty-thumb">未添加图片</div>
+                            )}
+                          </div>
+                          <div className="plan-shot-info" onClick={() => setEditingShot(shot.id)}>
+                            <small>镜头 {shot.no}</small>
+                            <b>{shot.description || ""}</b>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </article>
               );
             })}
           </div>
+
+          {selectedPlanShotIds.length > 0 && (
+            <aside className="plan-floating-dock" onClick={(e) => e.stopPropagation()}>
+              <span className="plan-dock-count">已选中{selectedPlanShotIds.length}个项目</span>
+              <div className="menu-anchor">
+                <button
+                  type="button"
+                  className={`plan-dock-btn ${showPlanAddToMenu ? "active" : ""}`}
+                  onClick={() => setShowPlanAddToMenu(!showPlanAddToMenu)}
+                >
+                  <PaperPlaneTilt /> 添加至
+                </button>
+                {showPlanAddToMenu && (
+                  <div className="plan-add-to-popover">
+                    <button type="button" onClick={() => moveSelectedPlanShots("")}>
+                      未规划的场景
+                    </button>
+                    {sceneGroups
+                      .map(([s]) => s)
+                      .filter((s) => s !== "未规划镜头")
+                      .map((targetScene) => (
+                        <button
+                          key={targetScene}
+                          type="button"
+                          onClick={() => moveSelectedPlanShots(targetScene)}
+                        >
+                          场次 {targetScene}
+                        </button>
+                      ))}
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                className="plan-dock-btn"
+                onClick={() => {
+                  setSelectedPlanShotIds([]);
+                  setShowPlanAddToMenu(false);
+                }}
+              >
+                <Prohibit /> 取消选择
+              </button>
+            </aside>
+          )}
         </section>
       )}
 
