@@ -3087,19 +3087,19 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 
 /* 2. Centered Editorial (居中纯字画报) */
 .cover-type-centered {
-  background: #fcfcfd !important;
-  padding: 24px !important;
+  background: #ffffff !important;
+  padding: 36px 44px !important;
 }
 .cover-type-centered-frame {
   width: 100%;
   height: 100%;
-  border: 1px solid #e2e8f0;
-  padding: 24px 32px;
+  border: 0 !important;
+  padding: 0 !important;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   box-sizing: border-box;
-  background: #ffffff;
+  background: transparent;
 }
 .cover-type-centered-top {
   display: flex;
@@ -3174,23 +3174,48 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   margin-left: 4px;
 }
 
-/* 3. Classic Production Spec (标准制片档案) */
+/* 3. Classic Typographic (极简纯字封面) */
 .cover-type-classic {
   background: #ffffff !important;
-  border: 2px solid #0f172a !important;
-  padding: 28px 34px !important;
+  border: 0 !important;
+  padding: 36px 44px !important;
+}
+.cover-type-classic .cover-clas-header {
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 14px;
 }
 .cover-type-classic-body {
   margin: auto 0;
   width: 100%;
+  padding: 16px 0;
 }
-.cover-clas-table td {
+.cover-type-classic-accent {
+  width: 48px;
+  height: 4px;
+  border-radius: 2px;
+  background: #ffbe18;
+  margin-bottom: 18px;
+}
+.cover-type-classic-title {
+  font-size: clamp(26px, 3.2vw, 38px);
+  font-weight: 900;
   color: #0f172a;
+  margin: 0 0 12px;
+  line-height: 1.18;
 }
-.cover-clas-desc-cell {
+.cover-type-classic-sub {
+  font-size: 15px;
+  color: #475569;
+  margin: 0;
   line-height: 1.55;
-  color: #475569 !important;
-  font-size: 11px !important;
+  max-width: 620px;
+}
+.cover-type-classic-desc {
+  font-size: 12.5px;
+  color: #94a3b8;
+  margin: 14px 0 0;
+  line-height: 1.6;
+  max-width: 620px;
 }
 
 /* 4. Split Typographic (现代双栏纯字) */

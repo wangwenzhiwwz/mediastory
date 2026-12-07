@@ -301,7 +301,8 @@ function CoverView({
   const description = cover?.description ?? "";
   const client = cover?.client ?? project.client ?? "ulefone";
   const director = cover?.director ?? "王文志";
-  const dop = cover?.dop ?? "待定";
+  const dop = (cover?.dop ?? "").trim();
+  const hasDop = Boolean(dop && dop !== "待定");
   const producer = cover?.producer ?? "MediaStory Studio";
   const date = cover?.date ?? (project.createdAt ? formatProjectDate(project.createdAt).replace("创建 ", "") : "2026/12/03");
   const version = cover?.version ?? "V1.0";
@@ -390,7 +391,9 @@ function CoverView({
           </div>
           <div className="cover-type-centered-footer">
             <span>导演 <b><InlineCoverField value={director} placeholder="导演" editable={editable} onChange={(v) => onChange?.({ director: v })} /></b></span>
-            <span>摄影 <b><InlineCoverField value={dop} placeholder="摄影指导" editable={editable} onChange={(v) => onChange?.({ dop: v })} /></b></span>
+            {(editable || hasDop) && (
+              <span>摄影 <b><InlineCoverField value={hasDop ? dop : ""} placeholder="摄影指导（选填）" editable={editable} onChange={(v) => onChange?.({ dop: v })} /></b></span>
+            )}
             <span>制片 <b><InlineCoverField value={producer} placeholder="制作团队" editable={editable} onChange={(v) => onChange?.({ producer: v })} /></b></span>
             <span>规格 <b>{format} · {project.shots.length}镜 · {totalSec}秒</b></span>
             <span>日期 <b><InlineCoverField value={date} placeholder="日期" editable={editable} onChange={(v) => onChange?.({ date: v })} /></b></span>
@@ -404,59 +407,44 @@ function CoverView({
     return (
       <div className="cover-card-view cover-type-classic">
         <div className="cover-clas-header">
-          <div>
-            <h1>STORYBOARD SCRIPT</h1>
-            <small style={{ color: "#64748b", fontSize: 11 }}>
-              PRODUCTION CODE: {project.id.replace(/^project-/i, "").toUpperCase().slice(0, 14)}
-            </small>
-          </div>
           <BrandLogoDisplay logo={client} height={24} />
+          <span className="cover-type-kicker">
+            STORYBOARD SCRIPT · <InlineCoverField value={version} placeholder="V1.0" editable={editable} onChange={(v) => onChange?.({ version: v })} />
+          </span>
         </div>
         <div className="cover-type-classic-body">
-          <table className="cover-clas-table">
-            <tbody>
-              <tr>
-                <th>项目名称</th>
-                <td><b><InlineCoverField value={title} placeholder="输入项目名称" editable={editable} onChange={(v) => onChange?.({ title: v })} /></b></td>
-                <th>客户 / 品牌</th>
-                <td><InlineCoverField value={client} placeholder="客户/品牌" editable={editable} onChange={(v) => onChange?.({ client: v })} /></td>
-              </tr>
-              <tr>
-                <th>副标题</th>
-                <td colSpan={3}><InlineCoverField value={subtitle} placeholder="输入副标题" editable={editable} onChange={(v) => onChange?.({ subtitle: v })} /></td>
-              </tr>
-              <tr>
-                <th>导演</th>
-                <td><InlineCoverField value={director} placeholder="导演" editable={editable} onChange={(v) => onChange?.({ director: v })} /></td>
-                <th>摄影指导</th>
-                <td><InlineCoverField value={dop} placeholder="摄影指导" editable={editable} onChange={(v) => onChange?.({ dop: v })} /></td>
-              </tr>
-              <tr>
-                <th>制作团队</th>
-                <td><InlineCoverField value={producer} placeholder="制作团队" editable={editable} onChange={(v) => onChange?.({ producer: v })} /></td>
-                <th>画幅 / 镜头</th>
-                <td>{format} · {project.shots.length} 镜 ({totalSec} 秒)</td>
-              </tr>
-              <tr>
-                <th>版本</th>
-                <td><InlineCoverField value={version} placeholder="V1.0" editable={editable} onChange={(v) => onChange?.({ version: v })} /></td>
-                <th>日期</th>
-                <td><InlineCoverField value={date} placeholder="日期" editable={editable} onChange={(v) => onChange?.({ date: v })} /></td>
-              </tr>
-              {(description || editable) && (
-                <tr>
-                  <th>创意阐述</th>
-                  <td colSpan={3} className="cover-clas-desc-cell">
-                    <InlineCoverField value={description} placeholder="点击添加创意阐述（选填）" editable={editable} multiline onChange={(v) => onChange?.({ description: v })} />
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+          <div className="cover-type-classic-accent" />
+          <h1 className="cover-type-classic-title">
+            <InlineCoverField value={title} placeholder="输入项目名称" editable={editable} onChange={(v) => onChange?.({ title: v })} />
+          </h1>
+          <p className="cover-type-classic-sub">
+            <InlineCoverField value={subtitle} placeholder="输入副标题" editable={editable} onChange={(v) => onChange?.({ subtitle: v })} />
+          </p>
+          {(description || editable) && (
+            <p className="cover-type-classic-desc">
+              <InlineCoverField value={description} placeholder="点击添加创意阐述（选填）" editable={editable} multiline onChange={(v) => onChange?.({ description: v })} />
+            </p>
+          )}
         </div>
-        <div className="cover-clas-footer">
-          <span>CONFIDENTIAL · FOR PRODUCTION CREW ONLY</span>
-          <span>{project.name} · {version}</span>
+        <div className="cover-comm-footer">
+          <div className="cover-comm-item">
+            <label>客户 / 品牌</label>
+            <span><InlineCoverField value={client} placeholder="客户/品牌" editable={editable} onChange={(v) => onChange?.({ client: v })} /></span>
+          </div>
+          <div className="cover-comm-item">
+            <label>导演</label>
+            <span><InlineCoverField value={director} placeholder="导演" editable={editable} onChange={(v) => onChange?.({ director: v })} /></span>
+          </div>
+          {(editable || hasDop) && (
+            <div className="cover-comm-item">
+              <label>摄影指导</label>
+              <span><InlineCoverField value={hasDop ? dop : ""} placeholder="选填" editable={editable} onChange={(v) => onChange?.({ dop: v })} /></span>
+            </div>
+          )}
+          <div className="cover-comm-item">
+            <label>规格与日期</label>
+            <span>{format} · {project.shots.length}镜 · <InlineCoverField value={date} placeholder="日期" editable={editable} onChange={(v) => onChange?.({ date: v })} /></span>
+          </div>
         </div>
       </div>
     );
@@ -486,11 +474,17 @@ function CoverView({
           </div>
           <div className="cover-edit-meta">
             <div>
-              <div style={{ color: "#94a3b8", fontSize: 10 }}>DIRECTOR / D.O.P.</div>
+              <div style={{ color: "#94a3b8", fontSize: 10 }}>
+                {editable || hasDop ? "DIRECTOR / D.O.P." : "DIRECTOR"}
+              </div>
               <div>
                 <InlineCoverField value={director} placeholder="导演" editable={editable} onChange={(v) => onChange?.({ director: v })} />
-                {" / "}
-                <InlineCoverField value={dop} placeholder="摄影指导" editable={editable} onChange={(v) => onChange?.({ dop: v })} />
+                {(editable || hasDop) && (
+                  <>
+                    {" / "}
+                    <InlineCoverField value={hasDop ? dop : ""} placeholder="摄影指导（选填）" editable={editable} onChange={(v) => onChange?.({ dop: v })} />
+                  </>
+                )}
               </div>
             </div>
             <div>
@@ -541,10 +535,12 @@ function CoverView({
           <label>导演</label>
           <span><InlineCoverField value={director} placeholder="导演" editable={editable} onChange={(v) => onChange?.({ director: v })} /></span>
         </div>
-        <div className="cover-comm-item">
-          <label>摄影指导</label>
-          <span><InlineCoverField value={dop} placeholder="摄影指导" editable={editable} onChange={(v) => onChange?.({ dop: v })} /></span>
-        </div>
+        {(editable || hasDop) && (
+          <div className="cover-comm-item">
+            <label>摄影指导</label>
+            <span><InlineCoverField value={hasDop ? dop : ""} placeholder="选填" editable={editable} onChange={(v) => onChange?.({ dop: v })} /></span>
+          </div>
+        )}
         <div className="cover-comm-item">
           <label>日期与版本</label>
           <span>

@@ -307,7 +307,8 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   const subtitle = cover?.subtitle || "短视频与广告创意脚本 · 分镜故事板";
   const client = cover?.client || project.client || "ulefone";
   const director = cover?.director || "王文志";
-  const dop = cover?.dop || "待定";
+  const dop = (cover?.dop || "").trim();
+  const hasDop = Boolean(dop && dop !== "待定");
   const producer = cover?.producer || "MediaStory Studio";
   const date = cover?.date || (project.dueDate || "2026/11/28");
   const version = cover?.version || "V1.0";
@@ -326,18 +327,46 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   };
 
   if (t === "classic") {
-    doc.rect(0, 0, pageWidth, pageHeight).fill("#0B0F17");
+    doc.rect(0, 0, pageWidth, pageHeight).fill("#FFFFFF");
     drawBrand(44, 36, 120, 26);
-    doc.font(fontPath).fillColor("#FFCE20").fontSize(10).text("TVC / COMMERCIAL STORYBOARD", pageWidth - 260, 42, { width: 216, align: "right" });
-    doc.font(fontPath).fillColor("#FFFFFF").fontSize(30).text(title, 64, pageHeight * 0.36, { width: pageWidth - 128, align: "center" });
-    doc.fillColor("#94A3B8").fontSize(13).text(subtitle, 64, pageHeight * 0.36 + 48, { width: pageWidth - 128, align: "center" });
-    doc.rect(pageWidth * 0.25, pageHeight * 0.36 + 86, pageWidth * 0.5, 1).fill("#232B3E");
-    doc.fillColor("#CBD5E1").fontSize(11).text(
-      `客户 ${client}  ·  导演 ${director}  ·  摄影 ${dop}  ·  ${date}  ·  ${version}`,
-      44,
-      pageHeight * 0.36 + 104,
-      { width: pageWidth - 88, align: "center" },
-    );
+    doc.font(fontPath).fillColor("#94A3B8").fontSize(9.5).text(`STORYBOARD SCRIPT · ${version}`, pageWidth - 260, 42, { width: 216, align: "right" });
+    doc.rect(44, 76, pageWidth - 88, 1).fill("#E2E8F0");
+    doc.rect(44, pageHeight * 0.34 - 18, 48, 4).fill("#FFBE18");
+    doc.font(fontPath).fillColor("#0F172A").fontSize(32).text(title, 44, pageHeight * 0.34, { width: pageWidth - 88 });
+    doc.fillColor("#475569").fontSize(14).text(subtitle, 44, pageHeight * 0.34 + 48, { width: pageWidth - 88 });
+    doc.rect(44, pageHeight - 110, pageWidth - 88, 1).fill("#E2E8F0");
+    const cMeta = [
+      { label: "客户 / 品牌", val: client },
+      { label: "导演", val: director },
+      ...(hasDop ? [{ label: "摄影指导", val: dop }] : []),
+      { label: "规格与日期", val: `${project.format || "16:9"} · ${project.shots.length}镜 · ${date}` },
+    ];
+    const colW = (pageWidth - 88) / cMeta.length;
+    cMeta.forEach((m, idx) => {
+      const x = 44 + idx * colW;
+      doc.font(fontPath).fillColor("#94A3B8").fontSize(9).text(m.label, x, pageHeight - 95);
+      doc.fillColor("#1E293B").fontSize(12).text(m.val, x, pageHeight - 79);
+    });
+    return;
+  }
+
+  if (t === "cinematic" || (t as string) === "typographic") {
+    doc.rect(0, 0, pageWidth, pageHeight).fill("#FFFFFF");
+    drawBrand(44, 36, 120, 26);
+    doc.font(fontPath).fillColor("#94A3B8").fontSize(9.5).text(`STORYBOARD · ${version}`, pageWidth - 240, 42, { width: 196, align: "right" });
+    doc.font(fontPath).fillColor("#B45309").fontSize(9.5).text("CREATIVE SCRIPT & SHOT LIST", 44, pageHeight * 0.31, { width: pageWidth - 88, align: "center" });
+    doc.font(fontPath).fillColor("#0F172A").fontSize(32).text(title, 64, pageHeight * 0.36, { width: pageWidth - 128, align: "center" });
+    doc.rect(pageWidth / 2 - 24, pageHeight * 0.36 + 48, 48, 3).fill("#FFBE18");
+    doc.fillColor("#475569").fontSize(13).text(subtitle, 64, pageHeight * 0.36 + 66, { width: pageWidth - 128, align: "center" });
+    doc.rect(44, pageHeight - 86, pageWidth - 88, 1).fill("#F1F5F9");
+    const parts = [
+      `导演 ${director}`,
+      ...(hasDop ? [`摄影 ${dop}`] : []),
+      `制片 ${producer}`,
+      `规格 ${project.format || "16:9"} · ${project.shots.length}镜`,
+      `日期 ${date}`,
+    ];
+    doc.fillColor("#64748B").fontSize(10.5).text(parts.join("    ·    "), 44, pageHeight - 66, { width: pageWidth - 88, align: "center" });
     return;
   }
 
@@ -349,44 +378,18 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     doc.font(fontPath).fillColor("#0F172A").fontSize(32).text(title, 44, pageHeight * 0.34, { width: pageWidth - 88 });
     doc.fillColor("#64748B").fontSize(14).text(subtitle, 44, pageHeight * 0.34 + 50, { width: pageWidth - 88 });
     doc.rect(44, pageHeight - 115, pageWidth - 88, 1).fill("#E2E8F0");
-    const colW = (pageWidth - 88) / 4;
-    [
+    const eMeta = [
       { label: "客户 / 品牌", val: client },
       { label: "导演", val: director },
-      { label: "摄影指导", val: dop },
+      ...(hasDop ? [{ label: "摄影指导", val: dop }] : []),
       { label: "日期与版本", val: `${date} · ${version}` },
-    ].forEach((m, idx) => {
+    ];
+    const colW = (pageWidth - 88) / eMeta.length;
+    eMeta.forEach((m, idx) => {
       const x = 44 + idx * colW;
       doc.font(fontPath).fillColor("#94A3B8").fontSize(9).text(m.label, x, pageHeight - 96);
       doc.fillColor("#1E293B").fontSize(12).text(m.val, x, pageHeight - 78);
     });
-    return;
-  }
-
-  if (t === "cinematic") {
-    doc.rect(0, 0, pageWidth, pageHeight).fill("#090D16");
-    drawBrand(44, 36, 120, 26);
-    doc.font(fontPath).fillColor("#FFCE20").fontSize(10).text("OFFICIAL STORYBOARD", pageWidth - 222, 42, { width: 178, align: "right" });
-
-    const heroW = pageWidth - 88;
-    const heroH = Math.round(pageHeight * 0.56);
-    if (heroBuffer) {
-      doc.image(heroBuffer, 44, 82, { width: heroW, height: heroH, fit: [heroW, heroH], align: "center", valign: "center" });
-      doc.rect(44, 82 + heroH - 100, heroW, 100).fillOpacity(0.85).fill("#090D16").fillOpacity(1);
-    }
-
-    doc.font(fontPath).fillColor("#FFFFFF").fontSize(26).text(title, 64, 82 + heroH - 80, { width: heroW - 40 });
-    doc.fillColor("#CBD5E1").fontSize(12).text(subtitle, 64, 82 + heroH - 40, { width: heroW - 40 });
-
-    doc.rect(44, pageHeight - 118, heroW, 1).fill("#232B3E");
-    doc.font(fontPath).fillColor("#94A3B8").fontSize(11).text(`DIRECTOR: `, 44, pageHeight - 98, { continued: true })
-      .fillColor("#FFFFFF").text(`${director}    `, { continued: true })
-      .fillColor("#94A3B8").text(`D.O.P.: `, { continued: true })
-      .fillColor("#FFFFFF").text(`${dop}    `, { continued: true })
-      .fillColor("#94A3B8").text(`PRODUCER: `, { continued: true })
-      .fillColor("#FFFFFF").text(`${producer}`);
-
-    doc.fillColor("#64748B").fontSize(10).text(`${date} · ${version} · 画幅 ${project.format || "16:9"} · 镜头数 ${project.shots.length}`, 44, pageHeight - 66);
     return;
   }
 
@@ -405,13 +408,13 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   doc.fillColor("#64748B").fontSize(12).text(subtitle, 44, 76 + cHeroH + 52, { width: cHeroW });
 
   doc.rect(44, pageHeight - 110, cHeroW, 1).fill("#E2E8F0");
-  const colW = cHeroW / 4;
   const meta = [
     { label: "客户 / 品牌", val: client },
     { label: "导演", val: director },
-    { label: "摄影指导", val: dop },
+    ...(hasDop ? [{ label: "摄影指导", val: dop }] : []),
     { label: "日期与版本", val: `${date} · ${version}` },
   ];
+  const colW = cHeroW / meta.length;
   meta.forEach((m, idx) => {
     const x = 44 + idx * colW;
     doc.font(fontPath).fillColor("#94A3B8").fontSize(9).text(m.label, x, pageHeight - 95);
