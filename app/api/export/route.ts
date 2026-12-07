@@ -45,7 +45,7 @@ type ExportProject = {
   dueDate?: string;
   shots: ExportShot[];
   shootPlans?: Array<{ scene: string; date?: string; time?: string; timeOfDay?: string; interior?: string; location?: string }>;
-  storyboardSettings?: { imageFit?: "cover" | "contain" };
+  storyboardSettings?: { imageFit?: string };
   cover?: ExportCover;
   notices?: Array<{
     title: string; date: string; firstRoll?: string; location?: string;
@@ -246,7 +246,7 @@ async function makePdf(project: ExportProject, exportType = "分镜", options?: 
   const fontScale = options?.fontSize === "大" ? 1.15 : options?.fontSize === "小" ? 0.92 : 1.0;
   const resolvedCols = resolveColumns(options);
   const projectRatio = parseRatio(project.format);
-  const fitMode = project.storyboardSettings?.imageFit === "contain" ? "contain" : "cover";
+  const fitMode = project.storyboardSettings?.imageFit === "适应" || project.storyboardSettings?.imageFit === "contain" ? "contain" : "cover";
   const images = await Promise.all(project.shots.map((shot) => imageBuffer(shot.image, projectRatio, fitMode)));
 
   // Normalize column widths so they always sum to exact printable tableWidth
@@ -582,7 +582,7 @@ async function makeExcel(project: ExportProject, exportType = "分镜", options?
   });
 
   const projectRatio = parseRatio(project.format);
-  const fitMode = project.storyboardSettings?.imageFit === "contain" ? "contain" : "cover";
+  const fitMode = project.storyboardSettings?.imageFit === "适应" || project.storyboardSettings?.imageFit === "contain" ? "contain" : "cover";
   const images = await Promise.all(project.shots.map((shot) => imageBuffer(shot.image, projectRatio, fitMode)));
   const excelRowH = options?.imageSize === "大" ? 98 : options?.imageSize === "中" ? 84 : 72;
   project.shots.forEach((shot, index) => {
@@ -661,7 +661,7 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
     doc.on("error", reject);
   });
   const projectRatio = parseRatio(project.format);
-  const fitMode = project.storyboardSettings?.imageFit === "contain" ? "contain" : "cover";
+  const fitMode = project.storyboardSettings?.imageFit === "适应" || project.storyboardSettings?.imageFit === "contain" ? "contain" : "cover";
   const images = await Promise.all(project.shots.map((shot) => imageBuffer(shot.image, projectRatio, fitMode)));
   const brandName = options?.brandLogo || project.client || "MediaStory";
   let pageNo = 0;
@@ -806,7 +806,7 @@ async function makeVisualExcel(project: ExportProject, exportType: string, optio
   sheet.getCell("E2").value = `画幅比 ${project.format || "16:9"} | 总镜头数 ${project.shots.length}个 | 总时长 ${totalDuration(project)}秒`;
   sheet.getCell("E2").alignment = { horizontal: "right" };
   const projectRatio = parseRatio(project.format);
-  const fitMode = project.storyboardSettings?.imageFit === "contain" ? "contain" : "cover";
+  const fitMode = project.storyboardSettings?.imageFit === "适应" || project.storyboardSettings?.imageFit === "contain" ? "contain" : "cover";
   const images = await Promise.all(project.shots.map((shot) => imageBuffer(shot.image, projectRatio, fitMode)));
 
   if (exportType === "拍摄计划") {

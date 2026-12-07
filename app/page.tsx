@@ -3508,7 +3508,7 @@ export default function Home() {
                             alt=""
                             style={{
                               aspectRatio: `${activeAspect.ratio}`,
-                              objectFit: sbSettings.imageFit || "cover",
+                              objectFit: sbSettings.imageFit === "适应" ? "contain" : "cover",
                             }}
                           />
                         ) : (
