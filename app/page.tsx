@@ -1540,6 +1540,7 @@ export default function Home() {
     }
     return base.slice(0, maxColumns);
   }, [visibleColumnSettings, maxColumns]);
+  const activeAspect = useMemo(() => parseAspectRatio(project?.format), [project?.format]);
   const exportGridTemplate = useMemo(() => {
     const rowPx = imageSizeSetting === "大" ? 130 : imageSizeSetting === "中" ? 108 : 90;
     const imgColPx = Math.min(340, Math.max(60, Math.round((rowPx - 10) * activeAspect.ratio + 10)));
@@ -1547,7 +1548,6 @@ export default function Home() {
       .map((c) => (c.key === "image" ? `${imgColPx}px` : `${Math.max(46, Math.round(c.width || 100))}fr`))
       .join(" ");
   }, [exportColumns, imageSizeSetting, activeAspect.ratio]);
-  const activeAspect = useMemo(() => parseAspectRatio(project?.format), [project?.format]);
   const sbSettings = project?.storyboardSettings || {};
   const sbFontSize = sbSettings.fontSize || "小";
   const sbImageFit = sbSettings.imageFit || "填充";
