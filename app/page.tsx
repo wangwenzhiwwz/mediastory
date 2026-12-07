@@ -3497,13 +3497,9 @@ export default function Home() {
         {exportType === "分镜" && project.cover?.enabled && (
           <article className={`print-page ${orientation === "竖" ? "a4-portrait" : "a4-landscape"} print-cover-page`} key="cover-page-1">
             <span className="paper-label">{orientation === "竖" ? "A4 纵向" : "A4 横向"} · 封面 (第 1 页)</span>
-            <div className="print-page-content" style={{ padding: 0, height: "100%" }}>
+            <div className="print-page-content" style={{ padding: 0, height: "100%", flex: 1 }}>
               <CoverView project={project} cover={project.cover} />
             </div>
-            <footer>
-              <BrandLogoDisplay logo={brandLogo || project.client || "ulefone"} height={18} />
-              <span>{project.name} · 封面</span>
-            </footer>
           </article>
         )}
         {exportType === "分镜" && storyboardPages.map((shots, pageIndex) => previewPage(<div className="print-table">

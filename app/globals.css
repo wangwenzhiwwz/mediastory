@@ -1891,9 +1891,22 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 .print-cover-page .cover-card-view {
   width: 100%;
   height: 100%;
+  min-height: 760px !important;
+  padding: 40px 48px 36px !important;
   border-radius: 0;
   border: 0;
   box-shadow: none;
+}
+.print-cover-page.a4-portrait .cover-card-view {
+  min-height: 1060px !important;
+}
+.print-cover-page .cover-comm-hero-wrap {
+  height: 360px !important;
+  max-height: 52% !important;
+}
+.print-cover-page .cover-view-cinematic .cover-cine-hero-wrap {
+  height: 390px !important;
+  max-height: 56% !important;
 }
 
 /* Unified Yellow Squircle MediaStory Logo */
