@@ -1801,17 +1801,19 @@ export default function Home() {
   }
 
   // 防抖 + 串行队列：避免频繁保存和并发覆盖
-  let persistTimer: ReturnType<typeof setTimeout> | null = null;
-  let pendingPromise: Promise<void> | null = null;
+  const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestWorkspaceRef = useRef<Workspace>(workspace);
+  latestWorkspaceRef.current = workspace;
 
   function persist(next: Workspace) {
-    if (persistTimer) clearTimeout(persistTimer);
-    const previous = workspace;
+    if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
+    const previous = latestWorkspaceRef.current;
+    latestWorkspaceRef.current = next;
     setWorkspace(next);
     setSaveState("保存中…");
-    persistTimer = setTimeout(() => {
-      persistTimer = null;
-      pendingPromise = (async () => {
+    persistTimerRef.current = setTimeout(() => {
+      persistTimerRef.current = null;
+      void (async () => {
         try {
           const res = await fetch("/api/workspace", {
             method: "PUT",
@@ -1822,12 +1824,13 @@ export default function Home() {
           setSaveState("已保存");
         } catch {
           setSaveState("保存失败");
-          // 保存失败时回滚到之前的状态
-          setWorkspace(previous);
+          if (latestWorkspaceRef.current === next) {
+            latestWorkspaceRef.current = previous;
+            setWorkspace(previous);
+          }
         }
       })();
-    }, 1000);
-    return pendingPromise;
+    }, 800);
   }
 
   function pushHistory(shots: Shot[], cols: ColumnSetting[]) {
@@ -2305,6 +2308,11 @@ export default function Home() {
   function openProject(id: string) {
     const selected = workspace.projects.find((item) => item.id === id);
     setColumnSettings(normalizeColumns(selected?.columnSettings));
+    resetHistory();
+    setSelectedShotIds([]);
+    setEditingShot(null);
+    setNoticeDraft(null);
+    setSelectedExportScenes(null);
     const nextWorkspace = { ...workspace, activeProjectId: id };
     setWorkspace(nextWorkspace);
     void persist(nextWorkspace);
@@ -2321,6 +2329,11 @@ export default function Home() {
       columnSettings: defaultColumns,
       shots: [],
     };
+    resetHistory();
+    setSelectedShotIds([]);
+    setEditingShot(null);
+    setNoticeDraft(null);
+    setSelectedExportScenes(null);
     const nextWorkspace = {
       ...workspace,
       projects: [newProject, ...(workspace.projects || [])],
@@ -2385,6 +2398,11 @@ export default function Home() {
         const nextProjects = [...createdProjects, ...workspace.projects];
         const firstProj = createdProjects[0];
         await persist({ ...workspace, projects: nextProjects, activeProjectId: firstProj.id });
+        resetHistory();
+        setSelectedShotIds([]);
+        setEditingShot(null);
+        setNoticeDraft(null);
+        setSelectedExportScenes(null);
         if (createdProjects.length === 1) {
           setColumnSettings(firstProj.columnSettings || defaultColumns);
           setScreen("project");
@@ -2461,6 +2479,11 @@ export default function Home() {
     const nextProjects = [...createdProjects, ...workspace.projects];
     const firstProj = createdProjects[0];
     void persist({ ...workspace, projects: nextProjects, activeProjectId: firstProj.id });
+    resetHistory();
+    setSelectedShotIds([]);
+    setEditingShot(null);
+    setNoticeDraft(null);
+    setSelectedExportScenes(null);
     if (createdProjects.length === 1) {
       setColumnSettings(firstProj.columnSettings || defaultColumns);
       setScreen("project");
@@ -2676,12 +2699,17 @@ export default function Home() {
 
   function saveNotice(exit = false) {
     if (!project || !noticeDraft) return;
+    const normalizedNotice: Notice = {
+      ...noticeDraft,
+      title: noticeDraft.title.trim() || `${project.name} 拍摄通告`,
+    };
     const notices = [...(project.notices || [])];
-    const index = notices.findIndex((item) => item.id === noticeDraft.id);
-    if (index >= 0) notices[index] = noticeDraft; else notices.push(noticeDraft);
+    const index = notices.findIndex((item) => item.id === normalizedNotice.id);
+    if (index >= 0) notices[index] = normalizedNotice; else notices.push(normalizedNotice);
     updateProject({ notices });
     setToast("拍摄通告已保存");
     if (exit) setNoticeDraft(null);
+    else setNoticeDraft(normalizedNotice);
   }
 
   async function exportCurrent() {
@@ -3019,7 +3047,14 @@ export default function Home() {
                     const targetScene = planModalDraft.originalScene || planModalDraft.plan.scene;
                     const nextPlans = (project.shootPlans || []).filter((p) => p.scene !== targetScene);
                     const nextShots = project.shots.map((s) => (s.scene === targetScene ? { ...s, scene: "" } : s));
-                    updateProject({ shootPlans: nextPlans, shots: nextShots });
+                    const nextNotices = (project.notices || []).map((n) => ({
+                      ...n,
+                      planSchedules: (n.planSchedules || []).filter((ps) => ps.scene !== targetScene),
+                    }));
+                    updateProject({ shootPlans: nextPlans, shots: nextShots, notices: nextNotices });
+                    if (selectedExportScenes) {
+                      setSelectedExportScenes(selectedExportScenes.filter((s) => s !== targetScene));
+                    }
                     setPlanModalDraft(null);
                     setToast(`已删除拍摄计划“${targetScene}”`);
                   }}
@@ -3056,7 +3091,18 @@ export default function Home() {
                       const nextShots = oldScene !== sceneName
                         ? project.shots.map((s) => (s.scene === oldScene ? { ...s, scene: sceneName } : s))
                         : project.shots;
-                      updateProject({ shootPlans: existingPlans, shots: nextShots });
+                      const nextNotices = oldScene !== sceneName
+                        ? (project.notices || []).map((n) => ({
+                            ...n,
+                            planSchedules: (n.planSchedules || []).map((ps) =>
+                              ps.scene === oldScene ? { ...ps, scene: sceneName } : ps
+                            ),
+                          }))
+                        : project.notices;
+                      updateProject({ shootPlans: existingPlans, shots: nextShots, notices: nextNotices });
+                      if (oldScene !== sceneName && selectedExportScenes) {
+                        setSelectedExportScenes(selectedExportScenes.map((s) => (s === oldScene ? sceneName : s)));
+                      }
                       setToast(`已更新拍摄计划“${sceneName}”`);
                     }
                     setPlanModalDraft(null);
@@ -3870,7 +3916,7 @@ export default function Home() {
                 [planMeta?.date || notice.date, ps.startTime || planMeta?.time].filter(Boolean).join(" "),
                 planMeta?.location || notice.location,
               ].filter(Boolean).join(" | ");
-              chunk(sceneShots, exportRowsPerPage).forEach((pageShots, pIdx) => {
+              chunk(sceneShots, Math.max(1, exportRowsPerPage - 1)).forEach((pageShots, pIdx) => {
                 builtPages.push({
                   key: `notice-${notice.id}-scene-${ps.scene}-${pIdx}`,
                   node: (
@@ -5454,7 +5500,7 @@ export default function Home() {
                               setNoticeDraft({ ...noticeDraft, planSchedules: next });
                             }}
                           >
-                            {["清晨", "白天", "下午", "傍晚", "夜晚"].map((v) => <option key={v} value={v}>{v}</option>)}
+                            {["清晨", "白天", "下午", "傍晚", "夜晚", "日", "夜", "晨", "昏", "全天"].map((v) => <option key={v} value={v}>{v}</option>)}
                           </select>
                           <select
                             value={ps.interior}
@@ -5464,7 +5510,7 @@ export default function Home() {
                               setNoticeDraft({ ...noticeDraft, planSchedules: next });
                             }}
                           >
-                            {["外景", "内景", "棚景"].map((v) => <option key={v} value={v}>{v}</option>)}
+                            {["外景", "内景", "内外景", "棚景"].map((v) => <option key={v} value={v}>{v}</option>)}
                           </select>
                           <input
                             type="time"
@@ -5579,7 +5625,7 @@ export default function Home() {
             );
           })()}
         </div>
-        <footer><button className="pill-button" disabled={noticeStep === 1} onClick={() => setNoticeStep(Math.max(1, noticeStep - 1))}>上一步</button><button className="pill-button" onClick={() => saveNotice(true)}>存储并退出</button><button className="pill-button" onClick={() => { saveNotice(); setScreen("export"); setExportType("拍摄通告"); syncRouteState("export", project?.id, "拍摄通告", "push"); }}>预览和导出</button>{noticeStep < 3 ? <button className="yellow-btn" onClick={() => setNoticeStep(noticeStep + 1)}>下一步</button> : <button className="yellow-btn" onClick={() => saveNotice(true)}>完成</button>}</footer>
+        <footer><button className="pill-button" disabled={noticeStep === 1} onClick={() => setNoticeStep(Math.max(1, noticeStep - 1))}>上一步</button><button className="pill-button" onClick={() => saveNotice(true)}>存储并退出</button><button className="pill-button" onClick={() => { saveNotice(true); setScreen("export"); setExportType("拍摄通告"); syncRouteState("export", project?.id, "拍摄通告", "push"); }}>预览和导出</button>{noticeStep < 3 ? <button className="yellow-btn" onClick={() => setNoticeStep(noticeStep + 1)}>下一步</button> : <button className="yellow-btn" onClick={() => saveNotice(true)}>完成</button>}</footer>
       </div>}
 
       {editingShot && <div className="modal-overlay" onClick={() => setEditingShot(null)}><section className="edit-modal storyboard-edit" onClick={(e) => e.stopPropagation()}>{(() => { const shot = project.shots.find((s) => s.id === editingShot); if (!shot) return null; return <><header><div><h2>故事板编辑</h2><small>镜头 {shot.no}</small></div><button onClick={() => setEditingShot(null)}><X /></button></header>

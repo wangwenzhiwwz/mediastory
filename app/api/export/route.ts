@@ -105,10 +105,34 @@ function fitAspect(maxWidth: number, maxHeight: number, ratio: number) {
 }
 
 function parseRatio(format?: string): number {
-  if (!format) return 16 / 9;
-  const parts = format.split(":").map(Number);
-  if (parts.length === 2 && parts[0] > 0 && parts[1] > 0) return parts[0] / parts[1];
+  const match = (format || "").match(/(\d+(?:\.\d+)?)\s*[:：/]\s*(\d+(?:\.\d+)?)/);
+  if (match) {
+    const w = parseFloat(match[1]);
+    const h = parseFloat(match[2]);
+    if (w > 0 && h > 0) return w / h;
+  }
   return 16 / 9;
+}
+
+function buildOrderedPlanGroups(
+  project: ExportProject,
+  images: Array<Buffer | null>,
+  selectedScenes?: string[]
+) {
+  const groups = new Map<string, Array<{ shot: ExportShot; image: Buffer | null }>>();
+  groups.set("未规划镜头", []);
+  project.shootPlans?.forEach((p) => {
+    if (p.scene && !groups.has(p.scene)) groups.set(p.scene, []);
+  });
+  project.shots.forEach((shot, idx) => {
+    const s = shot.scene || "未规划镜头";
+    groups.set(s, [...(groups.get(s) || []), { shot, image: images[idx] }]);
+  });
+  const selectedSet = selectedScenes?.length ? new Set(selectedScenes) : null;
+  return [...groups.entries()].filter(([scene, items]) => {
+    if (selectedSet) return selectedSet.has(scene);
+    return items.length > 0 || scene !== "未规划镜头";
+  });
 }
 
 async function imageBuffer(source?: string, ratio = 16 / 9, fitMode: "cover" | "contain" = "cover") {
@@ -543,20 +567,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   };
 
   if (exportType === "拍摄计划") {
-    const groups = new Map<string, Array<{ shot: ExportShot; image: Buffer | null }>>();
-    groups.set("未规划镜头", []);
-    project.shootPlans?.forEach((p) => {
-      if (p.scene && !groups.has(p.scene)) groups.set(p.scene, []);
-    });
-    project.shots.forEach((shot, idx) => {
-      const s = shot.scene || "未规划镜头";
-      groups.set(s, [...(groups.get(s) || []), { shot, image: images[idx] }]);
-    });
-    const selectedSet = options?.selectedScenes?.length ? new Set(options.selectedScenes) : null;
-    const planEntries = [...groups.entries()].filter(([scene, items]) => {
-      if (selectedSet) return selectedSet.has(scene);
-      return items.length > 0 || scene !== "未规划镜头";
-    });
+    const planEntries = buildOrderedPlanGroups(project, images, options?.selectedScenes);
     const planRowsPerPage = Math.max(1, Math.floor((footerY - 10 - (tableTop + headerHeight + 22)) / rowHeight));
     if (!planEntries.length) {
       pageHeader("暂无选中场次");
@@ -837,16 +848,8 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
       );
     });
   } else if (exportType === "拍摄计划") {
-    const groups = new Map<string, Array<{ shot: ExportShot; image: Buffer | null }>>();
-    groups.set("未规划镜头", []);
-    project.shootPlans?.forEach((p) => {
-      if (p.scene && !groups.has(p.scene)) groups.set(p.scene, []);
-    });
-    project.shots.forEach((shot, index) => {
-      const scene = shot.scene || "未规划镜头";
-      groups.set(scene, [...(groups.get(scene) || []), { shot, image: images[index] }]);
-    });
-    const entries = [...groups.entries()].flatMap(([scene, items]) =>
+    const filteredGroups = buildOrderedPlanGroups(project, images, options?.selectedScenes);
+    const entries = filteredGroups.flatMap(([scene, items]) =>
       Array.from({ length: Math.max(1, Math.ceil(items.length / 5)) }, (_, index) => [
         `${scene}${index ? "（续）" : ""}`,
         items.slice(index * 5, index * 5 + 5),
@@ -1149,19 +1152,7 @@ async function makeVisualExcel(project: ExportProject, exportType: string, optio
       { width: 17 }, { width: 28 }, { width: 14 },
       { width: 17 }, { width: 28 }, { width: 14 },
     ];
-    const groups = new Map<string, Array<{ shot: ExportShot; image: Buffer | null }>>();
-    groups.set("未规划镜头", []);
-    project.shootPlans?.forEach((p) => {
-      if (p.scene && !groups.has(p.scene)) groups.set(p.scene, []);
-    });
-    project.shots.forEach((shot, index) => {
-      const scene = shot.scene || "未规划镜头";
-      groups.set(scene, [...(groups.get(scene) || []), { shot, image: images[index] }]);
-    });
-    const selectedSet = options?.selectedScenes?.length ? new Set(options.selectedScenes) : null;
-    const filteredGroups = [...groups.entries()].filter(([scene, items]) =>
-      selectedSet ? selectedSet.has(scene) : items.length > 0 || scene !== "未规划镜头"
-    );
+    const filteredGroups = buildOrderedPlanGroups(project, images, options?.selectedScenes);
     const blocks = filteredGroups.flatMap(([scene, items]) =>
       Array.from({ length: Math.max(1, Math.ceil(items.length / 5)) }, (_, index) => ({
         scene: `${scene}${index ? "（续）" : ""}`,
