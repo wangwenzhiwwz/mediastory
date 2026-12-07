@@ -3757,6 +3757,54 @@ export default function Home() {
               </div>
             )}
           </article>
+          {projects.map((item) => {
+            const itemGroup = search.trim() && item.groupId ? projectGroups.find((g) => g.id === item.groupId) : undefined;
+            return (
+              <article
+                className={`folder-card ${draggingProjectId === item.id ? "is-dragging" : ""}`}
+                key={item.id}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData("application/x-project-id", item.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  setDraggingProjectId(item.id);
+                }}
+                onDragEnd={() => {
+                  setDraggingProjectId(null);
+                  setDropGroupId(null);
+                }}
+              >
+                <button className="folder-open" onClick={() => openProject(item.id)}>
+                  <div className="folder-visual"><FilmSlate weight="fill" /><span>{item.shots.length}</span></div>
+                  <h3>{item.name}</h3>
+                  <small>{formatProjectDate(item.createdAt)}{item.format ? ` · ${item.format}` : ""}</small>
+                  {itemGroup && (
+                    <span className="project-folder-badge"><Folder /> {itemGroup.name}</span>
+                  )}
+                </button>
+                <button
+                  className="card-menu"
+                  title="项目操作"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFolderMenuId(null);
+                    setProjectMenu(projectMenu === item.id ? null : item.id);
+                  }}
+                >
+                  <DotsThree weight="bold" />
+                </button>
+                {projectMenu === item.id && (
+                  <div className="mini-menu project-card-menu" onClick={(e) => e.stopPropagation()}>
+                    <button onClick={(e) => { e.stopPropagation(); setEditingProject({ ...item }); setProjectMenu(null); }}><PencilSimple /> 编辑项目信息</button>
+                    <button onClick={(e) => { e.stopPropagation(); setMoveProjectModal(item); setProjectMenu(null); }}><Folder /> 移动到文件夹</button>
+                    <button onClick={(e) => { e.stopPropagation(); setProjectMenu(null); duplicateProject(item); }}><Copy /> 复制到新项目</button>
+                    <button onClick={(e) => { e.stopPropagation(); setProjectMenu(null); setWorkspace((prev) => ({ ...prev, activeProjectId: item.id })); setColumnSettings(normalizeColumns(item.columnSettings)); setScreen("export"); setExportType("分镜"); syncRouteState("export", item.id, "分镜制作", "push"); }}><Export /> 导出分镜</button>
+                    <button className="danger" onClick={(e) => { e.stopPropagation(); setProjectMenu(null); deleteProject(item.id); }}><Trash /> 移入回收站</button>
+                  </div>
+                )}
+              </article>
+            );
+          })}
           {visibleFolders.map((group) => {
             const subFolderCount = projectGroups.filter((g) => g.parentId === group.id).length;
             const directProjectCount = workspace.projects.filter((p) => p.groupId === group.id).length;
@@ -3835,54 +3883,6 @@ export default function Home() {
                     <button onClick={(e) => { e.stopPropagation(); setFolderMenuId(null); setActiveGroupId(group.id); }}><FolderOpen /> 打开文件夹</button>
                     <button onClick={(e) => { e.stopPropagation(); setFolderMenuId(null); setGroupModal({ mode: "rename", id: group.id, name: group.name }); }}><PencilSimple /> 重命名</button>
                     <button className="danger" onClick={(e) => { e.stopPropagation(); setFolderMenuId(null); deleteGroup(group); }}><Trash /> 删除文件夹</button>
-                  </div>
-                )}
-              </article>
-            );
-          })}
-          {projects.map((item) => {
-            const itemGroup = search.trim() && item.groupId ? projectGroups.find((g) => g.id === item.groupId) : undefined;
-            return (
-              <article
-                className={`folder-card ${draggingProjectId === item.id ? "is-dragging" : ""}`}
-                key={item.id}
-                draggable
-                onDragStart={(e) => {
-                  e.dataTransfer.setData("application/x-project-id", item.id);
-                  e.dataTransfer.effectAllowed = "move";
-                  setDraggingProjectId(item.id);
-                }}
-                onDragEnd={() => {
-                  setDraggingProjectId(null);
-                  setDropGroupId(null);
-                }}
-              >
-                <button className="folder-open" onClick={() => openProject(item.id)}>
-                  <div className="folder-visual"><FilmSlate weight="fill" /><span>{item.shots.length}</span></div>
-                  <h3>{item.name}</h3>
-                  <small>{formatProjectDate(item.createdAt)}{item.format ? ` · ${item.format}` : ""}</small>
-                  {itemGroup && (
-                    <span className="project-folder-badge"><Folder /> {itemGroup.name}</span>
-                  )}
-                </button>
-                <button
-                  className="card-menu"
-                  title="项目操作"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setFolderMenuId(null);
-                    setProjectMenu(projectMenu === item.id ? null : item.id);
-                  }}
-                >
-                  <DotsThree weight="bold" />
-                </button>
-                {projectMenu === item.id && (
-                  <div className="mini-menu project-card-menu" onClick={(e) => e.stopPropagation()}>
-                    <button onClick={(e) => { e.stopPropagation(); setEditingProject({ ...item }); setProjectMenu(null); }}><PencilSimple /> 编辑项目信息</button>
-                    <button onClick={(e) => { e.stopPropagation(); setMoveProjectModal(item); setProjectMenu(null); }}><Folder /> 移动到文件夹</button>
-                    <button onClick={(e) => { e.stopPropagation(); setProjectMenu(null); duplicateProject(item); }}><Copy /> 复制到新项目</button>
-                    <button onClick={(e) => { e.stopPropagation(); setProjectMenu(null); setWorkspace((prev) => ({ ...prev, activeProjectId: item.id })); setColumnSettings(normalizeColumns(item.columnSettings)); setScreen("export"); setExportType("分镜"); syncRouteState("export", item.id, "分镜制作", "push"); }}><Export /> 导出分镜</button>
-                    <button className="danger" onClick={(e) => { e.stopPropagation(); setProjectMenu(null); deleteProject(item.id); }}><Trash /> 移入回收站</button>
                   </div>
                 )}
               </article>
