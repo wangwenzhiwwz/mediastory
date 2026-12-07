@@ -55,6 +55,11 @@ export type StoryboardDisplaySettings = {
   shotNoMode?: "数字" | "补零" | "S前缀";
 };
 
+type ProjectGroup = {
+  id: string;
+  name: string;
+  createdAt?: string;
+};
 type Project = {
   id: string; name: string; client: string; format: string; dueDate: string;
   script: string; shots: Shot[]; createdAt?: string; notices?: Notice[];
@@ -62,6 +67,7 @@ type Project = {
   cover?: ProjectCover;
   shootPlans?: ShootPlan[];
   storyboardSettings?: StoryboardDisplaySettings;
+  groupId?: string;
 };
 type NoticeCallItem = {
   name: string;
@@ -93,7 +99,13 @@ type Notice = {
   planSchedules?: NoticePlanSchedule[];
   otherSchedules?: NoticeOtherSchedule[];
 };
-type Workspace = { projects: Project[]; activeProjectId: string; updatedAt?: string; columnTemplates?: ColumnTemplate[] };
+type Workspace = {
+  projects: Project[];
+  activeProjectId: string;
+  updatedAt?: string;
+  columnTemplates?: ColumnTemplate[];
+  groups?: ProjectGroup[];
+};
 
 const emptyWorkspace: Workspace = { projects: [], activeProjectId: "" };
 const shotSizes = ["大全景", "全景", "中全景", "中景", "近景", "特写"];
@@ -1500,9 +1512,54 @@ export default function Home() {
   const [batchFillDuration, setBatchFillDuration] = useState("");
   const [batchFillContent, setBatchFillContent] = useState("");
   const [batchFillNote, setBatchFillNote] = useState("");
+  const [activeGroupId, setActiveGroupId] = useState<string>("all");
+  const [projectSort, setProjectSort] = useState<"recent" | "created" | "name" | "shots">("recent");
+  const [showSortMenu, setShowSortMenu] = useState(false);
+  const [newProjectDraft, setNewProjectDraft] = useState<{
+    name: string;
+    client: string;
+    format: string;
+    dueDate: string;
+    groupId: string;
+  } | null>(null);
+  const [groupModal, setGroupModal] = useState<{ mode: "create" | "rename"; id?: string; name: string } | null>(null);
+  const [moveProjectModal, setMoveProjectModal] = useState<Project | null>(null);
+  const [draggingProjectId, setDraggingProjectId] = useState<string | null>(null);
+  const [dropGroupId, setDropGroupId] = useState<string | null>(null);
 
+  const projectGroups = workspace.groups || [];
   const project = workspace.projects.find((p) => p.id === workspace.activeProjectId) ?? workspace.projects[0];
-  const projects = workspace.projects.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()) || p.client.toLowerCase().includes(search.toLowerCase()));
+  const projects = useMemo(() => {
+    const validGroupIds = new Set(projectGroups.map((g) => g.id));
+    const groupNameMap = new Map(projectGroups.map((g) => [g.id, g.name]));
+    const q = search.trim().toLowerCase();
+    const filtered = workspace.projects.filter((p) => {
+      const inGroup =
+        activeGroupId === "all"
+          ? true
+          : activeGroupId === "ungrouped"
+            ? !p.groupId || !validGroupIds.has(p.groupId)
+            : p.groupId === activeGroupId;
+      if (!inGroup) return false;
+      if (!q) return true;
+      const gName = p.groupId ? (groupNameMap.get(p.groupId) || "") : "";
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.client.toLowerCase().includes(q) ||
+        gName.toLowerCase().includes(q)
+      );
+    });
+    if (projectSort === "recent") return filtered;
+    const copy = [...filtered];
+    if (projectSort === "created") {
+      copy.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+    } else if (projectSort === "name") {
+      copy.sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+    } else if (projectSort === "shots") {
+      copy.sort((a, b) => b.shots.length - a.shots.length);
+    }
+    return copy;
+  }, [workspace.projects, projectGroups, activeGroupId, search, projectSort]);
   const totalDuration = useMemo(() => project?.shots.reduce((sum, s) => sum + Number(s.duration), 0) ?? 0, [project]);
   const sceneGroups = useMemo(() => {
     const groups = new Map<string, Shot[]>();
@@ -1689,6 +1746,7 @@ export default function Home() {
         setNewMenu(false); setNewProjectMenu(false); setSettingsMenu(null); setSelectionMenu(false); setSelectedImageId(null); setImportModalData(null);
         setActiveColMenu(null); setShowAddColPopover(false); setTopMoreMenu(false); setStoryboardSettingsMenu(false); setEditingCol(null);
         setShowPlanAddToMenu(false); setOpenPlanMenuScene(null); setShowPlanDisplayMenu(false);
+        setShowSortMenu(false); setGroupModal(null); setNewProjectDraft(null); setMoveProjectModal(null);
       }
       if (event.altKey && event.key.toLowerCase() === "n" && screen === "project" && tab === "分镜制作") {
         event.preventDefault(); addShot();
@@ -1717,6 +1775,7 @@ export default function Home() {
       setNewProjectMenu(false);
       setProjectMenu(null);
       setShowMoveMenu(false);
+      setShowSortMenu(false);
     };
     window.addEventListener("paste", handlePaste);
     window.addEventListener("keydown", handleKey);
@@ -2321,13 +2380,28 @@ export default function Home() {
     syncRouteState("project", id, "分镜制作", "push");
   }
 
-  function addProject() {
-    const newProject: Project = {
-      id: uid("project"), name: "未命名广告项目", client: "新客户", format: "9:16",
+  function openNewProjectModal() {
+    setNewProjectDraft({
+      name: "",
+      client: "ulefone",
+      format: "16:9",
       dueDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
-      script: "在这里写下创意、旁白或完整脚本。", createdAt: new Date().toISOString(),
+      groupId: activeGroupId !== "all" && activeGroupId !== "ungrouped" ? activeGroupId : "",
+    });
+  }
+
+  function addProject(draft?: { name: string; client: string; format: string; dueDate: string; groupId: string }) {
+    const newProject: Project = {
+      id: uid("project"),
+      name: draft?.name.trim() || "未命名广告项目",
+      client: draft?.client.trim() || "ulefone",
+      format: draft?.format || "16:9",
+      dueDate: draft?.dueDate || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+      script: "在这里写下创意、旁白或完整脚本。",
+      createdAt: new Date().toISOString(),
       columnSettings: defaultColumns,
       shots: [],
+      groupId: draft?.groupId || (activeGroupId !== "all" && activeGroupId !== "ungrouped" ? activeGroupId : undefined),
     };
     resetHistory();
     setSelectedShotIds([]);
@@ -2394,6 +2468,7 @@ export default function Home() {
           createdAt: new Date(now + idx).toISOString(),
           columnSettings: item.columnSettings?.length ? item.columnSettings : defaultColumns,
           shots: item.shots,
+          groupId: activeGroupId !== "all" && activeGroupId !== "ungrouped" ? activeGroupId : undefined,
         }));
         const nextProjects = [...createdProjects, ...workspace.projects];
         const firstProj = createdProjects[0];
@@ -2475,6 +2550,7 @@ export default function Home() {
       createdAt: new Date(now + idx).toISOString(),
       columnSettings: item.columnSettings?.length ? item.columnSettings : defaultColumns,
       shots: item.shots,
+      groupId: activeGroupId !== "all" && activeGroupId !== "ungrouped" ? activeGroupId : undefined,
     }));
     const nextProjects = [...createdProjects, ...workspace.projects];
     const firstProj = createdProjects[0];
@@ -2500,9 +2576,52 @@ export default function Home() {
   }
 
   function handleCreateGroup() {
-    const name = prompt("请输入新建项目组名称", "广告分镜组");
-    if (!name?.trim()) return;
-    setToast(`已创建项目组 “${name.trim()}”`);
+    setGroupModal({ mode: "create", name: "" });
+  }
+
+  function saveGroupModal() {
+    if (!groupModal) return;
+    const trimmed = groupModal.name.trim();
+    if (!trimmed) {
+      setToast("请输入文件夹名称");
+      return;
+    }
+    const existing = workspace.groups || [];
+    if (groupModal.mode === "create") {
+      const newGroup: ProjectGroup = {
+        id: uid("group"),
+        name: trimmed,
+        createdAt: new Date().toISOString(),
+      };
+      void persist({ ...workspace, groups: [...existing, newGroup] });
+      setActiveGroupId(newGroup.id);
+      setToast(`已新建文件夹“${trimmed}”`);
+    } else if (groupModal.id) {
+      const nextGroups = existing.map((g) => (g.id === groupModal.id ? { ...g, name: trimmed } : g));
+      void persist({ ...workspace, groups: nextGroups });
+      setToast(`已重命名文件夹为“${trimmed}”`);
+    }
+    setGroupModal(null);
+  }
+
+  function deleteGroup(group: ProjectGroup) {
+    if (!confirm(`确定删除文件夹“${group.name}”吗？其中的项目将保留在“未分组”中，不会被删除。`)) return;
+    const nextGroups = (workspace.groups || []).filter((g) => g.id !== group.id);
+    const nextProjects = workspace.projects.map((p) => (p.groupId === group.id ? { ...p, groupId: undefined } : p));
+    void persist({ ...workspace, groups: nextGroups, projects: nextProjects });
+    if (activeGroupId === group.id) setActiveGroupId("all");
+    setToast(`已删除文件夹“${group.name}”`);
+  }
+
+  function moveProjectToGroup(projectId: string, groupId: string) {
+    const targetProject = workspace.projects.find((p) => p.id === projectId);
+    if (!targetProject) return;
+    const nextGroupId = groupId || undefined;
+    if (targetProject.groupId === nextGroupId) return;
+    const nextProjects = workspace.projects.map((p) => (p.id === projectId ? { ...p, groupId: nextGroupId } : p));
+    void persist({ ...workspace, projects: nextProjects });
+    const groupName = nextGroupId ? (workspace.groups || []).find((g) => g.id === nextGroupId)?.name : "";
+    setToast(groupName ? `已将“${targetProject.name}”移至“${groupName}”` : `已将“${targetProject.name}”移出文件夹`);
   }
 
   function deleteProject(id: string) {
@@ -3407,9 +3526,41 @@ export default function Home() {
       </aside>
       <section className="projects-main">
         <header className="projects-top">
-          <div><h1>我的项目</h1><p>排序&nbsp;&nbsp;<b>最近编辑</b></p></div>
+          <div>
+            <h1>我的项目</h1>
+            <div className="projects-sort-wrap" onClick={(e) => e.stopPropagation()}>
+              <span>排序</span>
+              <button type="button" className="projects-sort-btn" onClick={() => setShowSortMenu((v) => !v)}>
+                <b>{projectSort === "recent" ? "最近编辑" : projectSort === "created" ? "创建时间" : projectSort === "name" ? "项目名称" : "镜头数量"}</b>
+                <CaretDown weight="bold" />
+              </button>
+              {showSortMenu && (
+                <div className="mini-menu projects-sort-menu">
+                  {[
+                    { key: "recent" as const, label: "最近编辑" },
+                    { key: "created" as const, label: "创建时间" },
+                    { key: "name" as const, label: "项目名称" },
+                    { key: "shots" as const, label: "镜头数量" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      className={projectSort === opt.key ? "is-active" : ""}
+                      onClick={() => {
+                        setProjectSort(opt.key);
+                        setShowSortMenu(false);
+                      }}
+                    >
+                      <span>{opt.label}</span>
+                      {projectSort === opt.key && <Check weight="bold" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
           <div className="projects-actions">
-            <label className="search-box"><MagnifyingGlass /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜索项目名…" /></label>
+            <label className="search-box"><MagnifyingGlass /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜索项目名、客户或文件夹…" /></label>
             <button className="pill-button" onClick={() => setShowTemplatesLibraryModal(true)}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 4, flexShrink: 0 }}>
                 <rect x="3" y="4" width="7" height="16" rx="2"/>
@@ -3420,6 +3571,116 @@ export default function Home() {
             <button className="round-button"><Bell /></button>
           </div>
         </header>
+
+        {(() => {
+          const validIds = new Set(projectGroups.map((g) => g.id));
+          const ungroupedCount = workspace.projects.filter((p) => !p.groupId || !validIds.has(p.groupId)).length;
+          return (
+            <div className="projects-folder-bar">
+              <button
+                type="button"
+                className={`folder-pill ${activeGroupId === "all" ? "active" : ""}`}
+                onClick={() => setActiveGroupId("all")}
+              >
+                <FolderOpen weight={activeGroupId === "all" ? "fill" : "regular"} />
+                <span>全部项目</span>
+                <small>{workspace.projects.length}</small>
+              </button>
+              {projectGroups.map((group) => {
+                const count = workspace.projects.filter((p) => p.groupId === group.id).length;
+                const isActive = activeGroupId === group.id;
+                return (
+                  <div
+                    key={group.id}
+                    className={`folder-pill-wrap ${isActive ? "active" : ""} ${dropGroupId === group.id ? "is-drop-target" : ""}`}
+                    onDragOver={(e) => {
+                      if (!draggingProjectId) return;
+                      e.preventDefault();
+                      setDropGroupId(group.id);
+                    }}
+                    onDragLeave={() => {
+                      if (dropGroupId === group.id) setDropGroupId(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const pid = draggingProjectId || e.dataTransfer.getData("text/plain");
+                      if (pid) moveProjectToGroup(pid, group.id);
+                      setDraggingProjectId(null);
+                      setDropGroupId(null);
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className="folder-pill-main"
+                      onClick={() => setActiveGroupId(group.id)}
+                    >
+                      <Folder weight={isActive ? "fill" : "regular"} />
+                      <span>{group.name}</span>
+                      <small>{count}</small>
+                    </button>
+                    <div className="folder-pill-actions">
+                      <button
+                        type="button"
+                        title="重命名文件夹"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setGroupModal({ mode: "rename", id: group.id, name: group.name });
+                        }}
+                      >
+                        <PencilSimple />
+                      </button>
+                      <button
+                        type="button"
+                        className="danger"
+                        title="删除文件夹"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteGroup(group);
+                        }}
+                      >
+                        <Trash />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+              {projectGroups.length > 0 && (
+                <button
+                  type="button"
+                  className={`folder-pill ${activeGroupId === "ungrouped" ? "active" : ""} ${dropGroupId === "ungrouped" ? "is-drop-target" : ""}`}
+                  onClick={() => setActiveGroupId("ungrouped")}
+                  onDragOver={(e) => {
+                    if (!draggingProjectId) return;
+                    e.preventDefault();
+                    setDropGroupId("ungrouped");
+                  }}
+                  onDragLeave={() => {
+                    if (dropGroupId === "ungrouped") setDropGroupId(null);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const pid = draggingProjectId || e.dataTransfer.getData("text/plain");
+                    if (pid) moveProjectToGroup(pid, "");
+                    setDraggingProjectId(null);
+                    setDropGroupId(null);
+                  }}
+                >
+                  <span>未分组</span>
+                  <small>{ungroupedCount}</small>
+                </button>
+              )}
+              <button
+                type="button"
+                className="folder-pill-add"
+                onClick={handleCreateGroup}
+              >
+                <Plus weight="bold" />
+                <span>新建文件夹</span>
+              </button>
+            </div>
+          );
+        })()}
+
         <div className="project-grid">
           <article className="folder-card new-project-card">
             <button
@@ -3430,8 +3691,8 @@ export default function Home() {
               }}
             >
               <div><Plus /></div>
-              <b>创建新项目 / ...</b>
-              <span>从空白或表格导入</span>
+              <b>新建项目 / 文件夹</b>
+              <span>空白项目、文件夹或表格导入</span>
             </button>
             {newProjectMenu && (
               <div className="mini-menu create-project-menu" onClick={(e) => e.stopPropagation()}>
@@ -3439,10 +3700,10 @@ export default function Home() {
                   onClick={(e) => {
                     e.stopPropagation();
                     setNewProjectMenu(false);
-                    addProject();
+                    openNewProjectModal();
                   }}
                 >
-                  <FilmSlate weight="bold" /> 创建项目
+                  <FilmSlate weight="bold" /> 新建项目
                 </button>
                 <button
                   onClick={(e) => {
@@ -3451,7 +3712,7 @@ export default function Home() {
                     handleCreateGroup();
                   }}
                 >
-                  <Folder weight="bold" /> 创建组
+                  <Folder weight="bold" /> 新建文件夹
                 </button>
                 <button
                   onClick={(e) => {
@@ -3460,45 +3721,171 @@ export default function Home() {
                     excelInputRef.current?.click();
                   }}
                 >
-                  <FileArrowDown weight="bold" /> 导入Excel
+                  <FileArrowDown weight="bold" /> 导入 Excel
                 </button>
               </div>
             )}
           </article>
-          {projects.map((item) => (
-            <article className="folder-card" key={item.id}>
-              <button className="folder-open" onClick={() => openProject(item.id)}>
-                <div className="folder-visual"><Folder weight="fill" /><span>{item.shots.length}</span></div>
-                <h3>{item.name}</h3>
-                <small>{formatProjectDate(item.createdAt)}</small>
-              </button>
-              <button
-                className="card-menu"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setProjectMenu(projectMenu === item.id ? null : item.id);
+          {projects.map((item) => {
+            const itemGroup = item.groupId ? projectGroups.find((g) => g.id === item.groupId) : undefined;
+            return (
+              <article
+                className={`folder-card ${draggingProjectId === item.id ? "is-dragging" : ""}`}
+                key={item.id}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData("text/plain", item.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  setDraggingProjectId(item.id);
+                }}
+                onDragEnd={() => {
+                  setDraggingProjectId(null);
+                  setDropGroupId(null);
                 }}
               >
-                <DotsThree weight="bold" />
-              </button>
-              {projectMenu === item.id && (
-                <div className="mini-menu project-card-menu" onClick={(e) => e.stopPropagation()}>
-                  <button onClick={(e) => { e.stopPropagation(); setEditingProject({ ...item }); setProjectMenu(null); }}><PencilSimple /> 修改项目名称和标志</button>
-                  <button onClick={(e) => { e.stopPropagation(); setProjectMenu(null); duplicateProject(item); }}><Copy /> 复制分镜到新项目</button>
-                  <button className="danger" onClick={(e) => { e.stopPropagation(); setProjectMenu(null); deleteProject(item.id); }}><Trash /> 移入回收站</button>
-                </div>
-              )}
-            </article>
-          ))}
+                <button className="folder-open" onClick={() => openProject(item.id)}>
+                  <div className="folder-visual"><Folder weight="fill" /><span>{item.shots.length}</span></div>
+                  <h3>{item.name}</h3>
+                  <small>{formatProjectDate(item.createdAt)}{item.format ? ` · ${item.format}` : ""}</small>
+                  {itemGroup && (
+                    <span className="project-folder-badge"><Folder /> {itemGroup.name}</span>
+                  )}
+                </button>
+                <button
+                  className="card-menu"
+                  title="项目操作"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setProjectMenu(projectMenu === item.id ? null : item.id);
+                  }}
+                >
+                  <DotsThree weight="bold" />
+                </button>
+                {projectMenu === item.id && (
+                  <div className="mini-menu project-card-menu" onClick={(e) => e.stopPropagation()}>
+                    <button onClick={(e) => { e.stopPropagation(); setEditingProject({ ...item }); setProjectMenu(null); }}><PencilSimple /> 编辑项目信息</button>
+                    <button onClick={(e) => { e.stopPropagation(); setMoveProjectModal(item); setProjectMenu(null); }}><Folder /> 移动到文件夹</button>
+                    <button onClick={(e) => { e.stopPropagation(); setProjectMenu(null); duplicateProject(item); }}><Copy /> 复制到新项目</button>
+                    <button onClick={(e) => { e.stopPropagation(); setProjectMenu(null); setWorkspace((prev) => ({ ...prev, activeProjectId: item.id })); setColumnSettings(normalizeColumns(item.columnSettings)); setScreen("export"); setExportType("分镜"); syncRouteState("export", item.id, "分镜制作", "push"); }}><Export /> 导出分镜</button>
+                    <button className="danger" onClick={(e) => { e.stopPropagation(); setProjectMenu(null); deleteProject(item.id); }}><Trash /> 移入回收站</button>
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
+        {projects.length === 0 && (
+          <div className="projects-empty-hint">
+            <FolderOpen />
+            <p>{search.trim() ? "未找到匹配的项目" : "当前文件夹暂无项目"}</p>
+            <button type="button" className="yellow-btn" onClick={openNewProjectModal}>
+              <Plus weight="bold" /> 新建项目
+            </button>
+          </div>
+        )}
         <button className="floating-help">?</button>
       </section>
-      {editingProject && <div className="modal-overlay" onClick={() => setEditingProject(null)}>
+      {newProjectDraft && <div className="modal-overlay" onClick={() => setNewProjectDraft(null)}>
+        <section className="edit-modal compact-modal project-info-modal" onClick={(e) => e.stopPropagation()}>
+          <header><h2>新建项目</h2><button onClick={() => setNewProjectDraft(null)}><X /></button></header>
+          <label>项目名称<input autoFocus value={newProjectDraft.name} onChange={(e) => setNewProjectDraft({ ...newProjectDraft, name: e.target.value })} placeholder="输入项目名称（如：新品发布会主视觉）" onKeyDown={(e) => { if (e.key === "Enter") { addProject(newProjectDraft); setNewProjectDraft(null); } }} /></label>
+          <div className="project-modal-2col">
+            <label>客户 / 品牌<input value={newProjectDraft.client} onChange={(e) => setNewProjectDraft({ ...newProjectDraft, client: e.target.value })} placeholder="如：ulefone" /></label>
+            <label>默认画幅比
+              <select value={newProjectDraft.format} onChange={(e) => setNewProjectDraft({ ...newProjectDraft, format: e.target.value })}>
+                <option value="16:9">16:9 横屏</option>
+                <option value="9:16">9:16 竖屏</option>
+                <option value="4:3">4:3</option>
+                <option value="1:1">1:1</option>
+                <option value="2.39:1">2.39:1 宽银幕</option>
+              </select>
+            </label>
+          </div>
+          <div className="project-modal-2col">
+            <label>拍摄日期<input type="date" value={newProjectDraft.dueDate} onChange={(e) => setNewProjectDraft({ ...newProjectDraft, dueDate: e.target.value })} /></label>
+            <label>所属文件夹
+              <select value={newProjectDraft.groupId} onChange={(e) => setNewProjectDraft({ ...newProjectDraft, groupId: e.target.value })}>
+                <option value="">未分组</option>
+                {projectGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="modal-actions">
+            <button className="pill-button" onClick={() => setNewProjectDraft(null)}>取消</button>
+            <button className="yellow-btn" onClick={() => { addProject(newProjectDraft); setNewProjectDraft(null); }}>创建并进入</button>
+          </div>
+        </section>
+      </div>}
+      {groupModal && <div className="modal-overlay" onClick={() => setGroupModal(null)}>
         <section className="edit-modal compact-modal" onClick={(e) => e.stopPropagation()}>
-          <header><h2>修改项目</h2><button onClick={() => setEditingProject(null)}><X /></button></header>
+          <header><h2>{groupModal.mode === "create" ? "新建文件夹" : "重命名文件夹"}</h2><button onClick={() => setGroupModal(null)}><X /></button></header>
+          <label>文件夹名称<input autoFocus value={groupModal.name} onChange={(e) => setGroupModal({ ...groupModal, name: e.target.value })} placeholder="例如：Q4 品牌广告 / 短视频系列" onKeyDown={(e) => { if (e.key === "Enter") saveGroupModal(); }} /></label>
+          <div className="modal-actions">
+            <button className="pill-button" onClick={() => setGroupModal(null)}>取消</button>
+            <button className="yellow-btn" onClick={saveGroupModal}>{groupModal.mode === "create" ? "创建" : "保存"}</button>
+          </div>
+        </section>
+      </div>}
+      {moveProjectModal && <div className="modal-overlay" onClick={() => setMoveProjectModal(null)}>
+        <section className="edit-modal compact-modal" onClick={(e) => e.stopPropagation()}>
+          <header><h2>移动项目到文件夹</h2><button onClick={() => setMoveProjectModal(null)}><X /></button></header>
+          <p className="move-project-subtitle">选择“{moveProjectModal.name}”的目标文件夹：</p>
+          <div className="move-folder-list">
+            <button
+              type="button"
+              className={`move-folder-item ${!moveProjectModal.groupId ? "active" : ""}`}
+              onClick={() => { moveProjectToGroup(moveProjectModal.id, ""); setMoveProjectModal(null); }}
+            >
+              <span>未分组</span>
+              {!moveProjectModal.groupId && <Check weight="bold" />}
+            </button>
+            {projectGroups.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                className={`move-folder-item ${moveProjectModal.groupId === g.id ? "active" : ""}`}
+                onClick={() => { moveProjectToGroup(moveProjectModal.id, g.id); setMoveProjectModal(null); }}
+              >
+                <span><Folder /> {g.name}</span>
+                {moveProjectModal.groupId === g.id && <Check weight="bold" />}
+              </button>
+            ))}
+          </div>
+          <div className="modal-actions">
+            <button className="pill-button" onClick={() => { const p = moveProjectModal; setMoveProjectModal(null); setGroupModal({ mode: "create", name: "" }); if (p) setToast("创建文件夹后可拖动或再次移动项目"); }}>+ 新建文件夹</button>
+            <button className="pill-button" onClick={() => setMoveProjectModal(null)}>关闭</button>
+          </div>
+        </section>
+      </div>}
+      {editingProject && <div className="modal-overlay" onClick={() => setEditingProject(null)}>
+        <section className="edit-modal compact-modal project-info-modal" onClick={(e) => e.stopPropagation()}>
+          <header><h2>编辑项目信息</h2><button onClick={() => setEditingProject(null)}><X /></button></header>
           <label>项目名称<input value={editingProject.name} onChange={(e) => setEditingProject({ ...editingProject, name: e.target.value })} /></label>
-          <label>客户 / 品牌<input value={editingProject.client} onChange={(e) => setEditingProject({ ...editingProject, client: e.target.value })} /></label>
-          <div className="modal-actions"><button className="pill-button" onClick={() => setEditingProject(null)}>取消</button><button className="yellow-btn" onClick={() => { void persist({ ...workspace, projects: workspace.projects.map((p) => p.id === editingProject.id ? editingProject : p) }); setEditingProject(null); }}>确认</button></div>
+          <div className="project-modal-2col">
+            <label>客户 / 品牌<input value={editingProject.client} onChange={(e) => setEditingProject({ ...editingProject, client: e.target.value })} /></label>
+            <label>画幅比
+              <select value={editingProject.format || "16:9"} onChange={(e) => setEditingProject({ ...editingProject, format: e.target.value })}>
+                <option value="16:9">16:9 横屏</option>
+                <option value="9:16">9:16 竖屏</option>
+                <option value="4:3">4:3</option>
+                <option value="1:1">1:1</option>
+                <option value="2.39:1">2.39:1 宽银幕</option>
+                {editingProject.format && !["16:9", "9:16", "4:3", "1:1", "2.39:1"].includes(editingProject.format) && (
+                  <option value={editingProject.format}>{editingProject.format}</option>
+                )}
+              </select>
+            </label>
+          </div>
+          <div className="project-modal-2col">
+            <label>拍摄日期<input type="date" value={editingProject.dueDate || ""} onChange={(e) => setEditingProject({ ...editingProject, dueDate: e.target.value })} /></label>
+            <label>所属文件夹
+              <select value={editingProject.groupId || ""} onChange={(e) => setEditingProject({ ...editingProject, groupId: e.target.value || undefined })}>
+                <option value="">未分组</option>
+                {projectGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="modal-actions"><button className="pill-button" onClick={() => setEditingProject(null)}>取消</button><button className="yellow-btn" onClick={() => { void persist({ ...workspace, projects: workspace.projects.map((p) => p.id === editingProject.id ? { ...editingProject, name: editingProject.name.trim() || "未命名广告项目" } : p) }); setEditingProject(null); setToast("项目信息已更新"); }}>保存</button></div>
         </section>
       </div>}
       <input
