@@ -2424,26 +2424,27 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   width: 100% !important;
   min-width: 0 !important;
 }
+.print-table-row {
+  height: 90px;
+}
+.print-table-row .print-img-cell {
+  padding: 5px !important;
+  box-sizing: border-box !important;
+}
 .print-table-row img {
   width: 100% !important;
-  height: auto !important;
-  max-width: 136px !important;
-  max-height: 76px !important;
-  padding: 2px !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 2px;
 }
 .print-stage.img-size-md .print-table-row {
-  height: 104px;
-}
-.print-stage.img-size-md .print-table-row img {
-  max-width: 164px !important;
-  max-height: 92px !important;
+  height: 108px;
 }
 .print-stage.img-size-lg .print-table-row {
-  height: 122px;
-}
-.print-stage.img-size-lg .print-table-row img {
-  max-width: 192px !important;
-  max-height: 110px !important;
+  height: 130px;
 }
 .print-empty-img {
   width: calc(100% - 8px);

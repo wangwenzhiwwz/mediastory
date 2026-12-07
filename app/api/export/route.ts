@@ -270,21 +270,32 @@ async function makePdf(project: ExportProject, exportType = "分镜", options?: 
   const fitMode = project.storyboardSettings?.imageFit === "适应" || project.storyboardSettings?.imageFit === "contain" ? "contain" : "cover";
   const images = await Promise.all(project.shots.map((shot) => imageBuffer(shot.image, projectRatio, fitMode)));
 
-  // Normalize column widths so they always sum to exact printable tableWidth
-  const rawSum = resolvedCols.reduce((sum, c) => sum + (c.width || 100), 0) || 1;
-  const columns = resolvedCols.map((c) => Math.round(((c.width || 100) / rawSum) * tableWidth));
-  const widthDiff = tableWidth - columns.reduce((s, w) => s + w, 0);
-  if (columns.length > 0) columns[columns.length - 1] += widthDiff;
-  const headers = resolvedCols.map((c) => c.label);
-
-  const tableTop = 68;
+  const tableTop = 64;
   const headerHeight = 26;
-  const rowHeight = options?.imageSize === "大" ? 96 : options?.imageSize === "中" ? 82 : 70;
-  const footerY = pageHeight - 40;
-  const availableBodyH = footerY - 12 - (tableTop + headerHeight);
+  const imgPad = 5;
+  const rowHeight = options?.imageSize === "大" ? 112 : options?.imageSize === "中" ? 90 : 76;
+  const footerY = pageHeight - 36;
+  const availableBodyH = footerY - 10 - (tableTop + headerHeight);
   const rowsPerPage = Math.max(1, Math.floor(availableBodyH / rowHeight));
   const brandName = options?.brandLogo || project.client || "ulefone";
   const headerBg = options?.headerColor || "#000000";
+
+  // Reserve exact aspect-matched width for image column so top/bottom/left/right padding are identical (5pt)
+  const hasImgCol = resolvedCols.some((c) => c.key === "image");
+  const exactImgColW = hasImgCol
+    ? Math.min(Math.round(tableWidth * 0.34), Math.max(54, Math.round((rowHeight - imgPad * 2) * projectRatio + imgPad * 2)))
+    : 0;
+  const remainingTableW = tableWidth - exactImgColW;
+  const otherRawSum = resolvedCols
+    .filter((c) => c.key !== "image")
+    .reduce((sum, c) => sum + (c.width || 100), 0) || 1;
+  const columns = resolvedCols.map((c) =>
+    c.key === "image" ? exactImgColW : Math.round(((c.width || 100) / otherRawSum) * remainingTableW)
+  );
+  const widthDiff = tableWidth - columns.reduce((s, w) => s + w, 0);
+  const lastNonImgIdx = columns.findLastIndex((_, idx) => resolvedCols[idx]?.key !== "image");
+  if (lastNonImgIdx >= 0) columns[lastNonImgIdx] += widthDiff;
+  const headers = resolvedCols.map((c) => c.label);
 
   
 async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, heroBuffer: Buffer | null) {
@@ -518,7 +529,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     const image = images[index];
     if (image) {
       try {
-        const box = fitAspect(imgW - 8, rowHeight - 8, projectRatio);
+        const box = fitAspect(imgW - imgPad * 2, rowHeight - imgPad * 2, projectRatio);
         const drawX = imgX + (imgW - box.width) / 2;
         doc.image(image, drawX, y + (rowHeight - box.height) / 2, {
           cover: [box.width, box.height],
@@ -529,7 +540,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
         drawCell(doc, "图片无法加载", imgX, y, imgW, rowHeight, { size: 9, color: "#888888" });
       }
     } else {
-      doc.rect(imgX + 4, y + 4, imgW - 8, rowHeight - 8).fill("#F3F4F5");
+      doc.rect(imgX + imgPad, y + imgPad, imgW - imgPad * 2, rowHeight - imgPad * 2).fill("#F3F4F5");
       drawCell(doc, "未添加图片", imgX, y, imgW, rowHeight, { size: 9, color: "#999999" });
     }
 
