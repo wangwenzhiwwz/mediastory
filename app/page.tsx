@@ -63,10 +63,35 @@ type Project = {
   shootPlans?: ShootPlan[];
   storyboardSettings?: StoryboardDisplaySettings;
 };
+type NoticeCallItem = {
+  name: string;
+  callTime: string;
+  location: string;
+};
+type NoticePlanSchedule = {
+  id: string;
+  scene: string;
+  timeOfDay: string;
+  interior: string;
+  startTime: string;
+  endTime: string;
+  note: string;
+};
+type NoticeOtherSchedule = {
+  id: string;
+  title: string;
+  startTime: string;
+  endTime: string;
+  note: string;
+};
 type Notice = {
   id: string; title: string; date: string; firstRoll: string; location: string;
   weather: string; note: string; status: "待执行" | "已过期";
   people: { role: string; name: string }[];
+  crewCalls?: NoticeCallItem[];
+  actorCalls?: NoticeCallItem[];
+  planSchedules?: NoticePlanSchedule[];
+  otherSchedules?: NoticeOtherSchedule[];
 };
 type Workspace = { projects: Project[]; activeProjectId: string; updatedAt?: string; columnTemplates?: ColumnTemplate[] };
 
@@ -1498,7 +1523,7 @@ export default function Home() {
     return imageSizeSetting === "大" ? 4 : imageSizeSetting === "中" ? 5 : 6;
   }, [orientation, imageSizeSetting]);
   const storyboardPages = useMemo(() => chunk(project?.shots || [], exportRowsPerPage), [project?.shots, exportRowsPerPage]);
-  const storyPages = useMemo(() => chunk(project?.shots || [], 10), [project?.shots]);
+  const storyPages = useMemo(() => chunk(project?.shots || [], orientation === "竖" ? 9 : 8), [project?.shots, orientation]);
   const planBlocks = useMemo(() => sceneGroups.flatMap(([scene, shots]) =>
     chunk(shots, 5).map((pageShots, index) => ({
       scene: `${scene}${index ? "（续）" : ""}`,
@@ -2604,13 +2629,30 @@ export default function Home() {
   }
 
   function createNoticeDraft() {
+    const availableScenes = sceneGroups.map(([s]) => s).filter((s) => s !== "未规划镜头");
+    const firstScene = availableScenes[0];
+    const firstMeta = firstScene ? project?.shootPlans?.find((p) => p.scene === firstScene) : undefined;
     setNoticeDraft({
-      id: uid("notice"), title: "拍摄", date: project?.dueDate || new Date().toISOString().slice(0, 10),
-      firstRoll: "", location: "", weather: "", note: "", status: "待执行",
+      id: uid("notice"), title: `${project?.name || "项目"} 拍摄通告`, date: project?.dueDate || new Date().toISOString().slice(0, 10),
+      firstRoll: "10:00", location: "", weather: "", note: "", status: "待执行",
       people: [
-        { role: "导演 Director", name: "" }, { role: "摄影 DOP", name: "" },
+        { role: "导演 Director", name: "王文志" }, { role: "摄影 DOP", name: "" },
         { role: "制片 Producer", name: "" }, { role: "联系人 Contact", name: "" },
       ],
+      crewCalls: [{ name: "摄影组", callTime: "09:30", location: "" }],
+      actorCalls: [{ name: "男模特", callTime: "09:00", location: "" }],
+      planSchedules: firstScene
+        ? [{
+            id: uid("ps"),
+            scene: firstScene,
+            timeOfDay: firstMeta?.timeOfDay || "白天",
+            interior: firstMeta?.interior || "外景",
+            startTime: firstMeta?.time || "10:00",
+            endTime: "",
+            note: "",
+          }]
+        : [],
+      otherSchedules: [{ id: uid("os"), title: "午餐", startTime: "12:00", endTime: "13:00", note: "" }],
     });
     setNoticeStep(1);
   }
@@ -3528,9 +3570,138 @@ export default function Home() {
               </div>
             ))}
           </div>, project.cover?.enabled ? pageIndex + 2 : pageIndex + 1, project.cover?.enabled ? storyboardPages.length + 1 : storyboardPages.length))}
-        {exportType === "故事板" && storyPages.map((shots, pageIndex) => previewPage(<div className="print-grid">{shots.map((shot) => <div key={shot.id} className={`print-shot ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`} draggable onDragStart={() => setDragId(shot.id)} onDragEnd={endShotDrag} onDragOver={(e) => { e.preventDefault(); if (dragId && dragId !== shot.id) setDropTargetId(shot.id); }} onDrop={(e) => { e.preventDefault(); reorder(shot.id); }}><img src={imageFor(shot)} alt="" /><div><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h4>{shot.description || "暂无内容"}</h4><small>镜头 {shot.no}</small></div>)}</div>, pageIndex + 1, storyPages.length))}
+        {exportType === "故事板" && storyPages.map((shots, pageIndex) => previewPage(<div className={`print-grid ${orientation === "竖" ? "is-portrait" : ""}`}>{shots.map((shot) => <div key={shot.id} className={`print-shot ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`} draggable onDragStart={() => setDragId(shot.id)} onDragEnd={endShotDrag} onDragOver={(e) => { e.preventDefault(); if (dragId && dragId !== shot.id) setDropTargetId(shot.id); }} onDrop={(e) => { e.preventDefault(); reorder(shot.id); }}><img src={imageFor(shot)} alt="" style={{ aspectRatio: `${activeAspect.ratio}`, objectFit: sbSettings.imageFit === "适应" ? "contain" : "cover" }} /><div className="print-shot-meta"><span>镜头 {shot.no}</span><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h4>{shot.description || "暂无内容"}</h4></div>)}</div>, pageIndex + 1, storyPages.length))}
         {exportType === "拍摄计划" && planPages.map((blocks, pageIndex) => previewPage(<div className="export-plan">{blocks.map((block) => <section key={`${block.scene}-${block.shots[0]?.id || "empty"}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); reorder(undefined, block.targetScene); }}><header><h2>{block.scene}</h2><span>{project.dueDate} · {block.shots.length}镜 · {block.shots.reduce((sum, shot) => sum + shot.duration, 0)}秒</span></header>{block.shots.map((shot) => <div className={`export-plan-row ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`} draggable onDragStart={() => setDragId(shot.id)} onDragEnd={endShotDrag} onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); if (dragId && dragId !== shot.id) setDropTargetId(shot.id); }} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); reorder(shot.id, block.targetScene); }} key={shot.id}><b>镜头 {shot.no}</b><img src={imageFor(shot)} alt="" /><p>{shot.description || "暂无内容"}</p><span>{shot.shotSize || "未设置"}</span><span>{shot.status}</span></div>)}</section>)}</div>, pageIndex + 1, planPages.length))}
-        {exportType === "拍摄通告" && noticePages.map((notices, pageIndex) => previewPage(<div className="export-notice">{notices.length ? notices.map((notice) => <section key={notice.id}><h2>{notice.title}</h2><div><b>拍摄日期</b><span>{notice.date}</span><b>第一镜时间</b><span>{notice.firstRoll || "待定"}</span><b>地点</b><span>{notice.location || "待定"}</span><b>天气</b><span>{notice.weather || "待定"}</span></div><p>{notice.note}</p></section>) : <p className="empty-export">暂无拍摄通告</p>}</div>, pageIndex + 1, noticePages.length))}
+        {exportType === "拍摄通告" && (() => {
+          const notices = project.notices || [];
+          if (!notices.length) {
+            return previewPage(<div className="export-notice"><p className="empty-export">暂无拍摄通告</p></div>, 1, 1);
+          }
+          const builtPages: Array<{ key: string; node: ReactNode }> = [];
+          notices.forEach((notice) => {
+            const director = notice.people?.find((p) => p.role.includes("导演") && p.name)?.name || project.cover?.director || "待定";
+            const crewCalls = notice.crewCalls || [];
+            const actorCalls = notice.actorCalls || [];
+            const crewRows = Array.from({ length: Math.max(1, Math.ceil(crewCalls.length / 2)) }, (_, r) => [crewCalls[r * 2], crewCalls[r * 2 + 1]]);
+            const actorRows = Array.from({ length: Math.max(1, Math.ceil(actorCalls.length / 2)) }, (_, r) => [actorCalls[r * 2], actorCalls[r * 2 + 1]]);
+            const scheduleRows = [
+              ...(notice.planSchedules || []).map((ps) => ({
+                time: [ps.startTime, ps.endTime].filter(Boolean).join("-"),
+                startSort: ps.startTime || "99:99",
+                scene: ps.scene,
+                timeOfDay: ps.timeOfDay || "",
+                interior: ps.interior || "",
+                note: ps.note || "",
+              })),
+              ...(notice.otherSchedules || []).map((os) => ({
+                time: [os.startTime, os.endTime].filter(Boolean).join("-"),
+                startSort: os.startTime || "99:99",
+                scene: os.title,
+                timeOfDay: "",
+                interior: "",
+                note: os.note || "",
+              })),
+            ].sort((a, b) => a.startSort.localeCompare(b.startSort));
+
+            builtPages.push({
+              key: `notice-${notice.id}`,
+              node: (
+                <div className="export-callsheet">
+                  <div className="callsheet-info-grid">
+                    <b>拍摄日期 Shoot Day</b><span>{notice.date || "待定"}</span>
+                    <b>第一镜 1st Roll</b><span>{notice.firstRoll || "待定"}</span>
+                    <b>拍摄地点 Location</b><span>{notice.location || "待定"}</span>
+                    <b>天气 Weather</b><span>{notice.weather || "待定"}</span>
+                    <b>导演 Director</b><span>{director}</span>
+                    <b>通告标题 Title</b><span>{notice.title || project.name}</span>
+                  </div>
+                  <h3>分组通告 Crew Call</h3>
+                  <table className="callsheet-table">
+                    <thead><tr><th>工作组</th><th>到场时间</th><th>地点</th><th>工作组</th><th>到场时间</th><th>地点</th></tr></thead>
+                    <tbody>
+                      {crewRows.map(([l, r], idx) => (
+                        <tr key={idx}>
+                          <td>{l?.name || ""}</td><td>{l?.callTime || ""}</td><td>{l?.location || ""}</td>
+                          <td>{r?.name || ""}</td><td>{r?.callTime || ""}</td><td>{r?.location || ""}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <h3>演员通告 Actor Call</h3>
+                  <table className="callsheet-table">
+                    <thead><tr><th>演员</th><th>到场时间</th><th>地点</th><th>演员</th><th>到场时间</th><th>地点</th></tr></thead>
+                    <tbody>
+                      {actorRows.map(([l, r], idx) => (
+                        <tr key={idx}>
+                          <td>{l?.name || ""}</td><td>{l?.callTime || ""}</td><td>{l?.location || ""}</td>
+                          <td>{r?.name || ""}</td><td>{r?.callTime || ""}</td><td>{r?.location || ""}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <h3>拍摄与日程 Schedule</h3>
+                  <table className="callsheet-table callsheet-schedule-table">
+                    <thead><tr><th>时间</th><th>场次</th><th>日/夜</th><th>内/外景</th><th>备注</th></tr></thead>
+                    <tbody>
+                      {scheduleRows.length ? scheduleRows.map((sr, idx) => (
+                        <tr key={idx}><td>{sr.time}</td><td>{sr.scene}</td><td>{sr.timeOfDay}</td><td>{sr.interior}</td><td>{sr.note}</td></tr>
+                      )) : <tr><td colSpan={5} style={{ textAlign: "center", color: "#94a3b8" }}>暂未选择拍摄计划或日程</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+              ),
+            });
+
+            (notice.planSchedules || []).filter((ps) => ps.scene?.trim()).forEach((ps) => {
+              const sceneShots = project.shots.filter((shot) => shot.scene === ps.scene);
+              if (!sceneShots.length) return;
+              const planMeta = project.shootPlans?.find((p) => p.scene === ps.scene);
+              const bannerMeta = [
+                ps.scene,
+                [planMeta?.date || notice.date, ps.startTime || planMeta?.time].filter(Boolean).join(" "),
+                planMeta?.location || notice.location,
+              ].filter(Boolean).join(" | ");
+              chunk(sceneShots, exportRowsPerPage).forEach((pageShots, pIdx) => {
+                builtPages.push({
+                  key: `notice-${notice.id}-scene-${ps.scene}-${pIdx}`,
+                  node: (
+                    <div className="print-table">
+                      <div className="print-table-head" style={{ background: headerColor, gridTemplateColumns: exportGridTemplate }}>
+                        {exportColumns.map((col) => <span key={col.key}>{col.label}</span>)}
+                      </div>
+                      <div className="callsheet-scene-banner">{bannerMeta}</div>
+                      {pageShots.map((shot) => (
+                        <div className="print-table-row" style={{ gridTemplateColumns: exportGridTemplate }} key={shot.id}>
+                          {exportColumns.map((col) => {
+                            if (col.key === "image") {
+                              return (
+                                <div className="print-img-cell" key={col.key}>
+                                  {shot.image ? (
+                                    <img
+                                      src={imageFor(shot)}
+                                      alt=""
+                                      style={{ aspectRatio: `${activeAspect.ratio}`, objectFit: sbSettings.imageFit === "适应" ? "contain" : "cover" }}
+                                    />
+                                  ) : (
+                                    <span className="print-empty-img">未添加图片</span>
+                                  )}
+                                </div>
+                              );
+                            }
+                            if (col.key === "no") return <b key={col.key}>{getExportField(shot, col.key)}</b>;
+                            if (col.key === "content" || col.key === "note") return <p className="print-content-cell" key={col.key}>{getExportField(shot, col.key)}</p>;
+                            return <span key={col.key}>{getExportField(shot, col.key)}</span>;
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  ),
+                });
+              });
+            });
+          });
+          return builtPages.map((pg, idx) => previewPage(pg.node, idx + 1, builtPages.length));
+        })()}
       </section>
       {renderTemplateModals()}
     </main>
@@ -4774,8 +4945,276 @@ export default function Home() {
             <label>天气<input value={noticeDraft.weather} onChange={(e) => setNoticeDraft({ ...noticeDraft, weather: e.target.value })} placeholder="输入天气信息" /></label>
             <label>备注<textarea value={noticeDraft.note} onChange={(e) => setNoticeDraft({ ...noticeDraft, note: e.target.value })} /></label>
           </section></>}
-          {noticeStep === 2 && <><aside><h3>人员信息</h3><p>添加导演、摄影、制片和联系人</p></aside><section className="people-form">{noticeDraft.people.map((person, index) => <div key={`${person.role}-${index}`}><select value={person.role} onChange={(e) => setNoticeDraft({ ...noticeDraft, people: noticeDraft.people.map((p, i) => i === index ? { ...p, role: e.target.value } : p) })}><option>导演 Director</option><option>摄影 DOP</option><option>制片 Producer</option><option>联系人 Contact</option><option>灯光 Gaffer</option></select><input value={person.name} onChange={(e) => setNoticeDraft({ ...noticeDraft, people: noticeDraft.people.map((p, i) => i === index ? { ...p, name: e.target.value } : p) })} placeholder="请输入姓名和电话" /><button onClick={() => setNoticeDraft({ ...noticeDraft, people: noticeDraft.people.filter((_, i) => i !== index) })}><Trash /></button></div>)}<button className="add-person" onClick={() => setNoticeDraft({ ...noticeDraft, people: [...noticeDraft.people, { role: "联系人 Contact", name: "" }] })}><UserPlus /> 添加人员</button></section></>}
-          {noticeStep === 3 && <><aside><h3>计划与日程</h3><p>核对分组、演员和拍摄计划</p></aside><section className="call-sheet-preview"><table><tbody><tr><th>拍摄标题</th><td>{noticeDraft.title}</td><th>拍摄日期</th><td>{noticeDraft.date}</td></tr><tr><th>第一镜时间</th><td>{noticeDraft.firstRoll || "待定"}</td><th>拍摄地点</th><td>{noticeDraft.location || "待定"}</td></tr><tr><th>天气</th><td colSpan={3}>{noticeDraft.weather || "待定"}</td></tr></tbody></table><h3>拍摄计划 Shot Plan</h3>{sceneGroups.map(([scene, shots]) => <div className="schedule-row" key={scene}><b>{scene}</b><span>{shots.length} 镜</span><span>{shots.reduce((sum, s) => sum + s.duration, 0)} 秒</span></div>)}</section></>}
+          {noticeStep === 2 && (
+            <>
+              <aside>
+                <h3>人员与分组</h3>
+                <p>填写剧组人员、分组到场及演员通告</p>
+              </aside>
+              <section className="people-form">
+                <h4 className="notice-subhead">剧组联系人</h4>
+                {noticeDraft.people.map((person, index) => (
+                  <div key={`${person.role}-${index}`}>
+                    <select value={person.role} onChange={(e) => setNoticeDraft({ ...noticeDraft, people: noticeDraft.people.map((p, i) => i === index ? { ...p, role: e.target.value } : p) })}>
+                      <option>导演 Director</option><option>摄影 DOP</option><option>制片 Producer</option><option>联系人 Contact</option><option>灯光 Gaffer</option>
+                    </select>
+                    <input value={person.name} onChange={(e) => setNoticeDraft({ ...noticeDraft, people: noticeDraft.people.map((p, i) => i === index ? { ...p, name: e.target.value } : p) })} placeholder="请输入姓名和电话" />
+                    <button onClick={() => setNoticeDraft({ ...noticeDraft, people: noticeDraft.people.filter((_, i) => i !== index) })}><Trash /></button>
+                  </div>
+                ))}
+                <button className="add-person" onClick={() => setNoticeDraft({ ...noticeDraft, people: [...noticeDraft.people, { role: "联系人 Contact", name: "" }] })}><UserPlus /> 添加人员</button>
+
+                <h4 className="notice-subhead" style={{ marginTop: 22 }}>分组通告 Crew Call</h4>
+                {(noticeDraft.crewCalls || []).map((item, idx) => (
+                  <div key={idx} className="notice-call-row">
+                    <input value={item.name} placeholder="工作组（如摄影组）" onChange={(e) => {
+                      const next = [...(noticeDraft.crewCalls || [])];
+                      next[idx] = { ...item, name: e.target.value };
+                      setNoticeDraft({ ...noticeDraft, crewCalls: next });
+                    }} />
+                    <input type="time" value={item.callTime} onChange={(e) => {
+                      const next = [...(noticeDraft.crewCalls || [])];
+                      next[idx] = { ...item, callTime: e.target.value };
+                      setNoticeDraft({ ...noticeDraft, crewCalls: next });
+                    }} />
+                    <input value={item.location} placeholder="集合地点" onChange={(e) => {
+                      const next = [...(noticeDraft.crewCalls || [])];
+                      next[idx] = { ...item, location: e.target.value };
+                      setNoticeDraft({ ...noticeDraft, crewCalls: next });
+                    }} />
+                    <button onClick={() => setNoticeDraft({ ...noticeDraft, crewCalls: (noticeDraft.crewCalls || []).filter((_, i) => i !== idx) })}><Trash /></button>
+                  </div>
+                ))}
+                <button className="add-person" onClick={() => setNoticeDraft({ ...noticeDraft, crewCalls: [...(noticeDraft.crewCalls || []), { name: "", callTime: noticeDraft.firstRoll || "09:30", location: "" }] })}><Plus /> 添加工作组</button>
+
+                <h4 className="notice-subhead" style={{ marginTop: 22 }}>演员通告 Actor Call</h4>
+                {(noticeDraft.actorCalls || []).map((item, idx) => (
+                  <div key={idx} className="notice-call-row">
+                    <input value={item.name} placeholder="演员/模特" onChange={(e) => {
+                      const next = [...(noticeDraft.actorCalls || [])];
+                      next[idx] = { ...item, name: e.target.value };
+                      setNoticeDraft({ ...noticeDraft, actorCalls: next });
+                    }} />
+                    <input type="time" value={item.callTime} onChange={(e) => {
+                      const next = [...(noticeDraft.actorCalls || [])];
+                      next[idx] = { ...item, callTime: e.target.value };
+                      setNoticeDraft({ ...noticeDraft, actorCalls: next });
+                    }} />
+                    <input value={item.location} placeholder="集合地点" onChange={(e) => {
+                      const next = [...(noticeDraft.actorCalls || [])];
+                      next[idx] = { ...item, location: e.target.value };
+                      setNoticeDraft({ ...noticeDraft, actorCalls: next });
+                    }} />
+                    <button onClick={() => setNoticeDraft({ ...noticeDraft, actorCalls: (noticeDraft.actorCalls || []).filter((_, i) => i !== idx) })}><Trash /></button>
+                  </div>
+                ))}
+                <button className="add-person" onClick={() => setNoticeDraft({ ...noticeDraft, actorCalls: [...(noticeDraft.actorCalls || []), { name: "", callTime: "09:00", location: "" }] })}><Plus /> 添加演员</button>
+              </section>
+            </>
+          )}
+          {noticeStep === 3 && (() => {
+            const availableScenes = sceneGroups.map(([s]) => s).filter((s) => s !== "未规划镜头");
+            const planSchedules = noticeDraft.planSchedules || [];
+            const otherSchedules = noticeDraft.otherSchedules || [];
+            return (
+              <>
+                <aside>
+                  <h3>通告拍摄计划</h3>
+                  <p>选择今日要执行的拍摄计划，导出时将在通告后自动附上对应场次的分镜表</p>
+                </aside>
+                <section className="notice-schedule-editor">
+                  <div className="notice-sch-block">
+                    <div className="notice-sch-head">
+                      <span>拍摄计划</span>
+                      <button
+                        type="button"
+                        className="notice-add-icon-btn"
+                        title="添加拍摄计划场次"
+                        onClick={() => {
+                          const used = new Set(planSchedules.map((p) => p.scene));
+                          const nextScene = availableScenes.find((s) => !used.has(s)) || availableScenes[0] || "";
+                          const meta = project?.shootPlans?.find((p) => p.scene === nextScene);
+                          setNoticeDraft({
+                            ...noticeDraft,
+                            planSchedules: [
+                              ...planSchedules,
+                              {
+                                id: uid("ps"),
+                                scene: nextScene,
+                                timeOfDay: meta?.timeOfDay || "白天",
+                                interior: meta?.interior || "外景",
+                                startTime: meta?.time || "10:00",
+                                endTime: "",
+                                note: "",
+                              },
+                            ],
+                          });
+                        }}
+                      >
+                        <Plus weight="bold" />
+                      </button>
+                    </div>
+                    <div className="notice-sch-cols-label">
+                      <span>场次</span><span>日/夜</span><span>内/外景</span><span>开始时间</span><span>结束时间</span><span>备注</span><span />
+                    </div>
+                    {!planSchedules.length && (
+                      <div className="notice-sch-empty">点击上方 + 选择要执行的拍摄计划场次</div>
+                    )}
+                    {planSchedules.map((ps, idx) => {
+                      const sceneOptions = Array.from(new Set([...availableScenes, ps.scene].filter(Boolean)));
+                      return (
+                        <div className="notice-sch-row" key={ps.id}>
+                          <select
+                            value={ps.scene}
+                            onChange={(e) => {
+                              const picked = e.target.value;
+                              const meta = project?.shootPlans?.find((p) => p.scene === picked);
+                              const next = [...planSchedules];
+                              next[idx] = {
+                                ...ps,
+                                scene: picked,
+                                timeOfDay: meta?.timeOfDay || ps.timeOfDay,
+                                interior: meta?.interior || ps.interior,
+                                startTime: meta?.time || ps.startTime,
+                              };
+                              setNoticeDraft({ ...noticeDraft, planSchedules: next });
+                            }}
+                          >
+                            <option value="">请选择场景</option>
+                            {sceneOptions.map((s) => <option key={s} value={s}>{s}</option>)}
+                          </select>
+                          <select
+                            value={ps.timeOfDay}
+                            onChange={(e) => {
+                              const next = [...planSchedules];
+                              next[idx] = { ...ps, timeOfDay: e.target.value };
+                              setNoticeDraft({ ...noticeDraft, planSchedules: next });
+                            }}
+                          >
+                            {["清晨", "白天", "下午", "傍晚", "夜晚"].map((v) => <option key={v} value={v}>{v}</option>)}
+                          </select>
+                          <select
+                            value={ps.interior}
+                            onChange={(e) => {
+                              const next = [...planSchedules];
+                              next[idx] = { ...ps, interior: e.target.value };
+                              setNoticeDraft({ ...noticeDraft, planSchedules: next });
+                            }}
+                          >
+                            {["外景", "内景", "棚景"].map((v) => <option key={v} value={v}>{v}</option>)}
+                          </select>
+                          <input
+                            type="time"
+                            value={ps.startTime}
+                            onChange={(e) => {
+                              const next = [...planSchedules];
+                              next[idx] = { ...ps, startTime: e.target.value };
+                              setNoticeDraft({ ...noticeDraft, planSchedules: next });
+                            }}
+                          />
+                          <input
+                            type="time"
+                            value={ps.endTime}
+                            onChange={(e) => {
+                              const next = [...planSchedules];
+                              next[idx] = { ...ps, endTime: e.target.value };
+                              setNoticeDraft({ ...noticeDraft, planSchedules: next });
+                            }}
+                          />
+                          <input
+                            value={ps.note}
+                            placeholder="请输入"
+                            onChange={(e) => {
+                              const next = [...planSchedules];
+                              next[idx] = { ...ps, note: e.target.value };
+                              setNoticeDraft({ ...noticeDraft, planSchedules: next });
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setNoticeDraft({ ...noticeDraft, planSchedules: planSchedules.filter((_, i) => i !== idx) })}
+                          >
+                            <Trash />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="notice-sch-block" style={{ marginTop: 26 }}>
+                    <div className="notice-sch-head">
+                      <div>
+                        <span>其他日程</span>
+                        <small>用于记录吃饭、开机仪式等非拍摄任务的日程</small>
+                      </div>
+                      <button
+                        type="button"
+                        className="notice-add-icon-btn"
+                        title="添加其他日程"
+                        onClick={() =>
+                          setNoticeDraft({
+                            ...noticeDraft,
+                            otherSchedules: [...otherSchedules, { id: uid("os"), title: "", startTime: "12:00", endTime: "13:00", note: "" }],
+                          })
+                        }
+                      >
+                        <Plus weight="bold" />
+                      </button>
+                    </div>
+                    <div className="notice-sch-cols-label is-other">
+                      <span>日程</span><span>开始时间</span><span>结束时间</span><span>备注</span><span />
+                    </div>
+                    {otherSchedules.map((os, idx) => (
+                      <div className="notice-sch-row is-other" key={os.id}>
+                        <input
+                          value={os.title}
+                          placeholder="如：午餐、开机仪式"
+                          onChange={(e) => {
+                            const next = [...otherSchedules];
+                            next[idx] = { ...os, title: e.target.value };
+                            setNoticeDraft({ ...noticeDraft, otherSchedules: next });
+                          }}
+                        />
+                        <input
+                          type="time"
+                          value={os.startTime}
+                          onChange={(e) => {
+                            const next = [...otherSchedules];
+                            next[idx] = { ...os, startTime: e.target.value };
+                            setNoticeDraft({ ...noticeDraft, otherSchedules: next });
+                          }}
+                        />
+                        <input
+                          type="time"
+                          value={os.endTime}
+                          onChange={(e) => {
+                            const next = [...otherSchedules];
+                            next[idx] = { ...os, endTime: e.target.value };
+                            setNoticeDraft({ ...noticeDraft, otherSchedules: next });
+                          }}
+                        />
+                        <input
+                          value={os.note}
+                          placeholder="请输入"
+                          onChange={(e) => {
+                            const next = [...otherSchedules];
+                            next[idx] = { ...os, note: e.target.value };
+                            setNoticeDraft({ ...noticeDraft, otherSchedules: next });
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setNoticeDraft({ ...noticeDraft, otherSchedules: otherSchedules.filter((_, i) => i !== idx) })}
+                        >
+                          <Trash />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </>
+            );
+          })()}
         </div>
         <footer><button className="pill-button" disabled={noticeStep === 1} onClick={() => setNoticeStep(Math.max(1, noticeStep - 1))}>上一步</button><button className="pill-button" onClick={() => saveNotice(true)}>存储并退出</button><button className="pill-button" onClick={() => { saveNotice(); setScreen("export"); setExportType("拍摄通告"); syncRouteState("export", project?.id, "拍摄通告", "push"); }}>预览和导出</button>{noticeStep < 3 ? <button className="yellow-btn" onClick={() => setNoticeStep(noticeStep + 1)}>下一步</button> : <button className="yellow-btn" onClick={() => saveNotice(true)}>完成</button>}</footer>
       </div>}

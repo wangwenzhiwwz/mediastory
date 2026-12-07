@@ -48,8 +48,29 @@ type ExportProject = {
   storyboardSettings?: { imageFit?: string };
   cover?: ExportCover;
   notices?: Array<{
-    title: string; date: string; firstRoll?: string; location?: string;
-    weather?: string; note?: string;
+    title: string;
+    date: string;
+    firstRoll?: string;
+    location?: string;
+    weather?: string;
+    note?: string;
+    people?: Array<{ role: string; name: string }>;
+    crewCalls?: Array<{ name: string; callTime: string; location: string }>;
+    actorCalls?: Array<{ name: string; callTime: string; location: string }>;
+    planSchedules?: Array<{
+      scene: string;
+      timeOfDay?: string;
+      interior?: string;
+      startTime?: string;
+      endTime?: string;
+      note?: string;
+    }>;
+    otherSchedules?: Array<{
+      title: string;
+      startTime?: string;
+      endTime?: string;
+      note?: string;
+    }>;
   }>;
 };
 
@@ -682,27 +703,49 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
 
   page();
   if (exportType === "故事板") {
-    const cardWidth = 148;
-    const cardHeight = 205;
+    const cols = isPortrait ? 3 : 4;
+    const rows = isPortrait ? 3 : 2;
+    const perPage = cols * rows;
+    const marginX = 24;
+    const gapX = 10;
+    const gapY = 12;
+    const startY = 84;
+    const availW = pageWidth - marginX * 2;
+    const availH = pageHeight - 48 - startY;
+    const cardWidth = (availW - gapX * (cols - 1)) / cols;
+    const cardHeight = (availH - gapY * (rows - 1)) / rows;
+    const imgW = cardWidth - 10;
+    const imgH = Math.min(cardHeight * 0.56, imgW / Math.max(0.5, projectRatio));
+
     project.shots.forEach((shot, index) => {
-      if (index > 0 && index % 10 === 0) { footer(); page(); }
-      const local = index % 10;
-      const col = local % 5;
-      const row = Math.floor(local / 5);
-      const x = 28 + col * 157;
-      const y = 96 + row * 218;
-      doc.roundedRect(x, y, cardWidth, cardHeight, 7).lineWidth(0.5).strokeColor("#D5D9DB").stroke();
+      if (index > 0 && index % perPage === 0) { footer(); page(); }
+      const local = index % perPage;
+      const col = local % cols;
+      const row = Math.floor(local / cols);
+      const x = marginX + col * (cardWidth + gapX);
+      const y = startY + row * (cardHeight + gapY);
+      doc.roundedRect(x, y, cardWidth, cardHeight, 6).lineWidth(0.6).strokeColor("#CBD5E1").stroke();
       if (images[index]) {
         try {
-          const box = fitAspect(136, 77, projectRatio);
-          doc.image(images[index]!, x + 6 + (136 - box.width) / 2, y + 6 + (77 - box.height) / 2, {
+          const box = fitAspect(imgW, imgH, projectRatio);
+          doc.image(images[index]!, x + 5 + (imgW - box.width) / 2, y + 5 + (imgH - box.height) / 2, {
             cover: [box.width, box.height], align: "center", valign: "center",
           });
         } catch {}
-      } else doc.rect(x + 6, y + 6, 136, 77).fill("#F0F2F3");
-      doc.font(fontPath).fillColor("#6F767A").fontSize(7).text(`${shot.shotSize || "未设置"}   ${shot.duration || 0}秒`, x + 7, y + 92, { width: 134 });
-      doc.fillColor("#202427").fontSize(7.5).text(shot.description || "暂无内容", x + 7, y + 113, { width: 134, height: 52, ellipsis: true });
-      doc.fillColor("#90969A").fontSize(7).text(`镜头 ${shot.no}`, x + 7, y + 184);
+      } else {
+        doc.rect(x + 5, y + 5, imgW, imgH).fill("#F1F5F9");
+      }
+      const metaY = y + imgH + 10;
+      doc.font(fontPath).fillColor("#64748B").fontSize(7.5).text(
+        `镜头 ${shot.no}  ·  ${shot.shotSize || "未设置"}  ·  ${shot.duration || 0}s`,
+        x + 6, metaY, { width: cardWidth - 12 },
+      );
+      const descY = metaY + 14;
+      const descH = Math.max(24, y + cardHeight - descY - 6);
+      doc.fillColor("#0F172A").fontSize(8.5).text(
+        shot.description || "暂无内容",
+        x + 6, descY, { width: cardWidth - 12, height: descH, ellipsis: true, lineGap: 2 },
+      );
     });
   } else if (exportType === "拍摄计划") {
     const groups = new Map<string, Array<{ shot: ExportShot; image: Buffer | null }>>();
@@ -748,32 +791,234 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
     });
   } else {
     const notices = project.notices || [];
+    const marginX = 28;
+    const innerW = pageWidth - marginX * 2;
     if (!notices.length) {
-      doc.rect(28, 100, pageWidth - 56, 195).lineWidth(0.7).strokeColor("#AEB4B7").stroke();
-      drawCell(doc, "暂无拍摄通告", 28, 100, pageWidth - 56, 195, { size: 14 });
+      doc.rect(marginX, 100, innerW, 195).lineWidth(0.7).strokeColor("#AEB4B7").stroke();
+      drawCell(doc, "暂无拍摄通告", marginX, 100, innerW, 195, { size: 14 });
     } else {
-      let currentPageY = 100;
-      notices.forEach((notice) => {
-        if (currentPageY + 195 > pageHeight - 48) {
+      const resolvedCols = resolveColumns(options);
+      const rawSum = resolvedCols.reduce((sum, c) => sum + (c.width || 100), 0) || 1;
+      const tableCols = resolvedCols.map((c) => Math.round(((c.width || 100) / rawSum) * innerW));
+      const diff = innerW - tableCols.reduce((s, w) => s + w, 0);
+      if (tableCols.length > 0) tableCols[tableCols.length - 1] += diff;
+      const headerBg = options?.headerColor || "#000000";
+
+      notices.forEach((notice, nIdx) => {
+        if (nIdx > 0) {
           footer();
           page();
-          currentPageY = 100;
         }
-        const y = currentPageY;
-        currentPageY += 220;
-        doc.rect(28, y, pageWidth - 56, 195).lineWidth(0.7).strokeColor("#AEB4B7").stroke();
-        doc.font(fontPath).fillColor("#222").fontSize(14).text(notice.title, 43, y + 15);
-        const info = [
-          ["拍摄日期", notice.date], ["第一镜时间", notice.firstRoll || "待定"],
-          ["拍摄地点", notice.location || "待定"], ["天气", notice.weather || "待定"],
+        // Update page title header to notice title when notice has one
+        let curY = 84;
+        const director =
+          notice.people?.find((p) => p.role.includes("导演") && p.name)?.name ||
+          project.cover?.director ||
+          "待定";
+
+        // Top info grid
+        const colW1 = 110;
+        const colW2 = (innerW - colW1 * 2) / 2;
+        const infoRows: Array<[string, string, string, string]> = [
+          ["拍摄日期 Shoot Day", notice.date || "待定", "第一镜 1st Roll", notice.firstRoll || "待定"],
+          ["拍摄地点 Location", notice.location || "待定", "天气 Weather", notice.weather || "待定"],
+          ["导演 Director", director, "通告标题 Title", notice.title || project.name],
         ];
-        info.forEach(([label, value], i) => {
-          const x = 43 + (i % 2) * ((pageWidth - 86) / 2);
-          const iy = y + 55 + Math.floor(i / 2) * 42;
-          doc.fontSize(8).fillColor("#777").text(label, x, iy);
-          doc.fillColor("#222").text(value, x + 70, iy, { width: 220 });
+        infoRows.forEach(([l1, v1, l2, v2]) => {
+          const rh = 24;
+          doc.rect(marginX, curY, colW1, rh).lineWidth(0.6).strokeColor("#94A3B8").stroke();
+          drawCell(doc, l1, marginX, curY, colW1, rh, { align: "left", size: 8.5, color: "#334155", padding: 6 });
+          doc.rect(marginX + colW1, curY, colW2, rh).lineWidth(0.6).strokeColor("#94A3B8").stroke();
+          drawCell(doc, v1, marginX + colW1, curY, colW2, rh, { align: "left", size: 8.5, color: "#0F172A", padding: 6 });
+          doc.rect(marginX + colW1 + colW2, curY, colW1, rh).lineWidth(0.6).strokeColor("#94A3B8").stroke();
+          drawCell(doc, l2, marginX + colW1 + colW2, curY, colW1, rh, { align: "left", size: 8.5, color: "#334155", padding: 6 });
+          doc.rect(marginX + colW1 * 2 + colW2, curY, colW2, rh).lineWidth(0.6).strokeColor("#94A3B8").stroke();
+          drawCell(doc, v2, marginX + colW1 * 2 + colW2, curY, colW2, rh, { align: "left", size: 8.5, color: "#0F172A", padding: 6 });
+          curY += rh;
         });
-        doc.fillColor("#555").fontSize(7.5).text(notice.note || "", 43, y + 158, { width: pageWidth - 86 });
+
+        const drawPairTable = (title: string, headers: [string, string, string], items: Array<{ name: string; callTime: string; location: string }>) => {
+          curY += 12;
+          doc.font(fontPath).fillColor("#0F172A").fontSize(11).text(title, marginX, curY, { width: innerW, align: "center" });
+          curY += 18;
+          const halfW = innerW / 2;
+          const cWidths = [halfW * 0.28, halfW * 0.24, halfW * 0.48];
+          const hh = 22;
+          doc.rect(marginX, curY, innerW, hh).fill("#0F172A");
+          let cx = marginX;
+          [0, 1].forEach(() => {
+            headers.forEach((h, i) => {
+              drawCell(doc, h, cx, curY, cWidths[i], hh, { size: 8.5, color: "#FFFFFF", align: "center" });
+              cx += cWidths[i];
+            });
+          });
+          curY += hh;
+          const rowCount = Math.max(1, Math.ceil(items.length / 2));
+          for (let r = 0; r < rowCount; r++) {
+            const rh = 20;
+            if (curY + rh > pageHeight - 48) {
+              footer();
+              page();
+              curY = 84;
+            }
+            const leftItem = items[r * 2];
+            const rightItem = items[r * 2 + 1];
+            let rx = marginX;
+            [leftItem, rightItem].forEach((it) => {
+              const vals = [it?.name || "", it?.callTime || "", it?.location || ""];
+              vals.forEach((val, i) => {
+                doc.rect(rx, curY, cWidths[i], rh).lineWidth(0.5).strokeColor("#94A3B8").stroke();
+                drawCell(doc, val, rx, curY, cWidths[i], rh, { align: "left", size: 8, color: "#0F172A", padding: 5 });
+                rx += cWidths[i];
+              });
+            });
+            curY += rh;
+          }
+        };
+
+        drawPairTable("分组通告 Crew Call", ["工作组", "到场时间", "地点"], notice.crewCalls || []);
+        drawPairTable("演员通告 Actor Call", ["演员", "到场时间", "地点"], notice.actorCalls || []);
+
+        // Combined Schedule Table
+        const scheduleRows = [
+          ...(notice.planSchedules || []).map((ps) => ({
+            time: [ps.startTime, ps.endTime].filter(Boolean).join("-"),
+            startSort: ps.startTime || "99:99",
+            scene: ps.scene,
+            timeOfDay: ps.timeOfDay || "",
+            interior: ps.interior || "",
+            note: ps.note || "",
+          })),
+          ...(notice.otherSchedules || []).map((os) => ({
+            time: [os.startTime, os.endTime].filter(Boolean).join("-"),
+            startSort: os.startTime || "99:99",
+            scene: os.title,
+            timeOfDay: "",
+            interior: "",
+            note: os.note || "",
+          })),
+        ].sort((a, b) => a.startSort.localeCompare(b.startSort));
+
+        curY += 12;
+        doc.font(fontPath).fillColor("#0F172A").fontSize(11).text("拍摄与日程 Schedule", marginX, curY, { width: innerW, align: "center" });
+        curY += 18;
+        const schCols = [innerW * 0.12, innerW * 0.22, innerW * 0.10, innerW * 0.10, innerW * 0.46];
+        const schHeaders = ["时间", "场次", "日/夜", "内/外景", "备注"];
+        const drawScheduleHeader = () => {
+          doc.rect(marginX, curY, innerW, 22).fill("#0F172A");
+          let sx = marginX;
+          schHeaders.forEach((h, i) => {
+            drawCell(doc, h, sx, curY, schCols[i], 22, { size: 8.5, color: "#FFFFFF", align: "center" });
+            sx += schCols[i];
+          });
+          curY += 22;
+        };
+        drawScheduleHeader();
+        const rowsToDraw = scheduleRows.length
+          ? scheduleRows
+          : [{ time: "", scene: "暂未选择拍摄计划或日程", timeOfDay: "", interior: "", note: "", startSort: "" }];
+        rowsToDraw.forEach((sr) => {
+          const rh = 20;
+          if (curY + rh > pageHeight - 48) {
+            footer();
+            page();
+            curY = 84;
+            drawScheduleHeader();
+          }
+          let sx = marginX;
+          [sr.time, sr.scene, sr.timeOfDay, sr.interior, sr.note].forEach((val, i) => {
+            doc.rect(sx, curY, schCols[i], rh).lineWidth(0.5).strokeColor("#94A3B8").stroke();
+            drawCell(doc, val, sx, curY, schCols[i], rh, { align: "left", size: 8, color: "#0F172A", padding: 5 });
+            sx += schCols[i];
+          });
+          curY += rh;
+        });
+
+        if (notice.note?.trim()) {
+          curY += 10;
+          if (curY + 28 > pageHeight - 48) {
+            footer();
+            page();
+            curY = 84;
+          }
+          doc.font(fontPath).fillColor("#475569").fontSize(8.5).text(`备注：${notice.note}`, marginX, curY, { width: innerW });
+        }
+
+        // Attached Shooting Plan Shot Tables for each selected scene
+        const attachedPlans = (notice.planSchedules || []).filter((ps) => ps.scene?.trim());
+        attachedPlans.forEach((ps) => {
+          const sceneShots = project.shots
+            .map((shot, idx) => ({ shot, image: images[idx] }))
+            .filter(({ shot }) => shot.scene === ps.scene);
+          if (!sceneShots.length) return;
+
+          const planMeta = project.shootPlans?.find((p) => p.scene === ps.scene);
+          const bannerMeta = [
+            ps.scene,
+            [planMeta?.date || notice.date, ps.startTime || planMeta?.time].filter(Boolean).join(" "),
+            planMeta?.location || notice.location,
+          ]
+            .filter(Boolean)
+            .join(" | ");
+
+          const drawSceneHeader = () => {
+            footer();
+            page();
+            let ty = 82;
+            doc.rect(marginX, ty, innerW, 24).fill(headerBg);
+            let hx = marginX;
+            resolvedCols.forEach((col, i) => {
+              drawCell(doc, col.label, hx, ty, tableCols[i], 24, { size: 9, color: "#FFFFFF", align: "center" });
+              hx += tableCols[i];
+            });
+            ty += 24;
+            doc.rect(marginX, ty, innerW, 22).fill("#2D3136");
+            drawCell(doc, bannerMeta, marginX, ty, innerW, 22, { size: 9, color: "#FFFFFF", align: "center" });
+            return ty + 22;
+          };
+
+          let sy = drawSceneHeader();
+          const rowH = 68;
+          sceneShots.forEach(({ shot, image }) => {
+            if (sy + rowH > pageHeight - 46) {
+              sy = drawSceneHeader();
+            }
+            let cx = marginX;
+            let imgX = marginX;
+            let imgW = 110;
+            resolvedCols.forEach((col, i) => {
+              const colW = tableCols[i];
+              doc.rect(cx, sy, colW, rowH).lineWidth(0.6).strokeColor("#B0B5B9").stroke();
+              if (col.key === "image") {
+                imgX = cx;
+                imgW = colW;
+                cx += colW;
+                return;
+              }
+              drawCell(doc, getField(shot, col.key), cx, sy, colW, rowH, {
+                align: "center",
+                size: col.key === "no" ? 10 : 9,
+                color: "#000000",
+                padding: 4,
+              });
+              cx += colW;
+            });
+            if (image) {
+              try {
+                const box = fitAspect(imgW - 8, rowH - 8, projectRatio);
+                doc.image(image, imgX + (imgW - box.width) / 2, sy + (rowH - box.height) / 2, {
+                  cover: [box.width, box.height],
+                  align: "center",
+                  valign: "center",
+                });
+              } catch {}
+            } else {
+              doc.rect(imgX + 4, sy + 4, imgW - 8, rowH - 8).fill("#F3F4F5");
+              drawCell(doc, "未添加图片", imgX, sy, imgW, rowH, { size: 8.5, color: "#999999" });
+            }
+            sy += rowH;
+          });
+        });
       });
     }
   }
@@ -884,7 +1129,7 @@ async function makeVisualExcel(project: ExportProject, exportType: string, optio
       if ((index + 1) % 10 === 0 && index < project.shots.length - 1) sheet.getRow(imageRow + 3).addPageBreak();
     });
   } else {
-    sheet.columns = [{ width: 22 }, { width: 26 }, { width: 22 }, { width: 26 }, { width: 24 }, { width: 24 }, { width: 24 }, { width: 24 }];
+    sheet.columns = [{ width: 20 }, { width: 26 }, { width: 16 }, { width: 16 }, { width: 26 }, { width: 24 }, { width: 22 }, { width: 22 }];
     let rowNo = 4;
     (project.notices || []).forEach((notice) => {
       sheet.mergeCells(rowNo, 1, rowNo, 8);
@@ -895,6 +1140,64 @@ async function makeVisualExcel(project: ExportProject, exportType: string, optio
       sheet.mergeCells(rowNo + 2, 1, rowNo + 2, 8);
       sheet.getCell(rowNo + 2, 1).value = notice.note || "";
       rowNo += 4;
+
+      const scheduleRows = [
+        ...(notice.planSchedules || []).map((ps) => ({
+          time: [ps.startTime, ps.endTime].filter(Boolean).join("-"),
+          startSort: ps.startTime || "99:99",
+          scene: ps.scene,
+          timeOfDay: ps.timeOfDay || "",
+          interior: ps.interior || "",
+          note: ps.note || "",
+        })),
+        ...(notice.otherSchedules || []).map((os) => ({
+          time: [os.startTime, os.endTime].filter(Boolean).join("-"),
+          startSort: os.startTime || "99:99",
+          scene: os.title,
+          timeOfDay: "",
+          interior: "",
+          note: os.note || "",
+        })),
+      ].sort((a, b) => a.startSort.localeCompare(b.startSort));
+
+      if (scheduleRows.length) {
+        sheet.getRow(rowNo).values = ["时间", "场次", "日/夜", "内/外景", "备注"];
+        rowNo += 1;
+        scheduleRows.forEach((sr) => {
+          sheet.getRow(rowNo).values = [sr.time, sr.scene, sr.timeOfDay, sr.interior, sr.note];
+          rowNo += 1;
+        });
+        rowNo += 1;
+      }
+
+      const attachedPlans = (notice.planSchedules || []).filter((ps) => ps.scene?.trim());
+      attachedPlans.forEach((ps) => {
+        const sceneShots = project.shots
+          .map((shot, idx) => ({ shot, image: images[idx] }))
+          .filter(({ shot }) => shot.scene === ps.scene);
+        if (!sceneShots.length) return;
+        sheet.mergeCells(rowNo, 1, rowNo, 8);
+        sheet.getCell(rowNo, 1).value = `拍摄计划：${ps.scene} ${ps.startTime || ""}`;
+        rowNo += 1;
+        sheet.getRow(rowNo).values = ["镜号", "画面", "景别", "时长 (秒)", "内容", "备注", "卖点", "道具"];
+        rowNo += 1;
+        sceneShots.forEach(({ shot, image }) => {
+          const r = sheet.getRow(rowNo);
+          r.height = 72;
+          r.values = [shot.no, "", shot.shotSize || "", shot.duration || "", shot.description || "", shot.note || "", shot.sellingPoint || "", shot.props || ""];
+          if (image) {
+            const imageId = workbook.addImage({ buffer: image as unknown as ExcelJS.Buffer, extension: "jpeg" });
+            const box = fitAspect(120, 68, projectRatio);
+            sheet.addImage(imageId, {
+              tl: { col: 1.08, row: rowNo - 0.92 },
+              ext: { width: box.width, height: box.height },
+              editAs: "oneCell",
+            });
+          }
+          rowNo += 1;
+        });
+        rowNo += 1;
+      });
     });
   }
   sheet.eachRow({ includeEmpty: true }, (row, rowNumber) => {
