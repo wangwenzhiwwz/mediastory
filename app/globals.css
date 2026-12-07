@@ -4222,15 +4222,25 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   display: grid !important;
   place-items: center !important;
   flex-shrink: 0;
+  opacity: 0 !important;
+  transition: opacity 0.15s ease;
+}
+.table-head:hover .head-select-all-btn .circle-checkbox,
+.head-select-all-btn:hover .circle-checkbox,
+.head-select-all-btn:focus-visible .circle-checkbox,
+.head-select-all-btn .circle-checkbox.checked,
+.shot-table:has(.row-select-btn.is-active) .head-select-all-btn .circle-checkbox {
+  opacity: 1 !important;
 }
 .head-select-all-btn .circle-checkbox.checked {
   border-color: #ffbe18 !important;
 }
 .row-select-btn {
-  opacity: 0.72 !important;
-  transition: opacity 0.15s;
+  opacity: 0 !important;
+  transition: opacity 0.15s ease;
 }
 .shot-row:hover .row-select-btn,
+.row-select-btn:focus-visible,
 .row-select-btn.is-active {
   opacity: 1 !important;
 }
