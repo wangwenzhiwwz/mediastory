@@ -1490,8 +1490,17 @@ export default function Home() {
       .sort((a, b) => (orderMap.get(a[0]) ?? 9999) - (orderMap.get(b[0]) ?? 9999));
     return [...unplanned, ...planned];
   }, [project, livePlanOrder]);
-  const storyboardPages = useMemo(() => chunk(project?.shots || [], 6), [project?.shots]);
-  const storyPages = useMemo(() => chunk(project?.shots || [], 10), [project?.shots]);
+  const storyboardRowsPerPage = orientation === "竖"
+    ? (imageSizeSetting === "大" ? 7 : 9)
+    : (imageSizeSetting === "大" ? 5 : 6);
+  const storyboardPages = useMemo(
+    () => chunk(project?.shots || [], storyboardRowsPerPage),
+    [project?.shots, storyboardRowsPerPage]
+  );
+  const storyPages = useMemo(
+    () => chunk(project?.shots || [], orientation === "竖" ? 12 : 10),
+    [project?.shots, orientation]
+  );
   const planBlocks = useMemo(() => sceneGroups.flatMap(([scene, shots]) =>
     chunk(shots, 5).map((pageShots, index) => ({
       scene: `${scene}${index ? "（续）" : ""}`,
@@ -1499,10 +1508,36 @@ export default function Home() {
       shots: pageShots,
     })),
   ), [sceneGroups]);
-  const planPages = useMemo(() => chunk(planBlocks, 3), [planBlocks]);
+  const planPages = useMemo(() => chunk(planBlocks, orientation === "竖" ? 2 : 3), [planBlocks, orientation]);
   const noticePages = useMemo(() => chunk(project?.notices || [], 2), [project?.notices]);
   const visibleColumnSettings = useMemo(() => columnSettings.filter((column) => column.visible), [columnSettings]);
+  const exportColumns = useMemo(() => {
+    const base = [{ key: "no", label: "镜号", width: 52, visible: true }, ...visibleColumnSettings];
+    if (maxColumns === 8 && !base.some((c) => c.key === "props")) {
+      base.push({ key: "props", label: "道具", width: 120, visible: true });
+    }
+    return base;
+  }, [visibleColumnSettings, maxColumns]);
+  const exportGridTemplate = useMemo(() => {
+    const total = exportColumns.reduce((sum, c) => sum + Math.max(40, c.width || 80), 0) || 1;
+    return exportColumns.map((c) => `${((Math.max(40, c.width || 80) / total) * 100).toFixed(2)}%`).join(" ");
+  }, [exportColumns]);
   const activeAspect = useMemo(() => parseAspectRatio(project?.format), [project?.format]);
+
+  function getExportCellText(shot: Shot, key: string): string {
+    switch (key) {
+      case "no": return String(shot.no);
+      case "shotSize": return shot.shotSize || "";
+      case "duration": return shot.duration ? String(shot.duration) : "";
+      case "content":
+      case "description": return shot.description || "";
+      case "note": return shot.note || "";
+      case "sellingPoint": return shot.sellingPoint || shot.customFields?.["卖点"] || shot.customFields?.["sellingPoint"] || "";
+      case "props": return shot.props || shot.customFields?.["道具"] || shot.customFields?.["props"] || "";
+      case "scene": return shot.scene || "";
+      default: return shot.customFields?.[key] || "";
+    }
+  }
   const sbSettings = project?.storyboardSettings || {};
   const sbFontSize = sbSettings.fontSize || "小";
   const sbImageFit = sbSettings.imageFit || "填充";
@@ -2620,10 +2655,12 @@ export default function Home() {
           format,
           exportType,
           fontSize: fontSizeSetting,
+          imageSize: imageSizeSetting,
+          orientation,
           maxColumns,
           brandLogo,
           headerColor,
-          columns: visibleColumnSettings,
+          columns: exportColumns,
           project: {
             ...project,
             client: brandLogo || project.client || "ulefone",
@@ -3302,11 +3339,11 @@ export default function Home() {
   if (!project) return <main className="loading-page"><button className="yellow-btn" onClick={() => { setScreen("projects"); syncRouteState("projects", undefined, undefined, "push"); }}>返回项目</button></main>;
 
   const previewPage = (content: ReactNode, pageNumber: number, totalPages: number) => (
-    <article className="print-page a4-landscape" key={`${exportType}-${pageNumber}`}>
-      <span className="paper-label">A4 横向 · 第 {pageNumber}/{totalPages} 页</span>
+    <article className={`print-page ${orientation === "竖" ? "a4-portrait" : "a4-landscape"}`} key={`${exportType}-${pageNumber}`}>
+      <span className="paper-label">{orientation === "竖" ? "A4 纵向" : "A4 横向"} · 第 {pageNumber}/{totalPages} 页</span>
       <header><div><h1>{project.name}</h1></div><div className="print-brand"><BrandLogoDisplay logo={brandLogo || project.client || "ulefone"} height={24} /><span className="print-meta">画幅比 {project.format || "16:9"} ｜ 总镜头数 {project.shots.length}个 ｜ 总时长 {totalDuration}秒</span></div></header>
       <div className="print-page-content">{content}</div>
-      <footer><BrandLogoDisplay logo={brandLogo || project.client || "ulefone"} height={18} /><span>{project.name} · 分镜 · {pageNumber}</span></footer>
+      <footer><BrandLogoDisplay logo={brandLogo || project.client || "ulefone"} height={18} /><span>{project.name} · {exportType} · {pageNumber}</span></footer>
     </article>
   );
 
@@ -3352,14 +3389,10 @@ export default function Home() {
           )}
         </div>
         <section>
-          <h3>导出设置</h3>
+          <h3>导出格式</h3>
           <select className="format-select" value={exportFormat} onChange={(e) => setExportFormat(e.target.value)}>
             <option>PDF 文件</option>
             <option>Excel 文件</option>
-          </select>
-          <select className="format-select" style={{ marginTop: 8 }} value={orientation === "横" ? "横向排版" : "纵向排版"} onChange={(e) => setOrientation(e.target.value.includes("横") ? "横" : "竖")}>
-            <option>横向排版</option>
-            <option>纵向排版</option>
           </select>
         </section>
         <section>
@@ -3399,7 +3432,7 @@ export default function Home() {
           <div className="custom-brand-row">
             <div className="color-swatch-control">
               <input type="color" value={headerColor} onChange={(e) => setHeaderColor(e.target.value)} />
-              <span>导航颜色</span>
+              <span>表头颜色</span>
             </div>
             <div className="logo-select-control">
               <select value={brandLogo} onChange={(e) => setBrandLogo(e.target.value)}>
@@ -3413,21 +3446,18 @@ export default function Home() {
               <span>LOGO选择</span>
             </div>
           </div>
-          <button className="preview-refresh-button" onClick={() => setToast("已应用预览设置")}>
-            生成预览
-          </button>
         </section>
         <button className="export-action" onClick={exportCurrent} disabled={exporting}>
-          <DownloadSimple weight="bold" /> {exporting ? "正在生成…" : "导出"}
+          <DownloadSimple weight="bold" /> {exporting ? "正在生成…" : `导出 ${exportFormat === "Excel 文件" ? "Excel" : "PDF"}`}
         </button>
       </aside>
-      <section className={`print-stage ${fontSizeSetting === "大" ? "font-size-lg" : fontSizeSetting === "小" ? "font-size-sm" : "font-size-md"}`}>
+      <section className={`print-stage ${fontSizeSetting === "大" ? "font-size-lg" : fontSizeSetting === "小" ? "font-size-sm" : "font-size-md"} ${imageSizeSetting === "大" ? "img-size-lg" : imageSizeSetting === "小" ? "img-size-sm" : "img-size-md"}`}>
         <div className="preview-top-banner">
-          导出排版预览（所见即所得：与导出 PDF / Excel 打印排版 100% 一致）
+          实时排版预览 · 所见即所得（{exportFormat === "Excel 文件" ? "Excel" : "PDF"} 导出与当前设置一致）
         </div>
         {exportType === "分镜" && project.cover?.enabled && (
-          <article className="print-page a4-landscape print-cover-page" key="cover-page-1">
-            <span className="paper-label">A4 横向 · 封面 (第 1 页)</span>
+          <article className={`print-page ${orientation === "竖" ? "a4-portrait" : "a4-landscape"} print-cover-page`} key="cover-page-1">
+            <span className="paper-label">{orientation === "竖" ? "A4 纵向" : "A4 横向"} · 封面 (第 1 页)</span>
             <div className="print-page-content" style={{ padding: 0, height: "100%" }}>
               <CoverView project={project} cover={project.cover} />
             </div>
@@ -3437,60 +3467,62 @@ export default function Home() {
             </footer>
           </article>
         )}
-        {exportType === "分镜" && storyboardPages.map((shots, pageIndex) => previewPage(<div className={`print-table ${maxColumns === 8 ? "has-props" : ""}`}>
-            <div className="print-table-head" style={{ background: headerColor }}>
-              <span>镜号</span>
-              <span>画面</span>
-              <span>景别</span>
-              <span>时长 (秒)</span>
-              <span>内容</span>
-              <span>备注</span>
-              <span>卖点</span>
-              {maxColumns === 8 && <span>道具</span>}
+        {exportType === "分镜" && storyboardPages.map((shots, pageIndex) => previewPage(<div className="print-table">
+            <div className="print-table-head" style={{ background: headerColor, gridTemplateColumns: exportGridTemplate }}>
+              {exportColumns.map((col) => (
+                <span key={col.key}>{col.label}</span>
+              ))}
             </div>
-            {shots.map((shot) => {
-              const sellingPoint = shot.sellingPoint || shot.customFields?.["卖点"] || shot.customFields?.["sellingPoint"] || "";
-              const props = shot.props || shot.customFields?.["道具"] || shot.customFields?.["props"] || "";
-              return (
-                <div
-                  className={`print-table-row ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`}
-                  draggable
-                  onDragStart={(e) => startShotDrag(e, shot.id)}
-                  onDragEnd={endShotDrag}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    if (dragId && dragId !== shot.id) setDropTargetId(shot.id);
-                  }}
-                  onDragLeave={(e) => {
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    if (e.clientX < rect.left || e.clientX >= rect.right || e.clientY < rect.top || e.clientY >= rect.bottom) {
-                      if (dropTargetId === shot.id) setDropTargetId("");
-                    }
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const activeDragId = dragId || e.dataTransfer.getData("text/plain");
-                    if (activeDragId && activeDragId !== shot.id) {
-                      reorder(shot.id);
-                    } else {
-                      endShotDrag();
-                    }
-                  }}
-                  key={shot.id}
-                >
-                  <b>{shot.no}</b>
-                  <div className="print-img-cell">
-                    <img src={imageFor(shot)} alt="" />
-                  </div>
-                  <span>{shot.shotSize || ""}</span>
-                  <span>{shot.duration ? shot.duration : ""}</span>
-                  <p className="print-content-cell">{shot.description || ""}</p>
-                  <p className="print-note-cell">{shot.note || ""}</p>
-                  <span>{sellingPoint}</span>
-                  {maxColumns === 8 && <span>{props}</span>}
-                </div>
-              );
-            })}
+            {shots.map((shot) => (
+              <div
+                className={`print-table-row ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`}
+                style={{ gridTemplateColumns: exportGridTemplate }}
+                draggable
+                onDragStart={(e) => startShotDrag(e, shot.id)}
+                onDragEnd={endShotDrag}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (dragId && dragId !== shot.id) setDropTargetId(shot.id);
+                }}
+                onDragLeave={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  if (e.clientX < rect.left || e.clientX >= rect.right || e.clientY < rect.top || e.clientY >= rect.bottom) {
+                    if (dropTargetId === shot.id) setDropTargetId("");
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const activeDragId = dragId || e.dataTransfer.getData("text/plain");
+                  if (activeDragId && activeDragId !== shot.id) {
+                    reorder(shot.id);
+                  } else {
+                    endShotDrag();
+                  }
+                }}
+                key={shot.id}
+              >
+                {exportColumns.map((col) => {
+                  if (col.key === "image") {
+                    return (
+                      <div className="print-img-cell" key={col.key}>
+                        {shot.image ? (
+                          <img src={imageFor(shot)} alt="" style={{ aspectRatio: activeAspect.css }} />
+                        ) : (
+                          <div className="print-img-empty" style={{ aspectRatio: activeAspect.css }}>未添加图片</div>
+                        )}
+                      </div>
+                    );
+                  }
+                  if (col.key === "no") {
+                    return <b key={col.key}>{shot.no}</b>;
+                  }
+                  const val = getExportCellText(shot, col.key);
+                  return (
+                    <p key={col.key} className="print-text-cell">{val}</p>
+                  );
+                })}
+              </div>
+            ))}
           </div>, project.cover?.enabled ? pageIndex + 2 : pageIndex + 1, project.cover?.enabled ? storyboardPages.length + 1 : storyboardPages.length))}
         {exportType === "故事板" && storyPages.map((shots, pageIndex) => previewPage(<div className="print-grid">{shots.map((shot) => <div key={shot.id} className={`print-shot ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`} draggable onDragStart={() => setDragId(shot.id)} onDragEnd={endShotDrag} onDragOver={(e) => { e.preventDefault(); if (dragId && dragId !== shot.id) setDropTargetId(shot.id); }} onDrop={(e) => { e.preventDefault(); reorder(shot.id); }}><img src={imageFor(shot)} alt="" /><div><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h4>{shot.description || "暂无内容"}</h4><small>镜头 {shot.no}</small></div>)}</div>, pageIndex + 1, storyPages.length))}
         {exportType === "拍摄计划" && planPages.map((blocks, pageIndex) => previewPage(<div className="export-plan">{blocks.map((block) => <section key={`${block.scene}-${block.shots[0]?.id || "empty"}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); reorder(undefined, block.targetScene); }}><header><h2>{block.scene}</h2><span>{project.dueDate} · {block.shots.length}镜 · {block.shots.reduce((sum, shot) => sum + shot.duration, 0)}秒</span></header>{block.shots.map((shot) => <div className={`export-plan-row ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`} draggable onDragStart={() => setDragId(shot.id)} onDragEnd={endShotDrag} onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); if (dragId && dragId !== shot.id) setDropTargetId(shot.id); }} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); reorder(shot.id, block.targetScene); }} key={shot.id}><b>镜头 {shot.no}</b><img src={imageFor(shot)} alt="" /><p>{shot.description || "暂无内容"}</p><span>{shot.shotSize || "未设置"}</span><span>{shot.status}</span></div>)}</section>)}</div>, pageIndex + 1, planPages.length))}

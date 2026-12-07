@@ -81,7 +81,16 @@ function fitAspect(maxWidth: number, maxHeight: number, ratio: number) {
   return { width, height };
 }
 
-async function imageBuffer(source?: string) {
+function parseAspectRatio(format?: string) {
+  if (!format) return 16 / 9;
+  const parts = format.split(":").map(Number);
+  if (parts.length === 2 && parts[0] > 0 && parts[1] > 0) {
+    return parts[0] / parts[1];
+  }
+  return 16 / 9;
+}
+
+async function imageBuffer(source?: string, ratio = 16 / 9) {
   if (!source) return null;
   try {
     let original: Buffer | null = null;
@@ -98,9 +107,11 @@ async function imageBuffer(source?: string) {
       original = bytes.byteLength <= 8_000_000 ? Buffer.from(bytes) : null;
     }
     if (!original) return null;
+    const targetW = ratio >= 1 ? 1200 : Math.round(1200 * ratio);
+    const targetH = ratio >= 1 ? Math.round(1200 / ratio) : 1200;
     return await sharp(original)
       .rotate()
-      .resize(1600, 900, { fit: "cover", position: "centre" })
+      .resize(Math.max(120, targetW), Math.max(120, targetH), { fit: "cover", position: "centre" })
       .flatten({ background: "#f2f4f4" })
       .jpeg({ quality: 88 })
       .toBuffer();
@@ -146,21 +157,81 @@ function drawCell(
   doc.text(str, x + pad, startY, textOptions);
 }
 
+type ExportColumn = { key: string; label: string; width: number; visible: boolean; custom?: boolean };
+
 type ExportOptions = {
   fontSize?: string;
+  imageSize?: string;
+  orientation?: string;
   maxColumns?: number;
   brandLogo?: string;
   headerColor?: string;
+  columns?: ExportColumn[];
 };
+
+// 默认列定义
+const defaultColumns: ExportColumn[] = [
+  { key: "no", label: "镜号", width: 50, visible: true },
+  { key: "image", label: "画面", width: 120, visible: true },
+  { key: "shotSize", label: "景别", width: 50, visible: true },
+  { key: "duration", label: "时长 (秒)", width: 56, visible: true },
+  { key: "content", label: "内容", width: 172, visible: true },
+  { key: "note", label: "备注", width: 172, visible: true },
+  { key: "sellingPoint", label: "卖点", width: 154, visible: true },
+];
+
+const default8Cols: ExportColumn[] = [
+  { key: "no", label: "镜号", width: 46, visible: true },
+  { key: "image", label: "画面", width: 114, visible: true },
+  { key: "shotSize", label: "景别", width: 46, visible: true },
+  { key: "duration", label: "时长 (秒)", width: 50, visible: true },
+  { key: "content", label: "内容", width: 152, visible: true },
+  { key: "note", label: "备注", width: 142, visible: true },
+  { key: "sellingPoint", label: "卖点", width: 112, visible: true },
+  { key: "props", label: "道具", width: 112, visible: true },
+];
+
+function resolveColumns(options?: ExportOptions): ExportColumn[] {
+  if (options?.columns?.length) {
+    const visible = options.columns.filter((c) => c.visible !== false);
+    if (visible.length) {
+      const hasNo = visible.some((c) => c.key === "no");
+      const base = hasNo
+        ? visible
+        : [{ key: "no", label: "镜号", width: 52, visible: true }, ...visible];
+      if (options.maxColumns === 8 && !base.some((c) => c.key === "props")) {
+        return [...base, { key: "props", label: "道具", width: 120, visible: true }];
+      }
+      return base;
+    }
+  }
+  return options?.maxColumns === 8 ? default8Cols : defaultColumns;
+}
+
+function getField(shot: ExportShot, key: string): string {
+  switch (key) {
+    case "no": return String(shot.no);
+    case "shotSize": return shot.shotSize || "";
+    case "duration": return shot.duration ? String(shot.duration) : "";
+    case "content":
+    case "description": return shot.description || "";
+    case "note": return shot.note || "";
+    case "sellingPoint": return shot.sellingPoint || shot.customFields?.["卖点"] || shot.customFields?.["sellingPoint"] || "";
+    case "props": return shot.props || shot.customFields?.["道具"] || shot.customFields?.["props"] || "";
+    case "scene": return shot.scene || "";
+    default: return shot.customFields?.[key] || "";
+  }
+}
 
 async function makePdf(project: ExportProject, exportType = "分镜", options?: ExportOptions) {
   if (exportType !== "分镜") return makeVisualPdf(project, exportType);
+  const isPortrait = options?.orientation === "竖";
   const doc = new PDFDocument({
     autoFirstPage: false,
     bufferPages: true,
     font: fontPath,
     size: "A4",
-    layout: "landscape",
+    layout: isPortrait ? "portrait" : "landscape",
     margins: { top: 20, right: 34, bottom: 20, left: 34 },
     info: { Title: `${project.name} - 分镜`, Author: "MediaStory" },
   } as PDFKit.PDFDocumentOptions & { font: string });
@@ -172,25 +243,27 @@ async function makePdf(project: ExportProject, exportType = "分镜", options?: 
   });
 
   const fontScale = options?.fontSize === "大" ? 1.15 : options?.fontSize === "小" ? 0.92 : 1.0;
-  const isEightCols = options?.maxColumns === 8;
-  const images = await Promise.all(project.shots.map((shot) => imageBuffer(shot.image)));
-  const projectRatio = 16 / 9;
-
-  // 7 or 8 columns layout: 镜号, 画面, 景别, 时长 (秒), 内容, 备注, 卖点, [道具]
-  // Proportion matches template: 6.5%, 15.5%, 6.4%, 7.2%, 22.3%, 22.2%, 19.9%
-  const columns = isEightCols
-    ? [46, 114, 46, 50, 152, 142, 112, 112]
-    : [50, 120, 50, 56, 172, 172, 154];
-  const headers = isEightCols
-    ? ["镜号", "画面", "景别", "时长 (秒)", "内容", "备注", "卖点", "道具"]
-    : ["镜号", "画面", "景别", "时长 (秒)", "内容", "备注", "卖点"];
-
+  const projectRatio = parseAspectRatio(project.format);
+  const rawCols = resolveColumns(options);
   const left = 34;
-  const tableWidth = columns.reduce((sum, width) => sum + width, 0); // 774 pt
+  const tableWidth = isPortrait ? 527 : 774;
+  const rawTotal = rawCols.reduce((sum, c) => sum + Math.max(40, c.width || 80), 0) || tableWidth;
+  const resolvedCols = rawCols.map((c) => ({
+    ...c,
+    width: (Math.max(40, c.width || 80) / rawTotal) * tableWidth,
+  }));
+  const images = await Promise.all(project.shots.map((shot) => imageBuffer(shot.image, projectRatio)));
+
+  const columns = resolvedCols.map((c) => c.width);
+  const headers = resolvedCols.map((c) => c.label);
+
   const tableTop = 68;
   const headerHeight = 26;
-  const rowHeight = 74;
-  const rowsPerPage = 6;
+  const rowHeight = options?.imageSize === "大" ? 88 : options?.imageSize === "小" ? 66 : 74;
+  const rowsPerPage = isPortrait
+    ? (options?.imageSize === "大" ? 7 : 9)
+    : (options?.imageSize === "大" ? 5 : 6);
+  const footerY = isPortrait ? 802 : 554;
   const brandName = options?.brandLogo || project.client || "ulefone";
   const headerBg = options?.headerColor || "#000000";
 
@@ -223,7 +296,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
 
   if (t === "cinematic") {
     // Dark background #090D16
-    doc.rect(0, 0, 841.89, 595.28).fill("#090D16");
+    doc.rect(0, 0, doc.page.width, doc.page.height).fill("#090D16");
     drawBrand(44, 36, 120, 26);
     doc.font(fontPath).fillColor("#FFCE20").fontSize(10).text("OFFICIAL STORYBOARD", 620, 42, { width: 178, align: "right" });
 
@@ -250,7 +323,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   }
 
   // Commercial / Classic / Editorial
-  doc.rect(0, 0, 841.89, 595.28).fill("#FFFFFF");
+  doc.rect(0, 0, doc.page.width, doc.page.height).fill("#FFFFFF");
   drawBrand(44, 36, 120, 26);
   doc.font(fontPath).fillColor("#64748B").fontSize(9).text("TVC / COMMERCIAL STORYBOARD", 600, 42, { width: 198, align: "right" });
 
@@ -323,17 +396,17 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     const rugonePath = path.join(process.cwd(), "public", "brands", "rugone.png");
     const normBrand = brandName.toLowerCase().trim();
     if (normBrand === "ulefone" && fs.existsSync(ulefonePath)) {
-      doc.image(ulefonePath, left, 554, { fit: [80, 16] });
+      doc.image(ulefonePath, left, footerY, { fit: [80, 16] });
     } else if (normBrand === "rugone" && fs.existsSync(rugonePath)) {
-      doc.image(rugonePath, left, 554, { fit: [80, 16] });
+      doc.image(rugonePath, left, footerY, { fit: [80, 16] });
     } else {
-      doc.font(fontPath).fillColor("#F3A600").fontSize(9.5).text(brandName, left, 556);
+      doc.font(fontPath).fillColor("#F3A600").fontSize(9.5).text(brandName, left, footerY + 2);
     }
     // Project Name · 分镜 · Page on bottom-right
     doc.fillColor("#555555").fontSize(8.5).text(
       `${project.name} · 分镜 · ${pageNumber}`,
       left + tableWidth - 300,
-      556,
+      footerY + 2,
       { width: 300, align: "right" },
     );
   }
@@ -359,64 +432,46 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     }
 
     let x = left;
-    const sellingPoint = shot.sellingPoint || shot.customFields?.["卖点"] || shot.customFields?.["sellingPoint"] || "";
-    const props = shot.props || shot.customFields?.["道具"] || shot.customFields?.["props"] || "";
-    
-    const values = isEightCols
-      ? [
-          String(shot.no),
-          "",
-          shot.shotSize || "",
-          shot.duration ? String(shot.duration) : "",
-          shot.description || "",
-          shot.note || "",
-          sellingPoint,
-          props,
-        ]
-      : [
-          String(shot.no),
-          "",
-          shot.shotSize || "",
-          shot.duration ? String(shot.duration) : "",
-          shot.description || "",
-          shot.note || "",
-          sellingPoint,
-        ];
-
-    values.forEach((value, columnIndex) => {
-      // Crisp thin gray border
-      doc.rect(x, y, columns[columnIndex], rowHeight).lineWidth(0.6).strokeColor("#B0B5B9").stroke();
-      if (columnIndex !== 1) {
-        let fontSize = Math.round(10 * fontScale);
-        if (columnIndex === 0) fontSize = Math.round(11 * fontScale);
-        if (columnIndex === 4) fontSize = Math.round(10 * fontScale);
-
-        drawCell(doc, value, x, y, columns[columnIndex], rowHeight, {
-          align: "center",
-          size: fontSize,
-          color: "#000000",
-          padding: 5,
-        });
-      }
-      x += columns[columnIndex];
-    });
-
     const image = images[index];
-    if (image) {
-      try {
-        const box = fitAspect(columns[1] - 8, rowHeight - 8, projectRatio);
-        doc.image(image, left + columns[0] + (columns[1] - box.width) / 2, y + (rowHeight - box.height) / 2, {
-          cover: [box.width, box.height],
-          align: "center",
-          valign: "center",
-        });
-      } catch {
-        drawCell(doc, "图片无法加载", left + columns[0], y, columns[1], rowHeight, { size: 9, color: "#888888" });
+
+    resolvedCols.forEach((col) => {
+      // Crisp thin gray border for every cell
+      doc.rect(x, y, col.width, rowHeight).lineWidth(0.6).strokeColor("#B0B5B9").stroke();
+
+      if (col.key === "image") {
+        if (image) {
+          try {
+            const box = fitAspect(col.width - 8, rowHeight - 8, projectRatio);
+            const imgX = x + (col.width - box.width) / 2;
+            const imgY = y + (rowHeight - box.height) / 2;
+            doc.image(image, imgX, imgY, {
+              cover: [box.width, box.height],
+              align: "center",
+              valign: "center",
+            });
+          } catch {
+            drawCell(doc, "图片无法加载", x, y, col.width, rowHeight, { size: 9, color: "#888888" });
+          }
+        } else {
+          doc.rect(x + 4, y + 4, col.width - 8, rowHeight - 8).fill("#F3F4F5");
+          drawCell(doc, "未添加图片", x, y, col.width, rowHeight, { size: 9, color: "#999999" });
+        }
+        x += col.width;
+        return;
       }
-    } else {
-      doc.rect(left + columns[0] + 4, y + 4, columns[1] - 8, rowHeight - 8).fill("#F3F4F5");
-      drawCell(doc, "未添加图片", left + columns[0], y, columns[1], rowHeight, { size: 9, color: "#999999" });
-    }
+
+      const value = getField(shot, col.key);
+      let fontSize = Math.round(10 * fontScale);
+      if (col.key === "no") fontSize = Math.round(11 * fontScale);
+
+      drawCell(doc, value, x, y, col.width, rowHeight, {
+        align: "center",
+        size: fontSize,
+        color: "#000000",
+        padding: 5,
+      });
+      x += col.width;
+    });
 
     y += rowHeight;
     countOnCurrentPage++;
@@ -434,7 +489,7 @@ async function makeExcel(project: ExportProject, exportType = "分镜", options?
   workbook.created = new Date();
   const sheet = workbook.addWorksheet("分镜", {
     pageSetup: {
-      orientation: "landscape",
+      orientation: options?.orientation === "竖" ? "portrait" : "landscape",
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
@@ -445,52 +500,38 @@ async function makeExcel(project: ExportProject, exportType = "分镜", options?
     views: [{ state: "frozen", ySplit: 4, showGridLines: false }],
   });
 
-  const isEightCols = options?.maxColumns === 8;
+  const resolvedCols = resolveColumns(options);
   const brandName = options?.brandLogo || project.client || "ulefone";
+  const excelFontSize = options?.fontSize === "大" ? 12 : options?.fontSize === "小" ? 9.5 : 10.5;
+  const excelRowHeight = options?.imageSize === "大" ? 94 : options?.imageSize === "小" ? 66 : 76;
+  const projectRatio = parseAspectRatio(project.format);
 
-  sheet.columns = isEightCols
-    ? [
-        { key: "no", width: 8 },
-        { key: "image", width: 20 },
-        { key: "shotSize", width: 9 },
-        { key: "duration", width: 10 },
-        { key: "description", width: 30 },
-        { key: "note", width: 28 },
-        { key: "sellingPoint", width: 22 },
-        { key: "props", width: 22 },
-      ]
-    : [
-        { key: "no", width: 9 },
-        { key: "image", width: 22 },
-        { key: "shotSize", width: 10 },
-        { key: "duration", width: 11 },
-        { key: "description", width: 34 },
-        { key: "note", width: 34 },
-        { key: "sellingPoint", width: 30 },
-      ];
+  sheet.columns = resolvedCols.map((c) => ({
+    key: c.key,
+    width: c.key === "image" ? c.width / 5 : c.width / 12,
+  }));
 
-  const lastColLetter = isEightCols ? "H" : "G";
+  const lastColLetter = String.fromCharCode(65 + resolvedCols.length - 1);
   sheet.mergeCells("A1:C2");
   sheet.getCell("A1").value = project.name;
   sheet.getCell("A1").font = { name: "Noto Sans SC", size: 21, bold: true, color: { argb: "FF111111" } };
   sheet.getCell("A1").alignment = { vertical: "middle", horizontal: "left" };
-  sheet.mergeCells(`${isEightCols ? "G1:H1" : "F1:G1"}`);
-  sheet.getCell(`${isEightCols ? "G1" : "F1"}`).value = brandName;
-  sheet.getCell(`${isEightCols ? "G1" : "F1"}`).font = { name: "Noto Sans SC", size: 21, bold: true, italic: true, color: { argb: "FFF3A600" } };
-  sheet.getCell(`${isEightCols ? "G1" : "F1"}`).alignment = { vertical: "middle", horizontal: "right" };
-  sheet.mergeCells(`${isEightCols ? "F2:H2" : "E2:G2"}`);
-  sheet.getCell(`${isEightCols ? "F2" : "E2"}`).value =
+  sheet.mergeCells(`${lastColLetter}1:${lastColLetter}1`);
+  sheet.getCell(`${lastColLetter}1`).value = brandName;
+  sheet.getCell(`${lastColLetter}1`).font = { name: "Noto Sans SC", size: 21, bold: true, italic: true, color: { argb: "FFF3A600" } };
+  sheet.getCell(`${lastColLetter}1`).alignment = { vertical: "middle", horizontal: "right" };
+  const headerRowLetter = String.fromCharCode(65 + Math.min(resolvedCols.length - 1, 5));
+  sheet.mergeCells(`${headerRowLetter}2:${lastColLetter}2`);
+  sheet.getCell(`${headerRowLetter}2`).value =
     `画幅比  ${project.format || "16:9"}   |   总镜头数 ${project.shots.length}个   |   总时长 ${totalDuration(project)}秒`;
-  sheet.getCell(`${isEightCols ? "F2" : "E2"}`).font = { name: "Noto Sans SC", size: 10, color: { argb: "FF555555" } };
-  sheet.getCell(`${isEightCols ? "F2" : "E2"}`).alignment = { vertical: "middle", horizontal: "right" };
+  sheet.getCell(`${headerRowLetter}2`).font = { name: "Noto Sans SC", size: 10, color: { argb: "FF555555" } };
+  sheet.getCell(`${headerRowLetter}2`).alignment = { vertical: "middle", horizontal: "right" };
   sheet.getRow(1).height = 32;
   sheet.getRow(2).height = 22;
   sheet.getRow(3).height = 10;
 
   const header = sheet.getRow(4);
-  header.values = isEightCols
-    ? ["镜号", "画面", "景别", "时长 (秒)", "内容", "备注", "卖点", "道具"]
-    : ["镜号", "画面", "景别", "时长 (秒)", "内容", "备注", "卖点"];
+  header.values = resolvedCols.map((c) => c.key === "image" ? "画面" : c.label);
   header.height = 28;
   const headerHex = (options?.headerColor || "#000000").replace("#", "").toUpperCase();
   const headerArgb = headerHex.length === 6 ? `FF${headerHex}` : "FF000000";
@@ -503,36 +544,25 @@ async function makeExcel(project: ExportProject, exportType = "分镜", options?
     };
   });
 
-  const images = await Promise.all(project.shots.map((shot) => imageBuffer(shot.image)));
-  const projectRatio = 16 / 9;
+  const images = await Promise.all(project.shots.map((shot) => imageBuffer(shot.image, projectRatio)));
   project.shots.forEach((shot, index) => {
     const rowNumber = index + 5;
     const row = sheet.getRow(rowNumber);
-    const sellingPoint = shot.sellingPoint || shot.customFields?.["卖点"] || shot.customFields?.["sellingPoint"] || "";
-    const props = shot.props || shot.customFields?.["道具"] || shot.customFields?.["props"] || "";
-    row.values = isEightCols
-      ? [
-          shot.no,
-          "",
-          shot.shotSize || "",
-          shot.duration ? Number(shot.duration) : "",
-          shot.description || "",
-          shot.note || "",
-          sellingPoint,
-          props,
-        ]
-      : [
-          shot.no,
-          "",
-          shot.shotSize || "",
-          shot.duration ? Number(shot.duration) : "",
-          shot.description || "",
-          shot.note || "",
-          sellingPoint,
-        ];
-    row.height = 76;
+    const values: (number | string | null)[] = new Array(resolvedCols.length).fill(null);
+    let imageColIdx = -1;
+
+    resolvedCols.forEach((col, colIdx) => {
+      if (col.key === "image") {
+        imageColIdx = colIdx;
+        return;
+      }
+      values[colIdx] = getField(shot, col.key);
+    });
+
+    row.values = values;
+    row.height = excelRowHeight;
     row.eachCell({ includeEmpty: true }, (cell) => {
-      cell.font = { name: "Noto Sans SC", size: 10.5, color: { argb: "FF000000" } };
+      cell.font = { name: "Noto Sans SC", size: excelFontSize, color: { argb: "FF000000" } };
       cell.alignment = {
         vertical: "middle",
         horizontal: "center",
@@ -546,18 +576,20 @@ async function makeExcel(project: ExportProject, exportType = "分镜", options?
       };
     });
     const image = images[index];
-    if (image) {
+    if (image && imageColIdx >= 0) {
       const imageId = workbook.addImage({ buffer: image as unknown as ExcelJS.Buffer, extension: "jpeg" });
       const box = fitAspect(150, 88, projectRatio);
+      const imageColLetter = String.fromCharCode(65 + imageColIdx);
       sheet.addImage(imageId, {
-        tl: { col: 1.08 + (150 - box.width) / 150 / 2, row: rowNumber - 0.92 + (88 - box.height) / 88 / 2 },
+        tl: { col: imageColIdx + 0.08, row: rowNumber - 0.92 },
         ext: { width: box.width, height: box.height },
         editAs: "oneCell",
       });
-    } else {
-      sheet.getCell(rowNumber, 2).value = "未添加图片";
-      sheet.getCell(rowNumber, 2).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F5" } };
-      sheet.getCell(rowNumber, 2).font = { name: "Noto Sans SC", size: 10, color: { argb: "FF999999" } };
+    } else if (imageColIdx >= 0) {
+      const imageColLetter = String.fromCharCode(65 + imageColIdx);
+      sheet.getCell(rowNumber, imageColIdx + 1).value = "未添加图片";
+      sheet.getCell(rowNumber, imageColIdx + 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F5" } };
+      sheet.getCell(rowNumber, imageColIdx + 1).font = { name: "Noto Sans SC", size: 10, color: { argb: "FF999999" } };
     }
     if ((index + 1) % 6 === 0 && index < project.shots.length - 1) row.addPageBreak();
   });
@@ -667,9 +699,24 @@ async function makeVisualPdf(project: ExportProject, exportType: string) {
     });
   } else {
     const notices = project.notices || [];
-    if (!notices.length) drawCell(doc, "暂无拍摄通告", 38, 200, 1124, 200, { size: 18 });
+    if (!notices.length) {
+      // Draw empty notice with proper page width
+      doc.rect(28, 100, 786, 195).lineWidth(0.7).strokeColor("#AEB4B7").stroke();
+      drawCell(doc, "暂无拍摄通告", 28, 100, 786, 195, { size: 14 });
+      return;
+    }
+    let currentPage = doc.page;
+    let currentPageY = 100;
     notices.forEach((notice, index) => {
-      const y = 100 + index * 220;
+      // Check if we need a new page
+      if (currentPageY + 195 > 571) {
+        // 571 = page height - bottom margin
+        footer(doc.bufferedPageRange().count);
+        pageHeader();
+        currentPageY = 100;
+      }
+      const y = currentPageY;
+      currentPageY += 220;
       doc.rect(28, y, 786, 195).lineWidth(0.7).strokeColor("#AEB4B7").stroke();
       doc.font(fontPath).fillColor("#222").fontSize(14).text(notice.title, 43, y + 15);
       const info = [
@@ -824,6 +871,7 @@ export async function POST(request: NextRequest) {
       maxColumns?: number;
       brandLogo?: string;
       headerColor?: string;
+      columns?: ExportColumn[];
     };
     const project = body.project;
     if (!project?.name || !Array.isArray(project.shots)) {
