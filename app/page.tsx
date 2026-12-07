@@ -1530,16 +1530,10 @@ export default function Home() {
   const projectGroups = workspace.groups || [];
   const project = workspace.projects.find((p) => p.id === workspace.activeProjectId) ?? workspace.projects[0];
   const projects = useMemo(() => {
-    const validGroupIds = new Set(projectGroups.map((g) => g.id));
     const groupNameMap = new Map(projectGroups.map((g) => [g.id, g.name]));
     const q = search.trim().toLowerCase();
     const filtered = workspace.projects.filter((p) => {
-      const inGroup =
-        activeGroupId === "all"
-          ? true
-          : activeGroupId === "ungrouped"
-            ? !p.groupId || !validGroupIds.has(p.groupId)
-            : p.groupId === activeGroupId;
+      const inGroup = activeGroupId === "all" ? true : p.groupId === activeGroupId;
       if (!inGroup) return false;
       if (!q) return true;
       const gName = p.groupId ? (groupNameMap.get(p.groupId) || "") : "";
@@ -2386,7 +2380,7 @@ export default function Home() {
       client: "ulefone",
       format: "16:9",
       dueDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
-      groupId: activeGroupId !== "all" && activeGroupId !== "ungrouped" ? activeGroupId : "",
+      groupId: activeGroupId !== "all" ? activeGroupId : "",
     });
   }
 
@@ -2401,7 +2395,7 @@ export default function Home() {
       createdAt: new Date().toISOString(),
       columnSettings: defaultColumns,
       shots: [],
-      groupId: draft?.groupId || (activeGroupId !== "all" && activeGroupId !== "ungrouped" ? activeGroupId : undefined),
+      groupId: draft?.groupId || (activeGroupId !== "all" ? activeGroupId : undefined),
     };
     resetHistory();
     setSelectedShotIds([]);
@@ -2468,7 +2462,7 @@ export default function Home() {
           createdAt: new Date(now + idx).toISOString(),
           columnSettings: item.columnSettings?.length ? item.columnSettings : defaultColumns,
           shots: item.shots,
-          groupId: activeGroupId !== "all" && activeGroupId !== "ungrouped" ? activeGroupId : undefined,
+          groupId: activeGroupId !== "all" ? activeGroupId : undefined,
         }));
         const nextProjects = [...createdProjects, ...workspace.projects];
         const firstProj = createdProjects[0];
@@ -2605,7 +2599,7 @@ export default function Home() {
   }
 
   function deleteGroup(group: ProjectGroup) {
-    if (!confirm(`确定删除文件夹“${group.name}”吗？其中的项目将保留在“未分组”中，不会被删除。`)) return;
+    if (!confirm(`确定删除文件夹“${group.name}”吗？其中的项目仍会保留在“全部项目”中，不会被删除。`)) return;
     const nextGroups = (workspace.groups || []).filter((g) => g.id !== group.id);
     const nextProjects = workspace.projects.map((p) => (p.groupId === group.id ? { ...p, groupId: undefined } : p));
     void persist({ ...workspace, groups: nextGroups, projects: nextProjects });
@@ -3572,114 +3566,98 @@ export default function Home() {
           </div>
         </header>
 
-        {(() => {
-          const validIds = new Set(projectGroups.map((g) => g.id));
-          const ungroupedCount = workspace.projects.filter((p) => !p.groupId || !validIds.has(p.groupId)).length;
-          return (
-            <div className="projects-folder-bar">
-              <button
-                type="button"
-                className={`folder-pill ${activeGroupId === "all" ? "active" : ""}`}
-                onClick={() => setActiveGroupId("all")}
+        <div className="projects-folder-bar">
+          <button
+            type="button"
+            className={`folder-pill ${activeGroupId === "all" ? "active" : ""} ${dropGroupId === "all" ? "is-drop-target" : ""}`}
+            onClick={() => setActiveGroupId("all")}
+            onDragOver={(e) => {
+              if (!draggingProjectId) return;
+              e.preventDefault();
+              setDropGroupId("all");
+            }}
+            onDragLeave={() => {
+              if (dropGroupId === "all") setDropGroupId(null);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const pid = draggingProjectId || e.dataTransfer.getData("text/plain");
+              if (pid) moveProjectToGroup(pid, "");
+              setDraggingProjectId(null);
+              setDropGroupId(null);
+            }}
+          >
+            <FolderOpen weight={activeGroupId === "all" ? "fill" : "regular"} />
+            <span>全部项目</span>
+            <small>{workspace.projects.length}</small>
+          </button>
+          {projectGroups.map((group) => {
+            const count = workspace.projects.filter((p) => p.groupId === group.id).length;
+            const isActive = activeGroupId === group.id;
+            return (
+              <div
+                key={group.id}
+                className={`folder-pill-wrap ${isActive ? "active" : ""} ${dropGroupId === group.id ? "is-drop-target" : ""}`}
+                onDragOver={(e) => {
+                  if (!draggingProjectId) return;
+                  e.preventDefault();
+                  setDropGroupId(group.id);
+                }}
+                onDragLeave={() => {
+                  if (dropGroupId === group.id) setDropGroupId(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const pid = draggingProjectId || e.dataTransfer.getData("text/plain");
+                  if (pid) moveProjectToGroup(pid, group.id);
+                  setDraggingProjectId(null);
+                  setDropGroupId(null);
+                }}
               >
-                <FolderOpen weight={activeGroupId === "all" ? "fill" : "regular"} />
-                <span>全部项目</span>
-                <small>{workspace.projects.length}</small>
-              </button>
-              {projectGroups.map((group) => {
-                const count = workspace.projects.filter((p) => p.groupId === group.id).length;
-                const isActive = activeGroupId === group.id;
-                return (
-                  <div
-                    key={group.id}
-                    className={`folder-pill-wrap ${isActive ? "active" : ""} ${dropGroupId === group.id ? "is-drop-target" : ""}`}
-                    onDragOver={(e) => {
-                      if (!draggingProjectId) return;
-                      e.preventDefault();
-                      setDropGroupId(group.id);
-                    }}
-                    onDragLeave={() => {
-                      if (dropGroupId === group.id) setDropGroupId(null);
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      const pid = draggingProjectId || e.dataTransfer.getData("text/plain");
-                      if (pid) moveProjectToGroup(pid, group.id);
-                      setDraggingProjectId(null);
-                      setDropGroupId(null);
-                    }}
-                  >
-                    <button
-                      type="button"
-                      className="folder-pill-main"
-                      onClick={() => setActiveGroupId(group.id)}
-                    >
-                      <Folder weight={isActive ? "fill" : "regular"} />
-                      <span>{group.name}</span>
-                      <small>{count}</small>
-                    </button>
-                    <div className="folder-pill-actions">
-                      <button
-                        type="button"
-                        title="重命名文件夹"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setGroupModal({ mode: "rename", id: group.id, name: group.name });
-                        }}
-                      >
-                        <PencilSimple />
-                      </button>
-                      <button
-                        type="button"
-                        className="danger"
-                        title="删除文件夹"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteGroup(group);
-                        }}
-                      >
-                        <Trash />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-              {projectGroups.length > 0 && (
                 <button
                   type="button"
-                  className={`folder-pill ${activeGroupId === "ungrouped" ? "active" : ""} ${dropGroupId === "ungrouped" ? "is-drop-target" : ""}`}
-                  onClick={() => setActiveGroupId("ungrouped")}
-                  onDragOver={(e) => {
-                    if (!draggingProjectId) return;
-                    e.preventDefault();
-                    setDropGroupId("ungrouped");
-                  }}
-                  onDragLeave={() => {
-                    if (dropGroupId === "ungrouped") setDropGroupId(null);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const pid = draggingProjectId || e.dataTransfer.getData("text/plain");
-                    if (pid) moveProjectToGroup(pid, "");
-                    setDraggingProjectId(null);
-                    setDropGroupId(null);
-                  }}
+                  className="folder-pill-main"
+                  onClick={() => setActiveGroupId(group.id)}
                 >
-                  <span>未分组</span>
-                  <small>{ungroupedCount}</small>
+                  <Folder weight={isActive ? "fill" : "regular"} />
+                  <span>{group.name}</span>
+                  <small>{count}</small>
                 </button>
-              )}
-              <button
-                type="button"
-                className="folder-pill-add"
-                onClick={handleCreateGroup}
-              >
-                <Plus weight="bold" />
-                <span>新建文件夹</span>
-              </button>
-            </div>
-          );
-        })()}
+                <div className="folder-pill-actions">
+                  <button
+                    type="button"
+                    title="重命名文件夹"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setGroupModal({ mode: "rename", id: group.id, name: group.name });
+                    }}
+                  >
+                    <PencilSimple />
+                  </button>
+                  <button
+                    type="button"
+                    className="danger"
+                    title="删除文件夹"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteGroup(group);
+                    }}
+                  >
+                    <Trash />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            className="folder-pill-add"
+            onClick={handleCreateGroup}
+          >
+            <Plus weight="bold" />
+            <span>新建文件夹</span>
+          </button>
+        </div>
 
         <div className="project-grid">
           <article className="folder-card new-project-card">
@@ -3805,7 +3783,7 @@ export default function Home() {
             <label>拍摄日期<input type="date" value={newProjectDraft.dueDate} onChange={(e) => setNewProjectDraft({ ...newProjectDraft, dueDate: e.target.value })} /></label>
             <label>所属文件夹
               <select value={newProjectDraft.groupId} onChange={(e) => setNewProjectDraft({ ...newProjectDraft, groupId: e.target.value })}>
-                <option value="">未分组</option>
+                <option value="">不放入文件夹</option>
                 {projectGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
             </label>
@@ -3836,7 +3814,7 @@ export default function Home() {
               className={`move-folder-item ${!moveProjectModal.groupId ? "active" : ""}`}
               onClick={() => { moveProjectToGroup(moveProjectModal.id, ""); setMoveProjectModal(null); }}
             >
-              <span>未分组</span>
+              <span>不放入文件夹</span>
               {!moveProjectModal.groupId && <Check weight="bold" />}
             </button>
             {projectGroups.map((g) => (
@@ -3880,7 +3858,7 @@ export default function Home() {
             <label>拍摄日期<input type="date" value={editingProject.dueDate || ""} onChange={(e) => setEditingProject({ ...editingProject, dueDate: e.target.value })} /></label>
             <label>所属文件夹
               <select value={editingProject.groupId || ""} onChange={(e) => setEditingProject({ ...editingProject, groupId: e.target.value || undefined })}>
-                <option value="">未分组</option>
+                <option value="">不放入文件夹</option>
                 {projectGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select>
             </label>
