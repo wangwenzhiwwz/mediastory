@@ -711,8 +711,8 @@ async function makeVisualPdf(project: ExportProject, exportType: string) {
       // Check if we need a new page
       if (currentPageY + 195 > 571) {
         // 571 = page height - bottom margin
-        footer(doc.bufferedPageRange().count);
-        pageHeader();
+        footer();
+        page();
         currentPageY = 100;
       }
       const y = currentPageY;
