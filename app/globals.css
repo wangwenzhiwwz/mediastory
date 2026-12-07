@@ -4296,3 +4296,61 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 .shot-table .shot-row .batch-text-slot {
   text-align: var(--sb-align, center);
 }
+
+/* Chevron / arrow top workflow navigation tabs */
+.flow-nav {
+  height: 100%;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+.flow-nav button {
+  position: relative;
+  min-width: 142px;
+  height: 100%;
+  padding: 0 24px 0 28px;
+  border: 0;
+  background: #ffffff;
+  color: #94a3b8;
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 14px 50%);
+  filter: drop-shadow(1px 0 0 #edf0f4);
+  transition: background 0.18s ease, color 0.18s ease;
+  z-index: 1;
+}
+.flow-nav button + button {
+  margin-left: -13px;
+}
+.flow-nav button:hover {
+  background: linear-gradient(90deg, #ffffff 0%, #f8fafc 100%);
+  color: #475569;
+  z-index: 2;
+}
+.flow-nav button.active {
+  background: linear-gradient(90deg, #ffffff 0%, #f1f5f9 100%);
+  color: #1e293b;
+  font-weight: 800;
+  z-index: 3;
+}
+.flow-nav button.active::after {
+  content: "";
+  position: absolute;
+  bottom: 9px;
+  left: calc(50% + 2px);
+  transform: translateX(-50%);
+  width: 24px;
+  height: 5px;
+  border-radius: 999px;
+  background: #ffd147;
+}
+@media (max-width: 1050px) {
+  .flow-nav button {
+    min-width: 112px;
+    padding: 0 18px 0 22px;
+    font-size: 13px;
+  }
+}
