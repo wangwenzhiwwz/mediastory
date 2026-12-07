@@ -3487,10 +3487,12 @@ export default function Home() {
     }
   };
 
-  const previewPage = (content: ReactNode, pageNumber: number, totalPages: number) => (
-    <article className={`print-page ${orientation === "竖" ? "a4-portrait" : "a4-landscape"}`} key={`${exportType}-${pageNumber}`}>
+  const previewPage = (content: ReactNode, pageNumber: number, totalPages: number, showTopHeader = pageNumber === 1) => (
+    <article className={`print-page ${orientation === "竖" ? "a4-portrait" : "a4-landscape"} ${!showTopHeader ? "is-continuation-page" : ""}`} key={`${exportType}-${pageNumber}`}>
       <span className="paper-label">{orientation === "竖" ? "A4 纵向" : "A4 横向"} · 第 {pageNumber}/{totalPages} 页</span>
-      <header><div><h1>{project.name}</h1></div><div className="print-brand"><BrandLogoDisplay logo={brandLogo || project.client || "ulefone"} height={24} /><span className="print-meta">画幅比 {project.format || "16:9"} ｜ 总镜头数 {project.shots.length}个 ｜ 总时长 {totalDuration}秒</span></div></header>
+      {showTopHeader && (
+        <header><div><h1>{project.name}</h1></div><div className="print-brand"><BrandLogoDisplay logo={brandLogo || project.client || "ulefone"} height={24} /><span className="print-meta">画幅比 {project.format || "16:9"} ｜ 总镜头数 {project.shots.length}个 ｜ 总时长 {totalDuration}秒</span></div></header>
+      )}
       <div className="print-page-content">{content}</div>
       <footer><BrandLogoDisplay logo={brandLogo || project.client || "ulefone"} height={18} /><span>{project.name} · {exportType} · {pageNumber}</span></footer>
     </article>
@@ -3718,7 +3720,7 @@ export default function Home() {
                 })}
               </div>
             ))}
-          </div>, project.cover?.enabled ? pageIndex + 2 : pageIndex + 1, project.cover?.enabled ? storyboardPages.length + 1 : storyboardPages.length))}
+          </div>, project.cover?.enabled ? pageIndex + 2 : pageIndex + 1, project.cover?.enabled ? storyboardPages.length + 1 : storyboardPages.length, pageIndex === 0))}
         {exportType === "故事板" && storyPages.map((shots, pageIndex) => previewPage(<div className={`print-grid ${orientation === "竖" ? "is-portrait" : ""}`}>{shots.map((shot) => <div key={shot.id} className={`print-shot ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`} draggable onDragStart={() => setDragId(shot.id)} onDragEnd={endShotDrag} onDragOver={(e) => { e.preventDefault(); if (dragId && dragId !== shot.id) setDropTargetId(shot.id); }} onDrop={(e) => { e.preventDefault(); reorder(shot.id); }}><img src={imageFor(shot)} alt="" style={{ aspectRatio: `${activeAspect.ratio}`, objectFit: sbSettings.imageFit === "适应" ? "contain" : "cover" }} /><div className="print-shot-meta"><span>镜头 {shot.no}</span><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h4>{shot.description || "暂无内容"}</h4></div>)}</div>, pageIndex + 1, storyPages.length))}
         {exportType === "拍摄计划" && (() => {
           const selectedEntries = sceneGroups.filter(([scene]) => effectiveSelectedExportScenes.includes(scene));

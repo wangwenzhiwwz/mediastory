@@ -422,35 +422,43 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   });
 }
 
+  let contentPageCount = 0;
+
   function pageHeader(sceneBanner?: string) {
     doc.addPage();
-    doc.font(fontPath).fillColor("#111111").fontSize(20).text(project.name, left, 22, { lineGap: 0 });
-    const ulefonePath = path.join(process.cwd(), "public", "brands", "ulefone.png");
-    const rugonePath = path.join(process.cwd(), "public", "brands", "rugone.png");
-    const normBrand = brandName.toLowerCase().trim();
+    contentPageCount += 1;
+    const isFirstPage = contentPageCount === 1;
+    const curTop = isFirstPage ? tableTop : 34;
 
-    if (normBrand === "ulefone" && fs.existsSync(ulefonePath)) {
-      doc.image(ulefonePath, left + tableWidth - 110, 19, { fit: [110, 22], align: "right" });
-    } else if (normBrand === "rugone" && fs.existsSync(rugonePath)) {
-      doc.image(rugonePath, left + tableWidth - 110, 19, { fit: [110, 22], align: "right" });
-    } else {
-      doc.fillColor("#F3A600").fontSize(20).text(brandName, left + tableWidth - 280, 19, {
-        width: 280,
-        align: "right",
-      });
+    if (isFirstPage) {
+      doc.font(fontPath).fillColor("#111111").fontSize(20).text(project.name, left, 22, { lineGap: 0 });
+      const ulefonePath = path.join(process.cwd(), "public", "brands", "ulefone.png");
+      const rugonePath = path.join(process.cwd(), "public", "brands", "rugone.png");
+      const normBrand = brandName.toLowerCase().trim();
+
+      if (normBrand === "ulefone" && fs.existsSync(ulefonePath)) {
+        doc.image(ulefonePath, left + tableWidth - 110, 19, { fit: [110, 22], align: "right" });
+      } else if (normBrand === "rugone" && fs.existsSync(rugonePath)) {
+        doc.image(rugonePath, left + tableWidth - 110, 19, { fit: [110, 22], align: "right" });
+      } else {
+        doc.fillColor("#F3A600").fontSize(20).text(brandName, left + tableWidth - 280, 19, {
+          width: 280,
+          align: "right",
+        });
+      }
+
+      doc.fillColor("#555555").fontSize(8.5).text(
+        `画幅比 ${project.format || "16:9"}  |  总镜头数 ${project.shots.length}个  |  总时长 ${totalDuration(project)}秒`,
+        left + tableWidth - 360,
+        47,
+        { width: 360, align: "right" },
+      );
     }
 
-    doc.fillColor("#555555").fontSize(8.5).text(
-      `画幅比 ${project.format || "16:9"}  |  总镜头数 ${project.shots.length}个  |  总时长 ${totalDuration(project)}秒`,
-      left + tableWidth - 360,
-      47,
-      { width: 360, align: "right" },
-    );
-
-    doc.rect(left, tableTop, tableWidth, headerHeight).fill(headerBg);
+    doc.rect(left, curTop, tableWidth, headerHeight).fill(headerBg);
     let x = left;
     headers.forEach((header, index) => {
-      drawCell(doc, header, x, tableTop, columns[index], headerHeight, {
+      drawCell(doc, header, x, curTop, columns[index], headerHeight, {
         size: Math.round(10 * fontScale),
         color: "#FFFFFF",
         align: "center",
@@ -458,13 +466,14 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
       x += columns[index];
     });
     if (sceneBanner) {
-      doc.rect(left, tableTop + headerHeight, tableWidth, 22).fill("#2D3136");
-      drawCell(doc, sceneBanner, left, tableTop + headerHeight, tableWidth, 22, {
+      doc.rect(left, curTop + headerHeight, tableWidth, 22).fill("#2D3136");
+      drawCell(doc, sceneBanner, left, curTop + headerHeight, tableWidth, 22, {
         size: Math.round(9.5 * fontScale),
         color: "#FFFFFF",
         align: "center",
       });
     }
+    return curTop + headerHeight + (sceneBanner ? 22 : 0);
   }
 
   function footer(pageNumber: number) {
@@ -565,8 +574,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
             planMeta?.location,
           ].filter(Boolean).join(" | ");
       if (sIdx > 0) footer(doc.bufferedPageRange().count);
-      pageHeader(bannerText);
-      let sy = tableTop + headerHeight + 22;
+      let sy = pageHeader(bannerText);
       let countOnScenePage = 0;
       if (!items.length) {
         doc.rect(left, sy, tableWidth, 90).lineWidth(0.6).strokeColor("#B0B5B9").stroke();
@@ -575,8 +583,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
         items.forEach(({ shot, image }) => {
           if (countOnScenePage >= planRowsPerPage) {
             footer(doc.bufferedPageRange().count);
-            pageHeader(bannerText);
-            sy = tableTop + headerHeight + 22;
+            sy = pageHeader(bannerText);
             countOnScenePage = 0;
           }
           drawShotRow(shot, image, sy);
@@ -598,15 +605,13 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     await drawCoverPage(doc, project, heroImgBuf);
   }
 
-  pageHeader();
-  let y = tableTop + headerHeight;
+  let y = pageHeader();
   let countOnCurrentPage = 0;
 
   project.shots.forEach((shot, index) => {
     if (countOnCurrentPage >= rowsPerPage) {
       footer(doc.bufferedPageRange().count);
-      pageHeader();
-      y = tableTop + headerHeight;
+      y = pageHeader();
       countOnCurrentPage = 0;
     }
 
@@ -768,12 +773,14 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
   const page = () => {
     doc.addPage();
     pageNo += 1;
-    doc.font(fontPath).fillColor("#111").fontSize(18).text(project.name, 28, 27);
-    doc.fillColor("#FFCA18").fontSize(19).text(brandName, pageWidth - 232, 25, { width: 204, align: "right" });
-    doc.fillColor("#252525").fontSize(7.5).text(
-      `画幅比 ${project.format || "16:9"}   |   总镜头数 ${project.shots.length}个   |   总时长 ${totalDuration(project)}秒`,
-      pageWidth - 342, 62, { width: 314, align: "right" },
-    );
+    if (pageNo === 1) {
+      doc.font(fontPath).fillColor("#111").fontSize(18).text(project.name, 28, 27);
+      doc.fillColor("#FFCA18").fontSize(19).text(brandName, pageWidth - 232, 25, { width: 204, align: "right" });
+      doc.fillColor("#252525").fontSize(7.5).text(
+        `画幅比 ${project.format || "16:9"}   |   总镜头数 ${project.shots.length}个   |   总时长 ${totalDuration(project)}秒`,
+        pageWidth - 342, 62, { width: 314, align: "right" },
+      );
+    }
   };
   const footer = () => {
     doc.font(fontPath).fillColor("#FFCA18").fontSize(8).text(brandName, 28, pageHeight - 40);
@@ -801,6 +808,9 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
       const local = index % perPage;
       const col = local % cols;
       const row = Math.floor(local / cols);
+      const startY = pageNo === 1 ? 82 : 34;
+      const availH = pageHeight - 46 - startY;
+      const cardHeight = (availH - gapY * (rows - 1)) / rows;
       const x = marginX + col * (cardWidth + gapX);
       const y = startY + row * (cardHeight + gapY);
       doc.roundedRect(x, y, cardWidth, cardHeight, 5).lineWidth(0.55).strokeColor("#CBD5E1").stroke();
@@ -1043,7 +1053,7 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
           const drawSceneHeader = () => {
             footer();
             page();
-            let ty = 82;
+            let ty = pageNo === 1 ? 82 : 34;
             doc.rect(marginX, ty, innerW, 24).fill(headerBg);
             let hx = marginX;
             resolvedCols.forEach((col, i) => {

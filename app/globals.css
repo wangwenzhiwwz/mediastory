@@ -2413,6 +2413,9 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   height: auto !important;
   min-height: 760px;
 }
+.print-page.is-continuation-page {
+  padding-top: 38px !important;
+}
 .print-page.a4-portrait {
   max-width: min(760px, calc(100vw - 360px)) !important;
   box-sizing: border-box !important;
