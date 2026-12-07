@@ -1490,17 +1490,15 @@ export default function Home() {
       .sort((a, b) => (orderMap.get(a[0]) ?? 9999) - (orderMap.get(b[0]) ?? 9999));
     return [...unplanned, ...planned];
   }, [project, livePlanOrder]);
-  const storyboardRowsPerPage = orientation === "竖"
-    ? (imageSizeSetting === "大" ? 7 : 9)
-    : (imageSizeSetting === "大" ? 5 : 6);
-  const storyboardPages = useMemo(
-    () => chunk(project?.shots || [], storyboardRowsPerPage),
-    [project?.shots, storyboardRowsPerPage]
-  );
-  const storyPages = useMemo(
-    () => chunk(project?.shots || [], orientation === "竖" ? 12 : 10),
-    [project?.shots, orientation]
-  );
+  const visibleColumnSettings = useMemo(() => columnSettings.filter((column) => column.visible), [columnSettings]);
+  const exportRowsPerPage = useMemo(() => {
+    if (orientation === "竖") {
+      return imageSizeSetting === "大" ? 7 : imageSizeSetting === "中" ? 8 : 9;
+    }
+    return imageSizeSetting === "大" ? 4 : imageSizeSetting === "中" ? 5 : 6;
+  }, [orientation, imageSizeSetting]);
+  const storyboardPages = useMemo(() => chunk(project?.shots || [], exportRowsPerPage), [project?.shots, exportRowsPerPage]);
+  const storyPages = useMemo(() => chunk(project?.shots || [], 10), [project?.shots]);
   const planBlocks = useMemo(() => sceneGroups.flatMap(([scene, shots]) =>
     chunk(shots, 5).map((pageShots, index) => ({
       scene: `${scene}${index ? "（续）" : ""}`,
@@ -1508,36 +1506,20 @@ export default function Home() {
       shots: pageShots,
     })),
   ), [sceneGroups]);
-  const planPages = useMemo(() => chunk(planBlocks, orientation === "竖" ? 2 : 3), [planBlocks, orientation]);
+  const planPages = useMemo(() => chunk(planBlocks, 3), [planBlocks]);
   const noticePages = useMemo(() => chunk(project?.notices || [], 2), [project?.notices]);
-  const visibleColumnSettings = useMemo(() => columnSettings.filter((column) => column.visible), [columnSettings]);
   const exportColumns = useMemo(() => {
-    const base = [{ key: "no", label: "镜号", width: 52, visible: true }, ...visibleColumnSettings];
+    const base = [{ key: "no", label: "镜号", width: 64, visible: true }, ...visibleColumnSettings];
     if (maxColumns === 8 && !base.some((c) => c.key === "props")) {
       base.push({ key: "props", label: "道具", width: 120, visible: true });
     }
-    return base;
+    return base.slice(0, maxColumns);
   }, [visibleColumnSettings, maxColumns]);
-  const exportGridTemplate = useMemo(() => {
-    const total = exportColumns.reduce((sum, c) => sum + Math.max(40, c.width || 80), 0) || 1;
-    return exportColumns.map((c) => `${((Math.max(40, c.width || 80) / total) * 100).toFixed(2)}%`).join(" ");
-  }, [exportColumns]);
+  const exportGridTemplate = useMemo(
+    () => exportColumns.map((c) => `${Math.max(46, Math.round(c.width || 100))}fr`).join(" "),
+    [exportColumns],
+  );
   const activeAspect = useMemo(() => parseAspectRatio(project?.format), [project?.format]);
-
-  function getExportCellText(shot: Shot, key: string): string {
-    switch (key) {
-      case "no": return String(shot.no);
-      case "shotSize": return shot.shotSize || "";
-      case "duration": return shot.duration ? String(shot.duration) : "";
-      case "content":
-      case "description": return shot.description || "";
-      case "note": return shot.note || "";
-      case "sellingPoint": return shot.sellingPoint || shot.customFields?.["卖点"] || shot.customFields?.["sellingPoint"] || "";
-      case "props": return shot.props || shot.customFields?.["道具"] || shot.customFields?.["props"] || "";
-      case "scene": return shot.scene || "";
-      default: return shot.customFields?.[key] || "";
-    }
-  }
   const sbSettings = project?.storyboardSettings || {};
   const sbFontSize = sbSettings.fontSize || "小";
   const sbImageFit = sbSettings.imageFit || "填充";
@@ -3338,6 +3320,21 @@ export default function Home() {
 
   if (!project) return <main className="loading-page"><button className="yellow-btn" onClick={() => { setScreen("projects"); syncRouteState("projects", undefined, undefined, "push"); }}>返回项目</button></main>;
 
+  const getExportField = (shot: Shot, key: string): string => {
+    switch (key) {
+      case "no": return formatShotNo(shot.no, sbShotNoMode);
+      case "shotSize": return shot.shotSize || "";
+      case "duration": return shot.duration ? String(shot.duration) : "";
+      case "content":
+      case "description": return shot.description || "";
+      case "note": return shot.note || "";
+      case "sellingPoint": return shot.sellingPoint || shot.customFields?.["卖点"] || shot.customFields?.["sellingPoint"] || "";
+      case "props": return shot.props || shot.customFields?.["道具"] || shot.customFields?.["props"] || "";
+      case "scene": return shot.scene || "";
+      default: return shot.customFields?.[key] || "";
+    }
+  };
+
   const previewPage = (content: ReactNode, pageNumber: number, totalPages: number) => (
     <article className={`print-page ${orientation === "竖" ? "a4-portrait" : "a4-landscape"}`} key={`${exportType}-${pageNumber}`}>
       <span className="paper-label">{orientation === "竖" ? "A4 纵向" : "A4 横向"} · 第 {pageNumber}/{totalPages} 页</span>
@@ -3448,12 +3445,12 @@ export default function Home() {
           </div>
         </section>
         <button className="export-action" onClick={exportCurrent} disabled={exporting}>
-          <DownloadSimple weight="bold" /> {exporting ? "正在生成…" : `导出 ${exportFormat === "Excel 文件" ? "Excel" : "PDF"}`}
+          <DownloadSimple weight="bold" /> {exporting ? "正在生成…" : "导出"}
         </button>
       </aside>
-      <section className={`print-stage ${fontSizeSetting === "大" ? "font-size-lg" : fontSizeSetting === "小" ? "font-size-sm" : "font-size-md"} ${imageSizeSetting === "大" ? "img-size-lg" : imageSizeSetting === "小" ? "img-size-sm" : "img-size-md"}`}>
+      <section className={`print-stage ${fontSizeSetting === "大" ? "font-size-lg" : fontSizeSetting === "小" ? "font-size-sm" : "font-size-md"} ${imageSizeSetting === "大" ? "img-size-lg" : imageSizeSetting === "中" ? "img-size-md" : "img-size-sm"}`}>
         <div className="preview-top-banner">
-          实时排版预览 · 所见即所得（{exportFormat === "Excel 文件" ? "Excel" : "PDF"} 导出与当前设置一致）
+          导出排版预览（所见即所得：与导出 {exportFormat === "Excel 文件" ? "Excel" : "PDF"} 列序、页数及版式同步）
         </div>
         {exportType === "分镜" && project.cover?.enabled && (
           <article className={`print-page ${orientation === "竖" ? "a4-portrait" : "a4-landscape"} print-cover-page`} key="cover-page-1">
@@ -3506,20 +3503,27 @@ export default function Home() {
                     return (
                       <div className="print-img-cell" key={col.key}>
                         {shot.image ? (
-                          <img src={imageFor(shot)} alt="" style={{ aspectRatio: activeAspect.css }} />
+                          <img
+                            src={imageFor(shot)}
+                            alt=""
+                            style={{
+                              aspectRatio: `${activeAspect.ratio}`,
+                              objectFit: sbSettings.imageFit || "cover",
+                            }}
+                          />
                         ) : (
-                          <div className="print-img-empty" style={{ aspectRatio: activeAspect.css }}>未添加图片</div>
+                          <span className="print-empty-img">未添加图片</span>
                         )}
                       </div>
                     );
                   }
                   if (col.key === "no") {
-                    return <b key={col.key}>{shot.no}</b>;
+                    return <b key={col.key}>{getExportField(shot, col.key)}</b>;
                   }
-                  const val = getExportCellText(shot, col.key);
-                  return (
-                    <p key={col.key} className="print-text-cell">{val}</p>
-                  );
+                  if (col.key === "content" || col.key === "note") {
+                    return <p className="print-content-cell" key={col.key}>{getExportField(shot, col.key)}</p>;
+                  }
+                  return <span key={col.key}>{getExportField(shot, col.key)}</span>;
                 })}
               </div>
             ))}

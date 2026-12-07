@@ -2394,62 +2394,53 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   align-items: center !important;
 }
 .print-page.a4-landscape {
-  max-width: min(1123px, calc(100vw - 376px)) !important;
+  max-width: min(1123px, calc(100vw - 360px)) !important;
   box-sizing: border-box !important;
   width: 100% !important;
   height: auto !important;
-  min-height: 680px;
+  min-height: 760px;
 }
 .print-page.a4-portrait {
-  max-width: min(760px, calc(100vw - 376px)) !important;
+  max-width: min(760px, calc(100vw - 360px)) !important;
   box-sizing: border-box !important;
   width: 100% !important;
   height: auto !important;
-  min-height: 980px;
+  min-height: 1060px;
 }
 .print-table {
   width: 100% !important;
-  max-width: 100% !important;
+  min-width: 0 !important;
 }
-.print-table-row {
-  height: auto !important;
-  min-height: 86px;
-}
-.print-stage.img-size-sm .print-table-row {
-  min-height: 72px;
-}
-.print-stage.img-size-lg .print-table-row {
-  min-height: 106px;
-}
-.print-table-row img,
-.print-img-empty {
+.print-table-row img {
   width: 100% !important;
-  max-width: 132px !important;
   height: auto !important;
+  max-width: 136px !important;
   max-height: 76px !important;
-  object-fit: cover !important;
-  border-radius: 3px;
-  display: block;
-  margin: auto;
+  padding: 2px !important;
 }
-.print-stage.img-size-sm .print-table-row img,
-.print-stage.img-size-sm .print-img-empty {
-  max-width: 110px !important;
-  max-height: 62px !important;
+.print-stage.img-size-md .print-table-row {
+  height: 104px;
 }
-.print-stage.img-size-lg .print-table-row img,
-.print-stage.img-size-lg .print-img-empty {
-  max-width: 152px !important;
+.print-stage.img-size-md .print-table-row img {
+  max-width: 164px !important;
   max-height: 92px !important;
 }
-.print-img-empty {
+.print-stage.img-size-lg .print-table-row {
+  height: 122px;
+}
+.print-stage.img-size-lg .print-table-row img {
+  max-width: 192px !important;
+  max-height: 110px !important;
+}
+.print-empty-img {
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
   background: #f3f4f5;
   color: #94a3b8;
-  font-size: 10px;
-  display: flex !important;
-  align-items: center;
-  justify-content: center;
-  min-height: 54px;
+  font-size: 11px;
+  display: grid;
+  place-items: center;
+  border-radius: 3px;
 }
 @media (max-width: 1100px) {
   .print-page.a4-landscape,
