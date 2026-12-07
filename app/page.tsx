@@ -3507,7 +3507,6 @@ export default function Home() {
         <input className="project-name" value={project.name} onChange={(e) => updateProject({ name: e.target.value })} />
         <nav className="flow-nav">{flowTabs.map((item) => <button key={item} className={tab === item ? "active" : ""} onClick={() => { setTab(item); syncRouteState(screen, project?.id, item, "replace"); }}>{item}</button>)}</nav>
         <div className="project-tools">
-          <div className="flash-logo tiny"><MediaStoryLogo size={32} /></div>
           <button
             type="button"
             className="top-user-avatar-btn"
@@ -3566,25 +3565,28 @@ export default function Home() {
               </div>
             )}
           </div>
-          <button
-            type="button"
-            className="pill-button"
-            onClick={() => setShowScreeningModal(true)}
-            title="播放分镜动态故事板"
-          >
-            <Play weight="fill" /> 放映
-          </button>
-          <button
-            type="button"
-            className={`pill-button cover-btn ${project.cover?.enabled ? "active-brand-btn" : ""}`}
-            onClick={() => setShowCoverModal(true)}
-            title="设置分镜脚本固定封面模板"
-          >
-            <FilmSlate weight={project.cover?.enabled ? "fill" : "regular"} />
-            <span>脚本封面</span>
-            {project.cover?.enabled && <span className="active-dot" />}
-          </button>
-          <button className="pill-button"><ShareNetwork /> 协作</button>
+          {(tab === "分镜制作" || tab === "故事板") && (
+            <>
+              <button
+                type="button"
+                className="pill-button"
+                onClick={() => setShowScreeningModal(true)}
+                title="播放分镜动态故事板"
+              >
+                <Play weight="fill" /> 放映
+              </button>
+              <button
+                type="button"
+                className={`pill-button cover-btn ${project.cover?.enabled ? "active-brand-btn" : ""}`}
+                onClick={() => setShowCoverModal(true)}
+                title="设置分镜脚本固定封面模板"
+              >
+                <FilmSlate weight={project.cover?.enabled ? "fill" : "regular"} />
+                <span>脚本封面</span>
+                {project.cover?.enabled && <span className="active-dot" />}
+              </button>
+            </>
+          )}
           <button className="pill-button" onClick={() => { setScreen("export"); syncRouteState("export", project?.id, tab, "push"); }}><Export /> 导出</button>
         </div>
       </header>
