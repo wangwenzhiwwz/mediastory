@@ -675,7 +675,6 @@ async function makeExcel(project: ExportProject, exportType = "分镜", options?
     cell.alignment = { vertical: "middle", horizontal: "center" };
     cell.border = {
       bottom: { style: "thin", color: { argb: headerArgb } },
-      selectedScenes?: string[];
     };
   });
 
@@ -705,14 +704,12 @@ async function makeExcel(project: ExportProject, exportType = "分镜", options?
         vertical: "middle",
         horizontal: "center",
         wrapText: true,
-        selectedScenes?: string[];
     };
       cell.border = {
         top: { style: "thin", color: { argb: "FFB0B5B9" } },
         left: { style: "thin", color: { argb: "FFB0B5B9" } },
         bottom: { style: "thin", color: { argb: "FFB0B5B9" } },
         right: { style: "thin", color: { argb: "FFB0B5B9" } },
-        selectedScenes?: string[];
     };
     });
     const image = images[index];
@@ -953,7 +950,6 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
             });
             curY += rh;
           }
-          selectedScenes?: string[];
     };
 
         drawPairTable("分组通告 Crew Call", ["工作组", "到场时间", "地点"], notice.crewCalls || []);
@@ -992,7 +988,6 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
             sx += schCols[i];
           });
           curY += 22;
-          selectedScenes?: string[];
     };
         drawScheduleHeader();
         const rowsToDraw = scheduleRows.length
@@ -1056,7 +1051,6 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
             doc.rect(marginX, ty, innerW, 22).fill("#2D3136");
             drawCell(doc, bannerMeta, marginX, ty, innerW, 22, { size: 9, color: "#FFFFFF", align: "center" });
             return ty + 22;
-            selectedScenes?: string[];
     };
 
           let sy = drawSceneHeader();
@@ -1151,7 +1145,11 @@ async function makeVisualExcel(project: ExportProject, exportType: string, optio
       const scene = shot.scene || "未规划镜头";
       groups.set(scene, [...(groups.get(scene) || []), { shot, image: images[index] }]);
     });
-    const blocks = [...groups.entries()].flatMap(([scene, items]) =>
+    const selectedSet = options?.selectedScenes?.length ? new Set(options.selectedScenes) : null;
+    const filteredGroups = [...groups.entries()].filter(([scene, items]) =>
+      selectedSet ? selectedSet.has(scene) : items.length > 0 || scene !== "未规划镜头"
+    );
+    const blocks = filteredGroups.flatMap(([scene, items]) =>
       Array.from({ length: Math.max(1, Math.ceil(items.length / 5)) }, (_, index) => ({
         scene: `${scene}${index ? "（续）" : ""}`,
         items: items.slice(index * 5, index * 5 + 5),
@@ -1289,7 +1287,6 @@ async function makeVisualExcel(project: ExportProject, exportType: string, optio
       if (rowNumber >= 4) cell.border = {
         top: { style: "thin", color: { argb: "FF888888" } }, left: { style: "thin", color: { argb: "FF888888" } },
         bottom: { style: "thin", color: { argb: "FF888888" } }, right: { style: "thin", color: { argb: "FF888888" } },
-        selectedScenes?: string[];
     };
     });
   });
