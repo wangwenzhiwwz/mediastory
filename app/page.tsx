@@ -5203,27 +5203,111 @@ export default function Home() {
       )}
 
       {tab === "拍摄通告" && (
-        <section className="flow-page notice-page">
-          <div className="page-toolbar"><div><h1>发布拍摄通告 <button className="help-dot">?</button></h1></div></div>
-          <button className="create-notice" onClick={createNoticeDraft}><span><Plus /></span>创建通告</button>
-          <h2 className="notice-section">待执行 <span>{(project.notices || []).filter((n) => n.status === "待执行").length}</span></h2>
-          <div className="notice-grid">{(project.notices || []).filter((n) => n.status === "待执行").map((notice) => <article className="notice-summary" key={notice.id}><span className="today-tag">今天</span><h2>{notice.title}</h2><b>待执行</b><div><small>开机日期</small><strong>{new Date(notice.date).toLocaleDateString("zh-CN", { month: "long", day: "numeric" })}</strong><span>{new Date(notice.date).getFullYear()}年</span></div><footer><button onClick={() => { setNoticeDraft({ ...notice }); setNoticeStep(1); }}><PencilSimple /> 编辑</button><button className="danger" onClick={() => updateProject({ notices: (project.notices || []).filter((n) => n.id !== notice.id) })}><Trash /> 删除</button></footer></article>)}</div>
-          <h2 className="notice-section">已过期 <span>{(project.notices || []).filter((n) => n.status === "已过期").length}</span></h2>
+        <section className="flow-page soft-bg notice-page">
+          <div className="page-toolbar">
+            <div>
+              <h1>发布拍摄通告 <button className="help-dot" title="创建并管理每日拍摄通告，支持关联拍摄计划并在导出时自动附带分镜表">?</button></h1>
+            </div>
+          </div>
+          <div className="notice-page-body">
+            <button className="create-notice" onClick={createNoticeDraft}>
+              <span><Plus weight="bold" /></span>
+              <div>
+                <b>创建拍摄通告</b>
+                <small>关联今日拍摄场次、通告时间与人员安排</small>
+              </div>
+            </button>
+            <h2 className="notice-section">待执行 <span>{(project.notices || []).filter((n) => n.status === "待执行").length}</span></h2>
+            <div className="notice-grid">
+              {(project.notices || []).filter((n) => n.status === "待执行").map((notice) => {
+                const selectedScenes = (notice.planSchedules || []).map((ps) => ps.scene).filter(Boolean);
+                const d = notice.date ? new Date(notice.date) : null;
+                return (
+                  <article className="notice-summary" key={notice.id}>
+                    <span className="today-tag">{notice.firstRoll ? `${notice.firstRoll} 开拍` : "待执行"}</span>
+                    <h2>{notice.title}</h2>
+                    <div className="notice-summary-meta">
+                      {d && !Number.isNaN(d.getTime()) ? (
+                        <strong>{d.getFullYear()}年{d.getMonth() + 1}月{d.getDate()}日</strong>
+                      ) : (
+                        <strong>{notice.date || "未设日期"}</strong>
+                      )}
+                      {notice.location && <small><MapPin /> {notice.location}</small>}
+                    </div>
+                    {selectedScenes.length > 0 && (
+                      <div className="notice-scene-tags">
+                        {selectedScenes.slice(0, 5).map((sc) => <span key={sc}>{sc}</span>)}
+                        {selectedScenes.length > 5 && <span>+{selectedScenes.length - 5}</span>}
+                      </div>
+                    )}
+                    <footer>
+                      <button type="button" onClick={() => { setNoticeDraft({ ...notice }); setNoticeStep(1); }}>
+                        <PencilSimple /> 编辑
+                      </button>
+                      <button type="button" onClick={() => { setScreen("export"); setExportType("拍摄通告"); syncRouteState("export", project?.id, "拍摄通告", "push"); }}>
+                        <Export /> 导出
+                      </button>
+                      <button type="button" className="danger" onClick={() => updateProject({ notices: (project.notices || []).filter((n) => n.id !== notice.id) })}>
+                        <Trash /> 删除
+                      </button>
+                    </footer>
+                  </article>
+                );
+              })}
+            </div>
+            {(project.notices || []).some((n) => n.status === "已过期") && (
+              <h2 className="notice-section">已过期 <span>{(project.notices || []).filter((n) => n.status === "已过期").length}</span></h2>
+            )}
+          </div>
         </section>
       )}
 
       {noticeDraft && <div className="notice-editor">
         <header><button onClick={() => setNoticeDraft(null)}><ArrowLeft /></button><h2>编辑拍摄通告</h2></header>
-        <div className="notice-steps"><span className={noticeStep === 1 ? "active" : ""}><b>1</b> 创建通告</span><span className={noticeStep === 2 ? "active" : ""}><b>2</b> 完善通告</span><span className={noticeStep === 3 ? "active" : ""}><b>3</b> 计划与日程</span></div>
-        <div className="notice-form">
-          {noticeStep === 1 && <><aside><h3>基本信息</h3><p>建议单天的拍摄计划至少出具一张拍摄通告</p></aside><section>
-            <label><i>*</i> 通告标题<input value={noticeDraft.title} onChange={(e) => setNoticeDraft({ ...noticeDraft, title: e.target.value })} /></label>
-            <label><i>*</i> 拍摄日期<input type="date" value={noticeDraft.date} onChange={(e) => setNoticeDraft({ ...noticeDraft, date: e.target.value })} /></label>
-            <label>第一镜时间<input type="time" value={noticeDraft.firstRoll} onChange={(e) => setNoticeDraft({ ...noticeDraft, firstRoll: e.target.value })} /></label>
-            <label>拍摄地点<input value={noticeDraft.location} onChange={(e) => setNoticeDraft({ ...noticeDraft, location: e.target.value })} placeholder="输入拍摄地点" /></label>
-            <label>天气<input value={noticeDraft.weather} onChange={(e) => setNoticeDraft({ ...noticeDraft, weather: e.target.value })} placeholder="输入天气信息" /></label>
-            <label>备注<textarea value={noticeDraft.note} onChange={(e) => setNoticeDraft({ ...noticeDraft, note: e.target.value })} /></label>
-          </section></>}
+        <div className="notice-steps">
+          {[
+            { step: 1, label: "创建通告" },
+            { step: 2, label: "完善通告" },
+            { step: 3, label: "计划与日程" },
+          ].map((item, idx) => {
+            const isDone = noticeStep > item.step;
+            const isActive = noticeStep === item.step;
+            return (
+              <div key={item.step} className="notice-step-item-wrap">
+                {idx > 0 && <span className="notice-step-connector" />}
+                <button
+                  type="button"
+                  className={`notice-step-btn ${isActive ? "active" : ""} ${isDone ? "done" : ""}`}
+                  onClick={() => setNoticeStep(item.step)}
+                >
+                  <b>{isDone ? <Check weight="bold" /> : item.step}</b>
+                  <span>{item.label}</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+        <div className={`notice-form ${noticeStep === 3 ? "is-wide" : ""}`}>
+          {noticeStep === 1 && (
+            <>
+              <aside>
+                <h3>基本信息</h3>
+                <p>建议单天的拍摄计划至少出具一张拍摄通告，填写日期、第一镜时间与拍摄地点</p>
+              </aside>
+              <section className="notice-step1-fields">
+                <label><i>*</i> 通告标题<input value={noticeDraft.title} onChange={(e) => setNoticeDraft({ ...noticeDraft, title: e.target.value })} placeholder="输入拍摄通告名称" /></label>
+                <div className="notice-form-2col">
+                  <label><i>*</i> 拍摄日期<input type="date" value={noticeDraft.date} onChange={(e) => setNoticeDraft({ ...noticeDraft, date: e.target.value })} /></label>
+                  <label>第一镜时间<input type="time" value={noticeDraft.firstRoll} onChange={(e) => setNoticeDraft({ ...noticeDraft, firstRoll: e.target.value })} /></label>
+                </div>
+                <div className="notice-form-2col">
+                  <label>拍摄地点<input value={noticeDraft.location} onChange={(e) => setNoticeDraft({ ...noticeDraft, location: e.target.value })} placeholder="输入拍摄地点" /></label>
+                  <label>天气<input value={noticeDraft.weather} onChange={(e) => setNoticeDraft({ ...noticeDraft, weather: e.target.value })} placeholder="输入天气信息" /></label>
+                </div>
+                <label>备注<textarea value={noticeDraft.note} onChange={(e) => setNoticeDraft({ ...noticeDraft, note: e.target.value })} placeholder="填写拍摄注意事项或集合说明（选填）" /></label>
+              </section>
+            </>
+          )}
           {noticeStep === 2 && (
             <>
               <aside>

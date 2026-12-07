@@ -2859,6 +2859,278 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   margin-right: auto;
 }
 
+/* Redesigned Call Sheet List & Editor Layout */
+.notice-page {
+  padding: 0 !important;
+}
+.notice-page .page-toolbar {
+  background: transparent !important;
+  border-bottom: 0 !important;
+  padding: 12px 24px 10px !important;
+}
+.notice-page-body {
+  padding: 6px 24px 48px;
+}
+.notice-page .create-notice {
+  width: 340px;
+  height: auto;
+  padding: 20px 22px;
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+  justify-content: flex-start;
+  gap: 14px;
+  margin-bottom: 24px;
+  text-align: left;
+  transition: border-color 0.16s, box-shadow 0.16s, transform 0.16s;
+}
+.notice-page .create-notice:hover {
+  border-color: #ffbe18;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
+  transform: translateY(-1px);
+}
+.notice-page .create-notice b {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+  color: #0f172a;
+}
+.notice-page .create-notice small {
+  display: block;
+  font-size: 11.5px;
+  color: #94a3b8;
+  margin-top: 3px;
+}
+.notice-page .notice-section {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 22px 0 14px;
+}
+.notice-page .notice-summary {
+  width: 340px;
+  min-height: 220px;
+  padding: 22px;
+  border: 1px solid #eef2f6;
+  border-radius: 14px;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.notice-page .notice-summary > h2 {
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 6px 0 0;
+  padding-right: 72px;
+}
+.notice-summary-meta {
+  margin-top: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.notice-summary-meta strong {
+  font-size: 13.5px !important;
+  color: #334155;
+  margin: 0 !important;
+}
+.notice-summary-meta small {
+  display: flex !important;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: #64748b !important;
+}
+.notice-scene-tags {
+  margin-top: 2px !important;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.notice-scene-tags span {
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+.notice-page .notice-summary footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+}
+.notice-page .notice-summary footer button {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  color: #334155;
+}
+.notice-page .notice-summary footer button:hover {
+  background: #e2e8f0;
+}
+
+/* Notice Editor Improvements */
+.notice-editor > header {
+  position: sticky;
+  top: 0;
+  background: #ffffff;
+  z-index: 10;
+}
+.notice-steps {
+  height: 68px !important;
+  gap: 14px !important;
+}
+.notice-step-item-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.notice-step-connector {
+  width: 56px;
+  border-top: 1px dashed #cbd5e1;
+}
+.notice-step-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 0.15s, color 0.15s;
+}
+.notice-step-btn:hover {
+  background: #f8fafc;
+}
+.notice-step-btn b {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #94a3b8;
+  font-size: 12px;
+  margin-right: 0 !important;
+}
+.notice-step-btn.done {
+  color: #64748b;
+}
+.notice-step-btn.done b {
+  background: #fffbeb;
+  color: #d97706;
+  border: 1px solid #fde68a;
+}
+.notice-step-btn.active {
+  color: #0f172a;
+}
+.notice-step-btn.active b {
+  background: var(--yellow);
+  color: #0f172a;
+}
+.notice-form {
+  max-width: 1120px !important;
+  margin: 36px auto !important;
+  padding: 0 28px;
+  grid-template-columns: 220px 1fr !important;
+  gap: 44px !important;
+  align-items: start;
+}
+.notice-form aside h3 {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+  margin-bottom: 6px;
+}
+.notice-form aside p {
+  font-size: 12px !important;
+  color: #94a3b8 !important;
+  line-height: 1.6 !important;
+}
+.notice-step1-fields {
+  max-width: 620px;
+}
+.notice-form-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.notice-form-2col label {
+  display: block;
+  font-size: 12px;
+  font-weight: 800;
+  margin-bottom: 20px;
+}
+.notice-form input,
+.notice-form textarea,
+.notice-form select {
+  font-size: 13px;
+  color: #0f172a;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+.notice-form input:focus,
+.notice-form textarea:focus,
+.notice-form select:focus {
+  outline: none;
+  border-color: #ffbe18;
+  box-shadow: 0 0 0 3px rgba(255, 190, 24, 0.14);
+}
+.people-form {
+  max-width: 720px;
+}
+.people-form > div input,
+.people-form > div select,
+.notice-call-row input,
+.notice-sch-row input,
+.notice-sch-row select {
+  margin-top: 0 !important;
+  height: 38px !important;
+  padding: 0 10px !important;
+  line-height: 36px;
+}
+.people-form > div {
+  align-items: center !important;
+}
+.people-form > div button,
+.notice-call-row button,
+.notice-sch-row button {
+  height: 38px !important;
+  width: 38px !important;
+  border-radius: 8px !important;
+}
+.notice-schedule-editor {
+  max-width: 840px;
+}
+.notice-sch-block {
+  padding-bottom: 24px;
+  border-bottom: 1px solid #f1f5f9;
+}
+.notice-sch-block:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.notice-sch-cols-label {
+  grid-template-columns: 1.6fr 88px 88px 112px 112px 1.2fr 38px !important;
+}
+.notice-sch-cols-label.is-other {
+  grid-template-columns: 1.8fr 112px 112px 1.4fr 38px !important;
+}
+.notice-sch-row {
+  grid-template-columns: 1.6fr 88px 88px 112px 112px 1.2fr 38px !important;
+}
+.notice-sch-row.is-other {
+  grid-template-columns: 1.8fr 112px 112px 1.4fr 38px !important;
+}
+
 /* =========================================================================
    Thorough Script Cover Editor & Template Polish
    ========================================================================= */
