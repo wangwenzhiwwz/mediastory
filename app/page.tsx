@@ -3811,7 +3811,6 @@ export default function Home() {
                 </button>
               </div>
             </div>
-          )}
           <div className={`shot-table ${aspectOrientationClass}`} style={sbTableVars}>
             <div className="table-head" style={{ gridTemplateColumns: tableTemplate }}>
               <span>排序</span>
