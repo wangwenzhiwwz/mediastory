@@ -1418,6 +1418,9 @@ export default function Home() {
   const [draggingPlanScene, setDraggingPlanScene] = useState<string | null>(null);
   const [dropPlanScene, setDropPlanScene] = useState<string | null>(null);
   const [openPlanMenuScene, setOpenPlanMenuScene] = useState<string | null>(null);
+  const [showPlanDisplayMenu, setShowPlanDisplayMenu] = useState(false);
+  const [planShowThumb, setPlanShowThumb] = useState(true);
+  const [planShowDesc, setPlanShowDesc] = useState(true);
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
   const [newProjectMenu, setNewProjectMenu] = useState(false);
@@ -1618,7 +1621,7 @@ export default function Home() {
       if (event.key === "Escape") {
         setNewMenu(false); setNewProjectMenu(false); setSettingsMenu(null); setSelectionMenu(false); setSelectedImageId(null); setImportModalData(null);
         setActiveColMenu(null); setShowAddColPopover(false); setTopMoreMenu(false); setStoryboardSettingsMenu(false); setEditingCol(null);
-        setShowPlanAddToMenu(false); setOpenPlanMenuScene(null);
+        setShowPlanAddToMenu(false); setOpenPlanMenuScene(null); setShowPlanDisplayMenu(false);
       }
       if (event.altKey && event.key.toLowerCase() === "n" && screen === "project" && tab === "分镜制作") {
         event.preventDefault(); addShot();
@@ -4277,6 +4280,7 @@ export default function Home() {
           onClick={() => {
             setOpenPlanMenuScene(null);
             setShowPlanAddToMenu(false);
+            setShowPlanDisplayMenu(false);
           }}
         >
           <div className="page-toolbar">
@@ -4302,16 +4306,27 @@ export default function Home() {
                 <Plus weight="bold" /> 新建拍摄计划
               </button>
             </div>
-            <button
-              className="pill-button"
-              onClick={() => {
-                setTab("分镜制作");
-                setStoryboardSettingsMenu(true);
-                syncRouteState("project", project.id, "分镜制作", "replace");
-              }}
-            >
-              <SquaresFour /> 显示设置
-            </button>
+            <div className="menu-anchor" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className="pill-button"
+                onClick={() => setShowPlanDisplayMenu(!showPlanDisplayMenu)}
+              >
+                <SquaresFour /> 显示设置
+              </button>
+              {showPlanDisplayMenu && (
+                <div className="action-popover plan-display-popover">
+                  <button type="button" onClick={() => setPlanShowThumb(!planShowThumb)}>
+                    <span>显示画面缩略图</span>
+                    <span>{planShowThumb ? <Check weight="bold" /> : ""}</span>
+                  </button>
+                  <button type="button" onClick={() => setPlanShowDesc(!planShowDesc)}>
+                    <span>显示镜头内容</span>
+                    <span>{planShowDesc ? <Check weight="bold" /> : ""}</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
           <div className="plan-board">
             {sceneGroups.map(([scene, shots]) => {
@@ -4504,7 +4519,15 @@ export default function Home() {
                   <div className="plan-list">
                     {!shots.length && (
                       <div className={`plan-empty-box ${isUnplanned ? "is-unplanned-empty" : ""}`}>
-                        <ImageSquare weight="duotone" />
+                        <svg className="plan-empty-svg" width="84" height="44" viewBox="0 0 84 44" fill="none" aria-hidden="true">
+                          <rect x="4" y="6" width="26" height="32" rx="4" fill="#FFFDF5" stroke="#FDE68A" strokeWidth="1.2" strokeDasharray="3 2" />
+                          <rect x="7" y="9" width="20" height="5" rx="2" fill="#FEF3C7" />
+                          <path d="M35 22H49M49 22L45 18M49 22L45 26" stroke="#94A3B8" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+                          <rect x="54" y="6" width="26" height="32" rx="4" fill="#FFFFFF" stroke="#F1F5F9" strokeWidth="1.2" />
+                          <rect x="54" y="6" width="26" height="9" rx="3" fill="#FEF3C7" />
+                          <rect x="58" y="19" width="16" height="3" rx="1.5" fill="#F1F5F9" />
+                          <rect x="58" y="25" width="12" height="3" rx="1.5" fill="#F1F5F9" />
+                        </svg>
                         <span>
                           {isUnplanned ? "已经没有未规划的镜头了" : "你可以将未规划的镜头拖动到此处"}
                         </span>
@@ -4581,19 +4604,21 @@ export default function Home() {
                               {isSelected && <Check weight="bold" />}
                             </span>
                           </button>
-                          <div
-                            className="plan-shot-thumb"
-                            onClick={() => setEditingShot(shot.id)}
-                          >
-                            {shot.image ? (
-                              <img src={imageFor(shot)} alt="" draggable={false} />
-                            ) : (
-                              <div className="plan-shot-empty-thumb">未添加图片</div>
-                            )}
-                          </div>
+                          {planShowThumb && (
+                            <div
+                              className="plan-shot-thumb"
+                              onClick={() => setEditingShot(shot.id)}
+                            >
+                              {shot.image ? (
+                                <img src={imageFor(shot)} alt="" draggable={false} />
+                              ) : (
+                                <div className="plan-shot-empty-thumb">未添加图片</div>
+                              )}
+                            </div>
+                          )}
                           <div className="plan-shot-info" onClick={() => setEditingShot(shot.id)}>
                             <small>镜头 {shot.no}</small>
-                            <b>{shot.description || ""}</b>
+                            {planShowDesc && <b>{shot.description || ""}</b>}
                           </div>
                         </div>
                       );
