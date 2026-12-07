@@ -1418,6 +1418,7 @@ export default function Home() {
   const [noticeStep, setNoticeStep] = useState(1);
   const [exportType, setExportType] = useState("分镜");
   const [exportFormat, setExportFormat] = useState("PDF 文件");
+  const [selectedExportScenes, setSelectedExportScenes] = useState<string[] | null>(null);
   const [exporting, setExporting] = useState(false);
   const [toast, setToast] = useState("");
   const [dragId, setDragId] = useState("");
@@ -1531,7 +1532,11 @@ export default function Home() {
       shots: pageShots,
     })),
   ), [sceneGroups]);
-  const planPages = useMemo(() => chunk(planBlocks, 3), [planBlocks]);
+  const effectiveSelectedExportScenes = useMemo(() => {
+    const allScenes = sceneGroups.map(([s]) => s).filter((s) => s !== "未规划镜头" || (sceneGroups.find(([n]) => n === s)?.[1].length || 0) > 0);
+    if (selectedExportScenes === null) return allScenes;
+    return selectedExportScenes.filter((s) => allScenes.includes(s));
+  }, [sceneGroups, selectedExportScenes]);
   const noticePages = useMemo(() => chunk(project?.notices || [], 2), [project?.notices]);
   const exportColumns = useMemo(() => {
     const base = [{ key: "no", label: "镜号", width: 64, visible: true }, ...visibleColumnSettings];
@@ -2688,6 +2693,7 @@ export default function Home() {
           brandLogo,
           headerColor,
           columns: exportColumns,
+          selectedScenes: exportType === "拍摄计划" ? effectiveSelectedExportScenes : undefined,
           project: {
             ...project,
             client: brandLogo || project.client || "ulefone",
@@ -3393,7 +3399,50 @@ export default function Home() {
     <main className="export-screen">
       <aside className="export-sidebar">
         <header><button onClick={() => { setScreen("project"); syncRouteState("project", project?.id, tab, "push"); }}><ArrowLeft /></button><h2>导出预览</h2></header>
-        <section><h3>内容选择</h3>{["分镜", "故事板", "拍摄计划", "拍摄通告"].map((type) => <label className="radio-row" key={type}><input type="radio" checked={exportType === type} onChange={() => setExportType(type)} />{type}</label>)}</section>
+        <section>
+          <h3>内容选择</h3>
+          {["分镜", "故事板", "拍摄计划", "拍摄通告"].map((type) => (
+            <label className="radio-row" key={type}>
+              <input type="radio" checked={exportType === type} onChange={() => setExportType(type)} />
+              {type}
+            </label>
+          ))}
+          {exportType === "拍摄计划" && (
+            <div className="export-scene-picker">
+              <div className="export-scene-picker-head">
+                <span>选择导出场次 ({effectiveSelectedExportScenes.length})</span>
+                <div>
+                  <button type="button" onClick={() => setSelectedExportScenes(null)}>全选</button>
+                  <button type="button" onClick={() => setSelectedExportScenes([])}>清空</button>
+                </div>
+              </div>
+              <div className="export-scene-picker-list">
+                {sceneGroups
+                  .filter(([scene, shots]) => scene !== "未规划镜头" || shots.length > 0)
+                  .map(([scene, shots]) => {
+                    const checked = effectiveSelectedExportScenes.includes(scene);
+                    return (
+                      <label key={scene} className="export-scene-check">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const base = effectiveSelectedExportScenes;
+                            const next = e.target.checked
+                              ? Array.from(new Set([...base, scene]))
+                              : base.filter((s) => s !== scene);
+                            setSelectedExportScenes(next);
+                          }}
+                        />
+                        <span>{scene}</span>
+                        <small>{shots.length}镜</small>
+                      </label>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+        </section>
         <div className="cover-export-toggle-box">
           <label className="cover-export-toggle-label">
             <input
@@ -3570,7 +3619,65 @@ export default function Home() {
             ))}
           </div>, project.cover?.enabled ? pageIndex + 2 : pageIndex + 1, project.cover?.enabled ? storyboardPages.length + 1 : storyboardPages.length))}
         {exportType === "故事板" && storyPages.map((shots, pageIndex) => previewPage(<div className={`print-grid ${orientation === "竖" ? "is-portrait" : ""}`}>{shots.map((shot) => <div key={shot.id} className={`print-shot ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`} draggable onDragStart={() => setDragId(shot.id)} onDragEnd={endShotDrag} onDragOver={(e) => { e.preventDefault(); if (dragId && dragId !== shot.id) setDropTargetId(shot.id); }} onDrop={(e) => { e.preventDefault(); reorder(shot.id); }}><img src={imageFor(shot)} alt="" style={{ aspectRatio: `${activeAspect.ratio}`, objectFit: sbSettings.imageFit === "适应" ? "contain" : "cover" }} /><div className="print-shot-meta"><span>镜头 {shot.no}</span><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h4>{shot.description || "暂无内容"}</h4></div>)}</div>, pageIndex + 1, storyPages.length))}
-        {exportType === "拍摄计划" && planPages.map((blocks, pageIndex) => previewPage(<div className="export-plan">{blocks.map((block) => <section key={`${block.scene}-${block.shots[0]?.id || "empty"}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); reorder(undefined, block.targetScene); }}><header><h2>{block.scene}</h2><span>{project.dueDate} · {block.shots.length}镜 · {block.shots.reduce((sum, shot) => sum + shot.duration, 0)}秒</span></header>{block.shots.map((shot) => <div className={`export-plan-row ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`} draggable onDragStart={() => setDragId(shot.id)} onDragEnd={endShotDrag} onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); if (dragId && dragId !== shot.id) setDropTargetId(shot.id); }} onDrop={(e) => { e.preventDefault(); e.stopPropagation(); reorder(shot.id, block.targetScene); }} key={shot.id}><b>镜头 {shot.no}</b><img src={imageFor(shot)} alt="" /><p>{shot.description || "暂无内容"}</p><span>{shot.shotSize || "未设置"}</span><span>{shot.status}</span></div>)}</section>)}</div>, pageIndex + 1, planPages.length))}
+        {exportType === "拍摄计划" && (() => {
+          const selectedEntries = sceneGroups.filter(([scene]) => effectiveSelectedExportScenes.includes(scene));
+          if (!selectedEntries.length) {
+            return previewPage(<div className="export-notice"><p className="empty-export">请在左侧勾选至少一个拍摄场次</p></div>, 1, 1);
+          }
+          const planExportPages: Array<{ key: string; node: ReactNode }> = [];
+          selectedEntries.forEach(([scene, shots]) => {
+            const planMeta = project.shootPlans?.find((p) => p.scene === scene);
+            const bannerText = scene === "未规划镜头"
+              ? `未规划镜头 | 共 ${shots.length} 个镜头`
+              : [
+                  scene,
+                  [planMeta?.date, planMeta?.time, planMeta?.timeOfDay, planMeta?.interior].filter(Boolean).join(" "),
+                  planMeta?.location,
+                ].filter(Boolean).join(" | ");
+            const perPage = Math.max(1, exportRowsPerPage - 1);
+            const shotChunks = shots.length ? chunk(shots, perPage) : [[]];
+            shotChunks.forEach((pageShots, cIdx) => {
+              planExportPages.push({
+                key: `plan-${scene}-${cIdx}`,
+                node: (
+                  <div className="print-table">
+                    <div className="print-table-head" style={{ background: headerColor, gridTemplateColumns: exportGridTemplate }}>
+                      {exportColumns.map((col) => <span key={col.key}>{col.label}</span>)}
+                    </div>
+                    <div className="callsheet-scene-banner">{bannerText}</div>
+                    {!pageShots.length ? (
+                      <div style={{ padding: "28px 0", textAlign: "center", color: "#94a3b8", fontSize: 12 }}>该场次暂无镜头</div>
+                    ) : pageShots.map((shot) => (
+                      <div className="print-table-row" style={{ gridTemplateColumns: exportGridTemplate }} key={shot.id}>
+                        {exportColumns.map((col) => {
+                          if (col.key === "image") {
+                            return (
+                              <div className="print-img-cell" key={col.key}>
+                                {shot.image ? (
+                                  <img
+                                    src={imageFor(shot)}
+                                    alt=""
+                                    style={{ aspectRatio: `${activeAspect.ratio}`, objectFit: sbSettings.imageFit === "适应" ? "contain" : "cover" }}
+                                  />
+                                ) : (
+                                  <span className="print-empty-img">未添加图片</span>
+                                )}
+                              </div>
+                            );
+                          }
+                          if (col.key === "no") return <b key={col.key}>{getExportField(shot, col.key)}</b>;
+                          if (col.key === "content" || col.key === "note") return <p className="print-content-cell" key={col.key}>{getExportField(shot, col.key)}</p>;
+                          return <span key={col.key}>{getExportField(shot, col.key)}</span>;
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                ),
+              });
+            });
+          });
+          return planExportPages.map((pg, idx) => previewPage(pg.node, idx + 1, planExportPages.length));
+        })()}
         {exportType === "拍摄通告" && (() => {
           const notices = project.notices || [];
           if (!notices.length) {

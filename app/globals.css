@@ -2687,6 +2687,63 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   font-size: 12px;
   color: #94a3b8;
 }
+.export-scene-picker {
+  margin-top: 10px;
+  padding: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+.export-scene-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #475569;
+  margin-bottom: 8px;
+}
+.export-scene-picker-head > div {
+  display: flex;
+  gap: 8px;
+}
+.export-scene-picker-head button {
+  border: 0;
+  background: transparent;
+  color: #d97706;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+.export-scene-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+.export-scene-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #0f172a;
+  cursor: pointer;
+}
+.export-scene-check input {
+  accent-color: #ffbe18;
+}
+.export-scene-check span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.export-scene-check small {
+  color: #94a3b8;
+  font-size: 11px;
+}
 
 /* =========================================================================
    Thorough Script Cover Editor & Template Polish

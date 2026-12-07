@@ -192,6 +192,7 @@ type ExportOptions = {
   brandLogo?: string;
   headerColor?: string;
   columns?: ExportColumn[];
+  selectedScenes?: string[];
 };
 
 // 默认列定义
@@ -243,7 +244,7 @@ function getField(shot: ExportShot, key: string): string {
 
 async function makePdf(project: ExportProject, exportType = "分镜", options?: ExportOptions) {
   const isPortrait = options?.orientation === "竖";
-  if (exportType !== "分镜") return makeVisualPdf(project, exportType, options);
+  if (exportType !== "分镜" && exportType !== "拍摄计划") return makeVisualPdf(project, exportType, options);
   const pageWidth = isPortrait ? 595.28 : 841.89;
   const pageHeight = isPortrait ? 841.89 : 595.28;
   const left = 30;
@@ -255,7 +256,7 @@ async function makePdf(project: ExportProject, exportType = "分镜", options?: 
     size: "A4",
     layout: isPortrait ? "portrait" : "landscape",
     margins: { top: 20, right: left, bottom: 20, left },
-    info: { Title: `${project.name} - 分镜`, Author: "MediaStory" },
+    info: { Title: `${project.name} - ${exportType}`, Author: "MediaStory" },
   } as PDFKit.PDFDocumentOptions & { font: string });
   const chunks: Buffer[] = [];
   doc.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
@@ -418,11 +419,9 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   });
 }
 
-  function pageHeader() {
+  function pageHeader(sceneBanner?: string) {
     doc.addPage();
-    // Project Name on top-left (bold black, larger)
     doc.font(fontPath).fillColor("#111111").fontSize(20).text(project.name, left, 22, { lineGap: 0 });
-    
     const ulefonePath = path.join(process.cwd(), "public", "brands", "ulefone.png");
     const rugonePath = path.join(process.cwd(), "public", "brands", "rugone.png");
     const normBrand = brandName.toLowerCase().trim();
@@ -437,8 +436,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
         align: "right",
       });
     }
-    
-    // Meta info on top-right below brand logo
+
     doc.fillColor("#555555").fontSize(8.5).text(
       `画幅比 ${project.format || "16:9"}  |  总镜头数 ${project.shots.length}个  |  总时长 ${totalDuration(project)}秒`,
       left + tableWidth - 360,
@@ -446,7 +444,6 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
       { width: 360, align: "right" },
     );
 
-    // Header background (pure black by default)
     doc.rect(left, tableTop, tableWidth, headerHeight).fill(headerBg);
     let x = left;
     headers.forEach((header, index) => {
@@ -457,6 +454,14 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
       });
       x += columns[index];
     });
+    if (sceneBanner) {
+      doc.rect(left, tableTop + headerHeight, tableWidth, 22).fill("#2D3136");
+      drawCell(doc, sceneBanner, left, tableTop + headerHeight, tableWidth, 22, {
+        size: Math.round(9.5 * fontScale),
+        color: "#FFFFFF",
+        align: "center",
+      });
+    }
   }
 
   function footer(pageNumber: number) {
@@ -471,11 +476,115 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
       doc.font(fontPath).fillColor("#F3A600").fontSize(9.5).text(brandName, left, footerY + 2);
     }
     doc.fillColor("#555555").fontSize(8.5).text(
-      `${project.name} · 分镜 · ${pageNumber}`,
+      `${project.name} · ${exportType} · ${pageNumber}`,
       left + tableWidth - 300,
       footerY + 2,
       { width: 300, align: "right" },
     );
+  }
+
+  const drawShotRow = (shot: ExportShot, image: Buffer | null, rowY: number) => {
+    let x = left;
+    let imgX = left;
+    let imgW = 120;
+
+    resolvedCols.forEach((col, i) => {
+      const colW = columns[i];
+      doc.rect(x, rowY, colW, rowHeight).lineWidth(0.6).strokeColor("#B0B5B9").stroke();
+
+      if (col.key === "image") {
+        imgX = x;
+        imgW = colW;
+        x += colW;
+        return;
+      }
+
+      const value = getField(shot, col.key);
+      let fontSize = Math.round(10 * fontScale);
+      if (col.key === "no") fontSize = Math.round(11 * fontScale);
+
+      drawCell(doc, value, x, rowY, colW, rowHeight, {
+        align: "center",
+        size: fontSize,
+        color: "#000000",
+        padding: 5,
+      });
+      x += colW;
+    });
+
+    if (image) {
+      try {
+        const box = fitAspect(imgW - imgPad * 2, rowHeight - imgPad * 2, projectRatio);
+        const drawX = imgX + (imgW - box.width) / 2;
+        doc.image(image, drawX, rowY + (rowHeight - box.height) / 2, {
+          cover: [box.width, box.height],
+          align: "center",
+          valign: "center",
+        });
+      } catch {
+        drawCell(doc, "图片无法加载", imgX, rowY, imgW, rowHeight, { size: 9, color: "#888888" });
+      }
+    } else {
+      doc.rect(imgX + imgPad, rowY + imgPad, imgW - imgPad * 2, rowHeight - imgPad * 2).fill("#F3F4F5");
+      drawCell(doc, "未添加图片", imgX, rowY, imgW, rowHeight, { size: 9, color: "#999999" });
+    }
+  };
+
+  if (exportType === "拍摄计划") {
+    const groups = new Map<string, Array<{ shot: ExportShot; image: Buffer | null }>>();
+    groups.set("未规划镜头", []);
+    project.shootPlans?.forEach((p) => {
+      if (p.scene && !groups.has(p.scene)) groups.set(p.scene, []);
+    });
+    project.shots.forEach((shot, idx) => {
+      const s = shot.scene || "未规划镜头";
+      groups.set(s, [...(groups.get(s) || []), { shot, image: images[idx] }]);
+    });
+    const selectedSet = options?.selectedScenes?.length ? new Set(options.selectedScenes) : null;
+    const planEntries = [...groups.entries()].filter(([scene, items]) => {
+      if (selectedSet) return selectedSet.has(scene);
+      return items.length > 0 || scene !== "未规划镜头";
+    });
+    const planRowsPerPage = Math.max(1, Math.floor((footerY - 10 - (tableTop + headerHeight + 22)) / rowHeight));
+    if (!planEntries.length) {
+      pageHeader("暂无选中场次");
+      footer(1);
+      doc.end();
+      return done;
+    }
+    planEntries.forEach(([scene, items], sIdx) => {
+      const planMeta = project.shootPlans?.find((p) => p.scene === scene);
+      const bannerText = scene === "未规划镜头"
+        ? `未规划镜头 | 共 ${items.length} 个镜头`
+        : [
+            scene,
+            [planMeta?.date, planMeta?.time, planMeta?.timeOfDay, planMeta?.interior].filter(Boolean).join(" "),
+            planMeta?.location,
+          ].filter(Boolean).join(" | ");
+      if (sIdx > 0) footer(doc.bufferedPageRange().count);
+      pageHeader(bannerText);
+      let sy = tableTop + headerHeight + 22;
+      let countOnScenePage = 0;
+      if (!items.length) {
+        doc.rect(left, sy, tableWidth, 90).lineWidth(0.6).strokeColor("#B0B5B9").stroke();
+        drawCell(doc, "该场次暂无镜头", left, sy, tableWidth, 90, { size: 10, color: "#94A3B8" });
+      } else {
+        items.forEach(({ shot, image }) => {
+          if (countOnScenePage >= planRowsPerPage) {
+            footer(doc.bufferedPageRange().count);
+            pageHeader(bannerText);
+            sy = tableTop + headerHeight + 22;
+            countOnScenePage = 0;
+          }
+          drawShotRow(shot, image, sy);
+          sy += rowHeight;
+          countOnScenePage++;
+        });
+      }
+    });
+    footer(doc.bufferedPageRange().count);
+    doc.end();
+    return done;
   }
 
   if (project.cover?.enabled) {
@@ -498,51 +607,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
       countOnCurrentPage = 0;
     }
 
-    let x = left;
-    let imgX = left;
-    let imgW = 120;
-
-    resolvedCols.forEach((col, i) => {
-      const colW = columns[i];
-      doc.rect(x, y, colW, rowHeight).lineWidth(0.6).strokeColor("#B0B5B9").stroke();
-
-      if (col.key === "image") {
-        imgX = x;
-        imgW = colW;
-        x += colW;
-        return;
-      }
-
-      const value = getField(shot, col.key);
-      let fontSize = Math.round(10 * fontScale);
-      if (col.key === "no") fontSize = Math.round(11 * fontScale);
-
-      drawCell(doc, value, x, y, colW, rowHeight, {
-        align: "center",
-        size: fontSize,
-        color: "#000000",
-        padding: 5,
-      });
-      x += colW;
-    });
-
-    const image = images[index];
-    if (image) {
-      try {
-        const box = fitAspect(imgW - imgPad * 2, rowHeight - imgPad * 2, projectRatio);
-        const drawX = imgX + (imgW - box.width) / 2;
-        doc.image(image, drawX, y + (rowHeight - box.height) / 2, {
-          cover: [box.width, box.height],
-          align: "center",
-          valign: "center",
-        });
-      } catch {
-        drawCell(doc, "图片无法加载", imgX, y, imgW, rowHeight, { size: 9, color: "#888888" });
-      }
-    } else {
-      doc.rect(imgX + imgPad, y + imgPad, imgW - imgPad * 2, rowHeight - imgPad * 2).fill("#F3F4F5");
-      drawCell(doc, "未添加图片", imgX, y, imgW, rowHeight, { size: 9, color: "#999999" });
-    }
+    drawShotRow(shot, images[index], y);
 
     y += rowHeight;
     countOnCurrentPage++;
@@ -610,6 +675,7 @@ async function makeExcel(project: ExportProject, exportType = "分镜", options?
     cell.alignment = { vertical: "middle", horizontal: "center" };
     cell.border = {
       bottom: { style: "thin", color: { argb: headerArgb } },
+      selectedScenes?: string[];
     };
   });
 
@@ -639,13 +705,15 @@ async function makeExcel(project: ExportProject, exportType = "分镜", options?
         vertical: "middle",
         horizontal: "center",
         wrapText: true,
-      };
+        selectedScenes?: string[];
+    };
       cell.border = {
         top: { style: "thin", color: { argb: "FFB0B5B9" } },
         left: { style: "thin", color: { argb: "FFB0B5B9" } },
         bottom: { style: "thin", color: { argb: "FFB0B5B9" } },
         right: { style: "thin", color: { argb: "FFB0B5B9" } },
-      };
+        selectedScenes?: string[];
+    };
     });
     const image = images[index];
     if (image && imageColIdx >= 0) {
@@ -885,7 +953,8 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
             });
             curY += rh;
           }
-        };
+          selectedScenes?: string[];
+    };
 
         drawPairTable("分组通告 Crew Call", ["工作组", "到场时间", "地点"], notice.crewCalls || []);
         drawPairTable("演员通告 Actor Call", ["演员", "到场时间", "地点"], notice.actorCalls || []);
@@ -923,7 +992,8 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
             sx += schCols[i];
           });
           curY += 22;
-        };
+          selectedScenes?: string[];
+    };
         drawScheduleHeader();
         const rowsToDraw = scheduleRows.length
           ? scheduleRows
@@ -986,7 +1056,8 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
             doc.rect(marginX, ty, innerW, 22).fill("#2D3136");
             drawCell(doc, bannerMeta, marginX, ty, innerW, 22, { size: 9, color: "#FFFFFF", align: "center" });
             return ty + 22;
-          };
+            selectedScenes?: string[];
+    };
 
           let sy = drawSceneHeader();
           const rowH = 68;
@@ -1218,7 +1289,8 @@ async function makeVisualExcel(project: ExportProject, exportType: string, optio
       if (rowNumber >= 4) cell.border = {
         top: { style: "thin", color: { argb: "FF888888" } }, left: { style: "thin", color: { argb: "FF888888" } },
         bottom: { style: "thin", color: { argb: "FF888888" } }, right: { style: "thin", color: { argb: "FF888888" } },
-      };
+        selectedScenes?: string[];
+    };
     });
   });
   sheet.headerFooter.oddFooter = `&L&KFFC400${project.client || "MediaStory"}&R${project.name} · ${exportType} · &P / &N`;
@@ -1240,6 +1312,7 @@ export async function POST(request: NextRequest) {
       brandLogo?: string;
       headerColor?: string;
       columns?: ExportColumn[];
+      selectedScenes?: string[];
     };
     const project = body.project;
     if (!project?.name || !Array.isArray(project.shots)) {
