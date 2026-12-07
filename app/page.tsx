@@ -58,6 +58,7 @@ export type StoryboardDisplaySettings = {
 type ProjectGroup = {
   id: string;
   name: string;
+  parentId?: string;
   createdAt?: string;
 };
 type Project = {
@@ -1525,23 +1526,53 @@ export default function Home() {
   const [groupModal, setGroupModal] = useState<{ mode: "create" | "rename"; id?: string; name: string } | null>(null);
   const [moveProjectModal, setMoveProjectModal] = useState<Project | null>(null);
   const [draggingProjectId, setDraggingProjectId] = useState<string | null>(null);
+  const [draggingGroupId, setDraggingGroupId] = useState<string | null>(null);
   const [dropGroupId, setDropGroupId] = useState<string | null>(null);
+  const [folderMenuId, setFolderMenuId] = useState<string | null>(null);
 
   const projectGroups = workspace.groups || [];
+  const currentFolderId = activeGroupId === "all" ? null : activeGroupId;
+  const breadcrumbPath = useMemo(() => {
+    const path: ProjectGroup[] = [];
+    const seen = new Set<string>();
+    let cur = currentFolderId;
+    while (cur && !seen.has(cur)) {
+      seen.add(cur);
+      const found = projectGroups.find((g) => g.id === cur);
+      if (!found) break;
+      path.unshift(found);
+      cur = found.parentId || null;
+    }
+    return path;
+  }, [projectGroups, currentFolderId]);
+
+  const visibleFolders = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = q
+      ? projectGroups.filter((g) => g.name.toLowerCase().includes(q))
+      : projectGroups.filter((g) => (g.parentId || null) === currentFolderId);
+    if (projectSort === "name") {
+      return [...list].sort((a, b) => a.name.localeCompare(b.name, "zh-CN"));
+    }
+    return list;
+  }, [projectGroups, currentFolderId, search, projectSort]);
+
   const project = workspace.projects.find((p) => p.id === workspace.activeProjectId) ?? workspace.projects[0];
   const projects = useMemo(() => {
+    const validGroupIds = new Set(projectGroups.map((g) => g.id));
     const groupNameMap = new Map(projectGroups.map((g) => [g.id, g.name]));
     const q = search.trim().toLowerCase();
     const filtered = workspace.projects.filter((p) => {
-      const inGroup = activeGroupId === "all" ? true : p.groupId === activeGroupId;
-      if (!inGroup) return false;
-      if (!q) return true;
-      const gName = p.groupId ? (groupNameMap.get(p.groupId) || "") : "";
-      return (
-        p.name.toLowerCase().includes(q) ||
-        p.client.toLowerCase().includes(q) ||
-        gName.toLowerCase().includes(q)
-      );
+      if (q) {
+        const gName = p.groupId ? (groupNameMap.get(p.groupId) || "") : "";
+        return (
+          p.name.toLowerCase().includes(q) ||
+          p.client.toLowerCase().includes(q) ||
+          gName.toLowerCase().includes(q)
+        );
+      }
+      const pFolder = p.groupId && validGroupIds.has(p.groupId) ? p.groupId : null;
+      return pFolder === currentFolderId;
     });
     if (projectSort === "recent") return filtered;
     const copy = [...filtered];
@@ -1553,7 +1584,7 @@ export default function Home() {
       copy.sort((a, b) => b.shots.length - a.shots.length);
     }
     return copy;
-  }, [workspace.projects, projectGroups, activeGroupId, search, projectSort]);
+  }, [workspace.projects, projectGroups, currentFolderId, search, projectSort]);
   const totalDuration = useMemo(() => project?.shots.reduce((sum, s) => sum + Number(s.duration), 0) ?? 0, [project]);
   const sceneGroups = useMemo(() => {
     const groups = new Map<string, Shot[]>();
@@ -1768,6 +1799,7 @@ export default function Home() {
       setStoryboardSettingsMenu(false);
       setNewProjectMenu(false);
       setProjectMenu(null);
+      setFolderMenuId(null);
       setShowMoveMenu(false);
       setShowSortMenu(false);
     };
@@ -2585,10 +2617,10 @@ export default function Home() {
       const newGroup: ProjectGroup = {
         id: uid("group"),
         name: trimmed,
+        parentId: currentFolderId || undefined,
         createdAt: new Date().toISOString(),
       };
       void persist({ ...workspace, groups: [...existing, newGroup] });
-      setActiveGroupId(newGroup.id);
       setToast(`已新建文件夹“${trimmed}”`);
     } else if (groupModal.id) {
       const nextGroups = existing.map((g) => (g.id === groupModal.id ? { ...g, name: trimmed } : g));
@@ -2599,12 +2631,37 @@ export default function Home() {
   }
 
   function deleteGroup(group: ProjectGroup) {
-    if (!confirm(`确定删除文件夹“${group.name}”吗？其中的项目仍会保留在“全部项目”中，不会被删除。`)) return;
-    const nextGroups = (workspace.groups || []).filter((g) => g.id !== group.id);
-    const nextProjects = workspace.projects.map((p) => (p.groupId === group.id ? { ...p, groupId: undefined } : p));
+    if (!confirm(`确定删除文件夹“${group.name}”吗？其中的项目和子文件夹将移回上一级目录，不会被删除。`)) return;
+    const parentId = group.parentId || undefined;
+    const nextGroups = (workspace.groups || [])
+      .filter((g) => g.id !== group.id)
+      .map((g) => (g.parentId === group.id ? { ...g, parentId } : g));
+    const nextProjects = workspace.projects.map((p) => (p.groupId === group.id ? { ...p, groupId: parentId } : p));
     void persist({ ...workspace, groups: nextGroups, projects: nextProjects });
-    if (activeGroupId === group.id) setActiveGroupId("all");
+    if (activeGroupId === group.id) setActiveGroupId(parentId || "all");
     setToast(`已删除文件夹“${group.name}”`);
+  }
+
+  function moveGroupToParent(groupId: string, targetParentId: string) {
+    if (groupId === targetParentId) return;
+    const existing = workspace.groups || [];
+    // Prevent moving a folder into its own descendant
+    let cur: string | undefined = targetParentId || undefined;
+    const seen = new Set<string>();
+    while (cur && !seen.has(cur)) {
+      if (cur === groupId) {
+        setToast("不能将文件夹移动到自身或其子文件夹中");
+        return;
+      }
+      seen.add(cur);
+      cur = existing.find((g) => g.id === cur)?.parentId;
+    }
+    const targetGroup = existing.find((g) => g.id === groupId);
+    if (!targetGroup || (targetGroup.parentId || "") === targetParentId) return;
+    const nextGroups = existing.map((g) => (g.id === groupId ? { ...g, parentId: targetParentId || undefined } : g));
+    void persist({ ...workspace, groups: nextGroups });
+    const destName = targetParentId ? existing.find((g) => g.id === targetParentId)?.name : "我的项目";
+    setToast(`已将文件夹“${targetGroup.name}”移至“${destName || "我的项目"}”`);
   }
 
   function moveProjectToGroup(projectId: string, groupId: string) {
@@ -3566,92 +3623,88 @@ export default function Home() {
           </div>
         </header>
 
-        <div className="projects-folder-bar">
-          <button
-            type="button"
-            className={`folder-pill ${activeGroupId === "all" ? "active" : ""} ${dropGroupId === "all" ? "is-drop-target" : ""}`}
-            onClick={() => setActiveGroupId("all")}
-            onDragOver={(e) => {
-              if (!draggingProjectId) return;
-              e.preventDefault();
-              setDropGroupId("all");
-            }}
-            onDragLeave={() => {
-              if (dropGroupId === "all") setDropGroupId(null);
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              const pid = draggingProjectId || e.dataTransfer.getData("text/plain");
-              if (pid) moveProjectToGroup(pid, "");
-              setDraggingProjectId(null);
-              setDropGroupId(null);
-            }}
-          >
-            <FolderOpen weight={activeGroupId === "all" ? "fill" : "regular"} />
-            <span>全部项目</span>
-            <small>{workspace.projects.length}</small>
-          </button>
-          {projectGroups.map((group) => {
-            const count = workspace.projects.filter((p) => p.groupId === group.id).length;
-            const isActive = activeGroupId === group.id;
-            return (
-              <div
-                key={group.id}
-                className={`folder-pill-wrap ${isActive ? "active" : ""} ${dropGroupId === group.id ? "is-drop-target" : ""}`}
+        <div className="projects-breadcrumb-bar">
+          <div className="projects-breadcrumb-left">
+            {currentFolderId && (
+              <button
+                type="button"
+                className="win-up-btn"
+                title="返回上一级"
+                onClick={() => {
+                  const cur = projectGroups.find((g) => g.id === currentFolderId);
+                  setActiveGroupId(cur?.parentId || "all");
+                }}
+              >
+                <ArrowLeft weight="bold" />
+                <span>返回上一级</span>
+              </button>
+            )}
+            <nav className="win-breadcrumbs" aria-label="文件夹路径">
+              <button
+                type="button"
+                className={`win-crumb ${!currentFolderId ? "active" : ""} ${dropGroupId === "all" ? "is-drop-target" : ""}`}
+                onClick={() => setActiveGroupId("all")}
                 onDragOver={(e) => {
-                  if (!draggingProjectId) return;
+                  if (!draggingProjectId && !draggingGroupId) return;
                   e.preventDefault();
-                  setDropGroupId(group.id);
+                  setDropGroupId("all");
                 }}
                 onDragLeave={() => {
-                  if (dropGroupId === group.id) setDropGroupId(null);
+                  if (dropGroupId === "all") setDropGroupId(null);
                 }}
                 onDrop={(e) => {
                   e.preventDefault();
-                  const pid = draggingProjectId || e.dataTransfer.getData("text/plain");
-                  if (pid) moveProjectToGroup(pid, group.id);
+                  const pid = draggingProjectId || e.dataTransfer.getData("application/x-project-id");
+                  const gid = draggingGroupId || e.dataTransfer.getData("application/x-group-id");
+                  if (pid) moveProjectToGroup(pid, "");
+                  else if (gid) moveGroupToParent(gid, "");
                   setDraggingProjectId(null);
+                  setDraggingGroupId(null);
                   setDropGroupId(null);
                 }}
               >
-                <button
-                  type="button"
-                  className="folder-pill-main"
-                  onClick={() => setActiveGroupId(group.id)}
-                >
-                  <Folder weight={isActive ? "fill" : "regular"} />
-                  <span>{group.name}</span>
-                  <small>{count}</small>
-                </button>
-                <div className="folder-pill-actions">
-                  <button
-                    type="button"
-                    title="重命名文件夹"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setGroupModal({ mode: "rename", id: group.id, name: group.name });
-                    }}
-                  >
-                    <PencilSimple />
-                  </button>
-                  <button
-                    type="button"
-                    className="danger"
-                    title="删除文件夹"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteGroup(group);
-                    }}
-                  >
-                    <Trash />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+                <FolderOpen weight={!currentFolderId ? "fill" : "regular"} />
+                <span>我的项目</span>
+              </button>
+              {breadcrumbPath.map((crumb, idx) => {
+                const isLast = idx === breadcrumbPath.length - 1;
+                return (
+                  <div key={crumb.id} className="win-crumb-item">
+                    <span className="win-crumb-sep">/</span>
+                    <button
+                      type="button"
+                      className={`win-crumb ${isLast ? "active" : ""} ${dropGroupId === crumb.id ? "is-drop-target" : ""}`}
+                      onClick={() => setActiveGroupId(crumb.id)}
+                      onDragOver={(e) => {
+                        if ((!draggingProjectId && !draggingGroupId) || draggingGroupId === crumb.id) return;
+                        e.preventDefault();
+                        setDropGroupId(crumb.id);
+                      }}
+                      onDragLeave={() => {
+                        if (dropGroupId === crumb.id) setDropGroupId(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const pid = draggingProjectId || e.dataTransfer.getData("application/x-project-id");
+                        const gid = draggingGroupId || e.dataTransfer.getData("application/x-group-id");
+                        if (pid) moveProjectToGroup(pid, crumb.id);
+                        else if (gid) moveGroupToParent(gid, crumb.id);
+                        setDraggingProjectId(null);
+                        setDraggingGroupId(null);
+                        setDropGroupId(null);
+                      }}
+                    >
+                      <Folder weight={isLast ? "fill" : "regular"} />
+                      <span>{crumb.name}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </nav>
+          </div>
           <button
             type="button"
-            className="folder-pill-add"
+            className="win-new-folder-btn"
             onClick={handleCreateGroup}
           >
             <Plus weight="bold" />
@@ -3704,15 +3757,98 @@ export default function Home() {
               </div>
             )}
           </article>
+          {visibleFolders.map((group) => {
+            const subFolderCount = projectGroups.filter((g) => g.parentId === group.id).length;
+            const directProjectCount = workspace.projects.filter((p) => p.groupId === group.id).length;
+            const totalItems = subFolderCount + directProjectCount;
+            return (
+              <article
+                key={group.id}
+                className={`folder-card win-folder-card ${draggingGroupId === group.id ? "is-dragging" : ""} ${dropGroupId === group.id ? "is-folder-drop-target" : ""}`}
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData("application/x-group-id", group.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  setDraggingGroupId(group.id);
+                }}
+                onDragEnd={() => {
+                  setDraggingGroupId(null);
+                  setDropGroupId(null);
+                }}
+                onDragOver={(e) => {
+                  if ((!draggingProjectId && !draggingGroupId) || draggingGroupId === group.id) return;
+                  e.preventDefault();
+                  setDropGroupId(group.id);
+                }}
+                onDragLeave={() => {
+                  if (dropGroupId === group.id) setDropGroupId(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const pid = draggingProjectId || e.dataTransfer.getData("application/x-project-id");
+                  const gid = draggingGroupId || e.dataTransfer.getData("application/x-group-id");
+                  if (pid) moveProjectToGroup(pid, group.id);
+                  else if (gid && gid !== group.id) moveGroupToParent(gid, group.id);
+                  setDraggingProjectId(null);
+                  setDraggingGroupId(null);
+                  setDropGroupId(null);
+                }}
+              >
+                <button
+                  type="button"
+                  className="folder-open"
+                  onClick={() => {
+                    setFolderMenuId(null);
+                    setActiveGroupId(group.id);
+                  }}
+                >
+                  <div className="win-folder-visual">
+                    <span className="win-folder-tab" />
+                    <FolderOpen weight="fill" />
+                    <span className="win-folder-count">{totalItems}</span>
+                  </div>
+                  <h3>{group.name}</h3>
+                  <small>
+                    {subFolderCount > 0 && directProjectCount > 0
+                      ? `${subFolderCount} 个文件夹 · ${directProjectCount} 个项目`
+                      : subFolderCount > 0
+                        ? `${subFolderCount} 个文件夹`
+                        : directProjectCount > 0
+                          ? `${directProjectCount} 个项目`
+                          : "空文件夹"}
+                  </small>
+                </button>
+                <button
+                  type="button"
+                  className="card-menu"
+                  title="文件夹操作"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setProjectMenu(null);
+                    setFolderMenuId(folderMenuId === group.id ? null : group.id);
+                  }}
+                >
+                  <DotsThree weight="bold" />
+                </button>
+                {folderMenuId === group.id && (
+                  <div className="mini-menu project-card-menu" onClick={(e) => e.stopPropagation()}>
+                    <button onClick={(e) => { e.stopPropagation(); setFolderMenuId(null); setActiveGroupId(group.id); }}><FolderOpen /> 打开文件夹</button>
+                    <button onClick={(e) => { e.stopPropagation(); setFolderMenuId(null); setGroupModal({ mode: "rename", id: group.id, name: group.name }); }}><PencilSimple /> 重命名</button>
+                    <button className="danger" onClick={(e) => { e.stopPropagation(); setFolderMenuId(null); deleteGroup(group); }}><Trash /> 删除文件夹</button>
+                  </div>
+                )}
+              </article>
+            );
+          })}
           {projects.map((item) => {
-            const itemGroup = item.groupId ? projectGroups.find((g) => g.id === item.groupId) : undefined;
+            const itemGroup = search.trim() && item.groupId ? projectGroups.find((g) => g.id === item.groupId) : undefined;
             return (
               <article
                 className={`folder-card ${draggingProjectId === item.id ? "is-dragging" : ""}`}
                 key={item.id}
                 draggable
                 onDragStart={(e) => {
-                  e.dataTransfer.setData("text/plain", item.id);
+                  e.dataTransfer.setData("application/x-project-id", item.id);
                   e.dataTransfer.effectAllowed = "move";
                   setDraggingProjectId(item.id);
                 }}
@@ -3722,7 +3858,7 @@ export default function Home() {
                 }}
               >
                 <button className="folder-open" onClick={() => openProject(item.id)}>
-                  <div className="folder-visual"><Folder weight="fill" /><span>{item.shots.length}</span></div>
+                  <div className="folder-visual"><FilmSlate weight="fill" /><span>{item.shots.length}</span></div>
                   <h3>{item.name}</h3>
                   <small>{formatProjectDate(item.createdAt)}{item.format ? ` · ${item.format}` : ""}</small>
                   {itemGroup && (
@@ -3734,6 +3870,7 @@ export default function Home() {
                   title="项目操作"
                   onClick={(e) => {
                     e.stopPropagation();
+                    setFolderMenuId(null);
                     setProjectMenu(projectMenu === item.id ? null : item.id);
                   }}
                 >
@@ -3752,13 +3889,18 @@ export default function Home() {
             );
           })}
         </div>
-        {projects.length === 0 && (
+        {visibleFolders.length === 0 && projects.length === 0 && (
           <div className="projects-empty-hint">
             <FolderOpen />
-            <p>{search.trim() ? "未找到匹配的项目" : "当前文件夹暂无项目"}</p>
-            <button type="button" className="yellow-btn" onClick={openNewProjectModal}>
-              <Plus weight="bold" /> 新建项目
-            </button>
+            <p>{search.trim() ? "未找到匹配的文件夹或项目" : "此文件夹为空"}</p>
+            <div style={{ display: "flex", gap: 10 }}>
+              <button type="button" className="pill-button" onClick={handleCreateGroup}>
+                <Folder weight="bold" /> 新建文件夹
+              </button>
+              <button type="button" className="yellow-btn" onClick={openNewProjectModal}>
+                <Plus weight="bold" /> 新建项目
+              </button>
+            </div>
           </div>
         )}
         <button className="floating-help">?</button>
