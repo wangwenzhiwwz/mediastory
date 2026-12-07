@@ -4421,9 +4421,26 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 }
 .plan-column > header.is-draggable-col-header {
   cursor: grab;
+  user-select: none;
+  touch-action: none;
 }
 .plan-column > header.is-draggable-col-header:active {
   cursor: grabbing;
+}
+.plan-col-grip {
+  color: #cbd5e1;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  transition: color 0.15s;
+}
+.plan-column > header.is-draggable-col-header:hover .plan-col-grip {
+  color: #64748b;
+}
+body.is-dragging-plan-col,
+body.is-dragging-plan-col * {
+  cursor: grabbing !important;
+  user-select: none !important;
 }
 .plan-col-title-row {
   display: flex;

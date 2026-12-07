@@ -2183,6 +2183,59 @@ export default function Home() {
     setDropPlanScene(null);
   }
 
+  function startPlanColumnPointerDrag(scene: string, e: React.PointerEvent) {
+    if (e.button !== 0 || scene === "未规划镜头") return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let active = false;
+    let currentTarget: string | null = null;
+
+    const onMove = (ev: PointerEvent) => {
+      if (!active) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
+        active = true;
+        setDraggingPlanScene(scene);
+        document.body.classList.add("is-dragging-plan-col");
+      }
+      const board = document.querySelector(".plan-board") as HTMLElement | null;
+      if (board) {
+        const bRect = board.getBoundingClientRect();
+        if (ev.clientX < bRect.left + 64) board.scrollLeft -= 18;
+        else if (ev.clientX > bRect.right - 64) board.scrollLeft += 18;
+      }
+      const cols = Array.from(document.querySelectorAll<HTMLElement>(".plan-column[data-plan-scene]"));
+      let found: string | null = null;
+      for (const col of cols) {
+        const colScene = col.dataset.planScene;
+        if (!colScene || colScene === "未规划镜头") continue;
+        const rect = col.getBoundingClientRect();
+        if (ev.clientX >= rect.left && ev.clientX <= rect.right) {
+          found = colScene;
+          break;
+        }
+      }
+      currentTarget = found && found !== scene ? found : null;
+      setDropPlanScene(currentTarget);
+    };
+
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      document.body.classList.remove("is-dragging-plan-col");
+      if (active && currentTarget && currentTarget !== scene) {
+        reorderPlanColumn(scene, currentTarget);
+      } else {
+        setDraggingPlanScene(null);
+        setDropPlanScene(null);
+      }
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  }
+
   function openProject(id: string) {
     const selected = workspace.projects.find((item) => item.id === id);
     setColumnSettings(normalizeColumns(selected?.columnSettings));
@@ -4344,20 +4397,15 @@ export default function Home() {
               return (
                 <article
                   className={`plan-column ${isUnplanned ? "unplanned" : ""} ${
-                    !draggingPlanScene && dropTargetId === `scene:${scene}` ? "is-drop-target" : ""
+                    dropTargetId === `scene:${scene}` ? "is-drop-target" : ""
                   } ${draggingPlanScene === scene ? "is-col-dragging" : ""} ${
                     isColDropTarget ? "is-col-drop-target" : ""
                   }`}
                   key={scene}
+                  data-plan-scene={scene}
                   onDragOver={(e) => {
                     e.preventDefault();
                     e.dataTransfer.dropEffect = "move";
-                    if (draggingPlanScene) {
-                      if (!isUnplanned && draggingPlanScene !== scene && dropPlanScene !== scene) {
-                        setDropPlanScene(scene);
-                      }
-                      return;
-                    }
                     if (dragId && dropTargetId !== `scene:${scene}`) setDropTargetId(`scene:${scene}`);
                   }}
                   onDragLeave={(e) => {
@@ -4369,22 +4417,10 @@ export default function Home() {
                       e.clientY >= rect.bottom
                     ) {
                       if (dropTargetId === `scene:${scene}`) setDropTargetId("");
-                      if (dropPlanScene === scene) setDropPlanScene(null);
                     }
                   }}
                   onDrop={(e) => {
                     e.preventDefault();
-                    const planSceneFromData = e.dataTransfer.getData("text/plan-scene");
-                    const activePlanDrag = draggingPlanScene || planSceneFromData;
-                    if (activePlanDrag) {
-                      if (!isUnplanned) {
-                        reorderPlanColumn(activePlanDrag, scene);
-                      } else {
-                        setDraggingPlanScene(null);
-                        setDropPlanScene(null);
-                      }
-                      return;
-                    }
                     const activeDragId = dragId || e.dataTransfer.getData("text/plain");
                     if (activeDragId) {
                       reorder(undefined, isUnplanned ? "" : scene, undefined, activeDragId);
@@ -4395,27 +4431,23 @@ export default function Home() {
                 >
                   <header
                     className={!isUnplanned ? "is-draggable-col-header" : ""}
-                    draggable={!isUnplanned}
-                    onDragStart={(e) => {
-                      if (isUnplanned) return;
-                      e.stopPropagation();
-                      setDraggingPlanScene(scene);
-                      e.dataTransfer.effectAllowed = "move";
-                      e.dataTransfer.setData("text/plan-scene", scene);
+                    onPointerDown={(e) => {
+                      if (!isUnplanned) startPlanColumnPointerDrag(scene, e);
                     }}
-                    onDragEnd={() => {
-                      setDraggingPlanScene(null);
-                      setDropPlanScene(null);
-                    }}
-                    title={!isUnplanned ? "按住可拖动调整列顺序" : undefined}
+                    title={!isUnplanned ? "按住可左右拖动调整列顺序" : undefined}
                   >
                     <div className="plan-col-title-row">
                       <div className="plan-col-title-left">
+                        {!isUnplanned && <DotsSixVertical className="plan-col-grip" weight="bold" />}
                         <h2>{scene}</h2>
                         <span className="plan-col-count">{shots.length}</span>
                       </div>
                       {!isUnplanned && (
-                        <div className="plan-col-actions" onMouseDown={(e) => e.stopPropagation()}>
+                        <div
+                          className="plan-col-actions"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onMouseDown={(e) => e.stopPropagation()}
+                        >
                           <button
                             type="button"
                             title="编辑拍摄计划"
