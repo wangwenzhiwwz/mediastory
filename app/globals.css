@@ -5860,3 +5860,410 @@ body.is-dragging-plan-col * {
   background: #fefce8;
   color: #854d0e;
 }
+
+/* =========================================================
+   Comprehensive Mobile Optimization (<= 768px & <= 480px)
+   ========================================================= */
+@media (max-width: 768px) {
+  html,
+  body {
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Prevent iOS Safari zoom on input focus */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* Bottom Navigation Rail (keep Account accessible!) */
+  .projects-shell {
+    grid-template-columns: 1fr !important;
+  }
+  .project-rail {
+    position: fixed !important;
+    bottom: 0 !important;
+    top: auto !important;
+    left: 0;
+    right: 0;
+    height: calc(60px + env(safe-area-inset-bottom)) !important;
+    padding: 4px 10px env(safe-area-inset-bottom) !important;
+    width: 100% !important;
+    z-index: 45 !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-around !important;
+    background: rgba(255, 255, 255, 0.96) !important;
+    backdrop-filter: blur(10px);
+    border-top: 1px solid #e2e8f0 !important;
+  }
+  .bolt-brand,
+  .floating-help {
+    display: none !important;
+  }
+  .project-rail nav {
+    display: flex !important;
+    flex: 2;
+    justify-content: space-around;
+    padding: 0 !important;
+    gap: 4px;
+  }
+  .project-rail nav button {
+    flex: 1;
+    padding: 6px 4px !important;
+    gap: 2px !important;
+    font-size: 11px !important;
+  }
+  .project-rail .account-anchor {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+  }
+  .project-rail .account-button {
+    display: flex !important;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 8px;
+  }
+  .project-rail .account-button span {
+    font-size: 11px;
+  }
+  .account-popover {
+    bottom: calc(68px + env(safe-area-inset-bottom)) !important;
+    right: 8px !important;
+    left: auto !important;
+  }
+
+  /* Homepage Main, Breadcrumb & 2-Column Grid */
+  .projects-main {
+    padding: 18px 14px calc(86px + env(safe-area-inset-bottom)) !important;
+  }
+  .projects-top {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+  }
+  .projects-top h1 {
+    font-size: 22px !important;
+  }
+  .projects-actions {
+    margin-top: 0 !important;
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .search-box {
+    flex: 1;
+    min-width: 0;
+  }
+  .projects-breadcrumb-bar {
+    margin-top: 14px;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .win-new-folder-btn {
+    margin-left: auto;
+  }
+  .project-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 22px 14px !important;
+    margin-top: 18px !important;
+  }
+  .folder-card,
+  .new-project {
+    max-width: none !important;
+    width: 100% !important;
+  }
+  .folder-visual,
+  .win-folder-visual,
+  .new-project div {
+    height: auto !important;
+    aspect-ratio: 140 / 98 !important;
+  }
+  .card-menu {
+    opacity: 1 !important;
+    bottom: 20px !important;
+    right: 0 !important;
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .create-project-menu,
+  .project-card-menu {
+    max-width: calc(100vw - 32px);
+  }
+
+  /* Project Workspace Header & Flow Tabs */
+  .project-header {
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 10px 12px 0 !important;
+    grid-template-columns: 34px 1fr auto !important;
+    gap: 8px !important;
+    align-items: center !important;
+  }
+  .project-name {
+    font-size: 14px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .project-tools {
+    grid-column: 3 !important;
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+  }
+  .project-tools .pill-button {
+    display: inline-flex !important;
+    height: 32px !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+  }
+  .project-tools .cover-btn span {
+    display: none;
+  }
+  .flow-nav {
+    grid-column: 1 / -1 !important;
+    height: 44px !important;
+    overflow-x: auto !important;
+    justify-content: flex-start !important;
+    scrollbar-width: none;
+    gap: 4px;
+  }
+  .flow-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .flow-nav button {
+    min-width: auto !important;
+    padding: 0 12px !important;
+    white-space: nowrap;
+    font-size: 13px !important;
+  }
+
+  /* Page Toolbar */
+  .page-toolbar {
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 12px 14px !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .page-toolbar > div {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+  }
+  .page-toolbar > div:last-child .pill-button {
+    display: inline-flex !important;
+    height: 34px !important;
+    padding: 0 11px !important;
+    font-size: 12px !important;
+  }
+  .page-toolbar h1 {
+    font-size: 18px !important;
+  }
+  .save-indicator {
+    display: none !important;
+  }
+
+  /* Popovers & Tables */
+  .action-popover,
+  .columns-menu,
+  .display-menu,
+  .new-shot-menu {
+    width: min(350px, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px) !important;
+    max-height: 70vh !important;
+    overflow-y: auto !important;
+  }
+  .shot-table {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Storyboard Grid */
+  .story-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    padding: 10px !important;
+  }
+  .story-card {
+    min-height: 0 !important;
+  }
+
+  /* Shooting Plan Board */
+  .plan-board {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+    padding: 12px !important;
+  }
+  .plan-column {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  .plan-col-actions {
+    opacity: 1 !important;
+  }
+
+  /* Call Sheet List & 3-Step Editor */
+  .notice-page-body {
+    padding: 14px !important;
+  }
+  .create-notice {
+    width: 100% !important;
+    min-height: 82px !important;
+    padding: 14px 16px !important;
+  }
+  .notice-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+  }
+  .notice-summary {
+    width: 100% !important;
+    min-height: 0 !important;
+    padding: 18px !important;
+  }
+  .notice-summary > div {
+    margin-top: 16px !important;
+  }
+  .notice-steps {
+    height: auto !important;
+    padding: 12px 10px !important;
+    gap: 4px !important;
+    justify-content: center !important;
+    overflow-x: auto;
+  }
+  .notice-step-connector {
+    width: 14px !important;
+    margin: 0 4px !important;
+  }
+  .notice-step-btn {
+    font-size: 12px !important;
+    white-space: nowrap;
+  }
+  .notice-step-btn b {
+    width: 22px !important;
+    height: 22px !important;
+    font-size: 11px !important;
+    margin-right: 5px !important;
+  }
+  .notice-form,
+  .notice-form.is-wide {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+    margin: 18px auto 32px !important;
+    padding: 0 14px !important;
+  }
+  .notice-form-2col {
+    grid-template-columns: 1fr !important;
+    gap: 0 !important;
+  }
+  .people-form > div,
+  .notice-call-row {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+  }
+  .notice-sch-cols-label {
+    display: none !important;
+  }
+  .notice-sch-row,
+  .notice-sch-row.is-other {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+    padding: 12px !important;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    margin-bottom: 10px;
+  }
+  .notice-editor {
+    padding-bottom: 120px !important;
+  }
+  .notice-editor > footer {
+    height: auto !important;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+  }
+  .notice-editor > footer button {
+    min-width: 0 !important;
+    width: 100% !important;
+    height: 40px !important;
+  }
+
+  /* Export Screen */
+  .export-screen {
+    grid-template-columns: 1fr !important;
+  }
+  .export-sidebar {
+    position: static !important;
+    height: auto !important;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .print-stage {
+    padding: 12px !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .preview-top-banner {
+    max-width: 100% !important;
+    font-size: 11px !important;
+    padding: 8px 12px !important;
+  }
+
+  /* Modals */
+  .modal-overlay,
+  .modal-backdrop {
+    padding: 12px !important;
+  }
+  .edit-modal,
+  .compact-modal,
+  .storyboard-edit,
+  .column-settings-modal,
+  .project-info-modal,
+  .plan-modal-dialog,
+  .cover-modal-dialog,
+  .export-progress-modal {
+    width: calc(100vw - 24px) !important;
+    max-width: 100% !important;
+    max-height: 88vh !important;
+    overflow-y: auto !important;
+    padding: 18px !important;
+    border-radius: 14px !important;
+  }
+  .project-modal-2col,
+  .form-grid,
+  .plan-modal-grid {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+  .modal-images {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .modal-images > img,
+  .add-image {
+    width: 100% !important;
+    height: 160px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .story-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .page-settings-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
