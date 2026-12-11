@@ -236,7 +236,7 @@ function AppleSelect({
   value: string;
   options: Array<{ value: string; label: string }>;
   placeholder?: string;
-  variant?: "cell" | "field";
+  variant?: "cell" | "field" | "compact";
   className?: string;
   onChange: (value: string) => void;
 }) {
@@ -259,8 +259,8 @@ function AppleSelect({
     const el = triggerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const minW = Math.max(rect.width, variant === "cell" ? 118 : rect.width);
-    const estH = Math.min(264, options.length * 32 + 12);
+    const minW = Math.max(rect.width, variant === "cell" ? 118 : variant === "compact" ? 104 : rect.width);
+    const estH = Math.min(400, options.length * 34 + 12);
     const openAbove = rect.bottom + estH + 10 > window.innerHeight && rect.top > estH + 10;
     const rawLeft = variant === "cell" ? rect.left + rect.width / 2 - minW / 2 : rect.left;
     const clampedLeft = Math.max(8, Math.min(window.innerWidth - minW - 8, rawLeft));
@@ -390,10 +390,12 @@ function AppleSelect({
 function AppleDatePicker({
   value,
   placeholder = "请选择日期",
+  variant = "field",
   onChange,
 }: {
   value: string;
   placeholder?: string;
+  variant?: "field" | "compact";
   onChange: (val: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -487,7 +489,7 @@ function AppleDatePicker({
       <button
         ref={triggerRef}
         type="button"
-        className={`apple-select-trigger is-field ${!value ? "is-placeholder" : ""} ${open ? "is-open" : ""}`}
+        className={`apple-select-trigger is-${variant} ${!value ? "is-placeholder" : ""} ${open ? "is-open" : ""}`}
         onClick={(e) => {
           e.stopPropagation();
           setOpen((v) => !v);
@@ -567,10 +569,12 @@ function AppleDatePicker({
 function AppleTimePicker({
   value,
   placeholder = "请选择时间",
+  variant = "field",
   onChange,
 }: {
   value: string;
   placeholder?: string;
+  variant?: "field" | "compact";
   onChange: (val: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -635,7 +639,7 @@ function AppleTimePicker({
       <button
         ref={triggerRef}
         type="button"
-        className={`apple-select-trigger is-field ${!value ? "is-placeholder" : ""} ${open ? "is-open" : ""}`}
+        className={`apple-select-trigger is-${variant} ${!value ? "is-placeholder" : ""} ${open ? "is-open" : ""}`}
         onClick={(e) => {
           e.stopPropagation();
           setOpen((v) => !v);
@@ -4261,8 +4265,8 @@ export default function Home() {
               </label>
 
               <div className="plan-modal-grid">
-                <label className="plan-modal-field">
-                  <span>时段</span>
+                <div className="plan-modal-field">
+                  <span className="plan-field-label">时段</span>
                   <AppleSelect
                     variant="field"
                     value={planModalDraft.plan.timeOfDay || ""}
@@ -4280,10 +4284,10 @@ export default function Home() {
                       })
                     }
                   />
-                </label>
+                </div>
 
-                <label className="plan-modal-field">
-                  <span>内/外景</span>
+                <div className="plan-modal-field">
+                  <span className="plan-field-label">内/外景</span>
                   <AppleSelect
                     variant="field"
                     value={planModalDraft.plan.interior || ""}
@@ -4301,12 +4305,12 @@ export default function Home() {
                       })
                     }
                   />
-                </label>
+                </div>
               </div>
 
               <div className="plan-modal-grid">
-                <label className="plan-modal-field">
-                  <span>计划拍摄日期</span>
+                <div className="plan-modal-field">
+                  <span className="plan-field-label">计划拍摄日期</span>
                   <AppleDatePicker
                     value={planModalDraft.plan.date || ""}
                     placeholder="请选择日期"
@@ -4317,10 +4321,10 @@ export default function Home() {
                       })
                     }
                   />
-                </label>
+                </div>
 
-                <label className="plan-modal-field">
-                  <span>计划拍摄时间</span>
+                <div className="plan-modal-field">
+                  <span className="plan-field-label">计划拍摄时间</span>
                   <AppleTimePicker
                     value={planModalDraft.plan.time || ""}
                     placeholder="请选择时间"
@@ -4331,7 +4335,7 @@ export default function Home() {
                       })
                     }
                   />
-                </label>
+                </div>
               </div>
 
               <label className="plan-modal-field">
@@ -5104,24 +5108,44 @@ export default function Home() {
           <label>项目名称<input autoFocus value={newProjectDraft.name} onChange={(e) => setNewProjectDraft({ ...newProjectDraft, name: e.target.value })} placeholder="输入项目名称（如：新品发布会主视觉）" onKeyDown={(e) => { if (e.key === "Enter") { addProject(newProjectDraft); setNewProjectDraft(null); } }} /></label>
           <div className="project-modal-2col">
             <label>客户 / 品牌<input value={newProjectDraft.client} onChange={(e) => setNewProjectDraft({ ...newProjectDraft, client: e.target.value })} placeholder="如：ulefone" /></label>
-            <label>默认画幅比
-              <select value={newProjectDraft.format} onChange={(e) => setNewProjectDraft({ ...newProjectDraft, format: e.target.value })}>
-                <option value="16:9">16:9 横屏</option>
-                <option value="9:16">9:16 竖屏</option>
-                <option value="4:3">4:3</option>
-                <option value="1:1">1:1</option>
-                <option value="2.39:1">2.39:1 宽银幕</option>
-              </select>
-            </label>
+            <div className="form-field-wrap">
+              <span className="form-field-label">默认画幅比</span>
+              <AppleSelect
+                variant="field"
+                value={newProjectDraft.format}
+                options={[
+                  { value: "16:9", label: "16:9 横屏" },
+                  { value: "9:16", label: "9:16 竖屏" },
+                  { value: "4:3", label: "4:3" },
+                  { value: "1:1", label: "1:1" },
+                  { value: "2.39:1", label: "2.39:1 宽银幕" },
+                ]}
+                onChange={(val) => setNewProjectDraft({ ...newProjectDraft, format: val })}
+              />
+            </div>
           </div>
           <div className="project-modal-2col">
-            <label>拍摄日期<input type="date" value={newProjectDraft.dueDate} onChange={(e) => setNewProjectDraft({ ...newProjectDraft, dueDate: e.target.value })} /></label>
-            <label>所属文件夹
-              <select value={newProjectDraft.groupId} onChange={(e) => setNewProjectDraft({ ...newProjectDraft, groupId: e.target.value })}>
-                <option value="">不放入文件夹</option>
-                {projectGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
-            </label>
+            <div className="form-field-wrap">
+              <span className="form-field-label">拍摄日期</span>
+              <AppleDatePicker
+                value={newProjectDraft.dueDate}
+                placeholder="请选择日期"
+                onChange={(val) => setNewProjectDraft({ ...newProjectDraft, dueDate: val })}
+              />
+            </div>
+            <div className="form-field-wrap">
+              <span className="form-field-label">所属文件夹</span>
+              <AppleSelect
+                variant="field"
+                value={newProjectDraft.groupId}
+                placeholder="不放入文件夹"
+                options={[
+                  { value: "", label: "不放入文件夹" },
+                  ...projectGroups.map((g) => ({ value: g.id, label: g.name })),
+                ]}
+                onChange={(val) => setNewProjectDraft({ ...newProjectDraft, groupId: val })}
+              />
+            </div>
           </div>
           <div className="modal-actions">
             <button className="pill-button" onClick={() => setNewProjectDraft(null)}>取消</button>
@@ -5176,27 +5200,51 @@ export default function Home() {
           <label>项目名称<input value={editingProject.name} onChange={(e) => setEditingProject({ ...editingProject, name: e.target.value })} /></label>
           <div className="project-modal-2col">
             <label>客户 / 品牌<input value={editingProject.client} onChange={(e) => setEditingProject({ ...editingProject, client: e.target.value })} /></label>
-            <label>画幅比
-              <select value={editingProject.format || "16:9"} onChange={(e) => setEditingProject({ ...editingProject, format: e.target.value })}>
-                <option value="16:9">16:9 横屏</option>
-                <option value="9:16">9:16 竖屏</option>
-                <option value="4:3">4:3</option>
-                <option value="1:1">1:1</option>
-                <option value="2.39:1">2.39:1 宽银幕</option>
-                {editingProject.format && !["16:9", "9:16", "4:3", "1:1", "2.39:1"].includes(editingProject.format) && (
-                  <option value={editingProject.format}>{editingProject.format}</option>
-                )}
-              </select>
-            </label>
+            <div className="form-field-wrap">
+              <span className="form-field-label">画幅比</span>
+              <AppleSelect
+                variant="field"
+                value={editingProject.format || "16:9"}
+                options={(() => {
+                  const base = [
+                    { value: "16:9", label: "16:9 横屏" },
+                    { value: "9:16", label: "9:16 竖屏" },
+                    { value: "4:3", label: "4:3" },
+                    { value: "1:1", label: "1:1" },
+                    { value: "2.39:1", label: "2.39:1 宽银幕" },
+                  ];
+                  const cur = editingProject.format || "";
+                  if (cur && !base.some((b) => b.value === cur)) {
+                    base.push({ value: cur, label: cur });
+                  }
+                  return base;
+                })()}
+                onChange={(val) => setEditingProject({ ...editingProject, format: val })}
+              />
+            </div>
           </div>
           <div className="project-modal-2col">
-            <label>拍摄日期<input type="date" value={editingProject.dueDate || ""} onChange={(e) => setEditingProject({ ...editingProject, dueDate: e.target.value })} /></label>
-            <label>所属文件夹
-              <select value={editingProject.groupId || ""} onChange={(e) => setEditingProject({ ...editingProject, groupId: e.target.value || undefined })}>
-                <option value="">不放入文件夹</option>
-                {projectGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
-            </label>
+            <div className="form-field-wrap">
+              <span className="form-field-label">拍摄日期</span>
+              <AppleDatePicker
+                value={editingProject.dueDate || ""}
+                placeholder="请选择日期"
+                onChange={(val) => setEditingProject({ ...editingProject, dueDate: val })}
+              />
+            </div>
+            <div className="form-field-wrap">
+              <span className="form-field-label">所属文件夹</span>
+              <AppleSelect
+                variant="field"
+                value={editingProject.groupId || ""}
+                placeholder="不放入文件夹"
+                options={[
+                  { value: "", label: "不放入文件夹" },
+                  ...projectGroups.map((g) => ({ value: g.id, label: g.name })),
+                ]}
+                onChange={(val) => setEditingProject({ ...editingProject, groupId: val || undefined })}
+              />
+            </div>
           </div>
           <div className="modal-actions"><button className="pill-button" onClick={() => setEditingProject(null)}>取消</button><button className="yellow-btn" onClick={() => { void persist({ ...workspace, projects: workspace.projects.map((p) => p.id === editingProject.id ? { ...editingProject, name: editingProject.name.trim() || "未命名广告项目" } : p) }); setEditingProject(null); setToast("项目信息已更新"); }}>保存</button></div>
         </section>
@@ -5330,44 +5378,69 @@ export default function Home() {
         </div>
         <section>
           <h3>导出格式</h3>
-          <select className="format-select" value={exportFormat} onChange={(e) => setExportFormat(e.target.value)}>
-            <option>PDF 文件</option>
-            <option>Excel 文件</option>
-          </select>
+          <AppleSelect
+            variant="field"
+            value={exportFormat}
+            options={[
+              { value: "PDF 文件", label: "PDF 文件" },
+              { value: "Excel 文件", label: "Excel 文件" },
+            ]}
+            onChange={(val) => setExportFormat(val)}
+          />
         </section>
         <section>
           <h3>页面设置</h3>
           <div className="page-settings-grid">
-            <label>
-              <select value={orientation} onChange={(e) => setOrientation(e.target.value)}>
-                <option value="横">横</option>
-                <option value="竖">竖</option>
-              </select>
+            <div className="form-field-wrap">
+              <AppleSelect
+                variant="compact"
+                value={orientation}
+                options={[
+                  { value: "横", label: "横版" },
+                  { value: "竖", label: "竖版" },
+                ]}
+                onChange={(val) => setOrientation(val)}
+              />
               <span>纸张方向</span>
-            </label>
-            <label>
-              <select value={fontSizeSetting} onChange={(e) => setFontSizeSetting(e.target.value as any)}>
-                <option value="小">小</option>
-                <option value="中">中</option>
-                <option value="大">大</option>
-              </select>
+            </div>
+            <div className="form-field-wrap">
+              <AppleSelect
+                variant="compact"
+                value={fontSizeSetting}
+                options={[
+                  { value: "小", label: "小号" },
+                  { value: "中", label: "中号" },
+                  { value: "大", label: "大号" },
+                ]}
+                onChange={(val) => setFontSizeSetting(val as any)}
+              />
               <span>文字大小</span>
-            </label>
-            <label>
-              <select value={imageSizeSetting} onChange={(e) => setImageSizeSetting(e.target.value)}>
-                <option value="小">小</option>
-                <option value="中">中</option>
-                <option value="大">大</option>
-              </select>
+            </div>
+            <div className="form-field-wrap">
+              <AppleSelect
+                variant="compact"
+                value={imageSizeSetting}
+                options={[
+                  { value: "小", label: "小图" },
+                  { value: "中", label: "中图" },
+                  { value: "大", label: "大图" },
+                ]}
+                onChange={(val) => setImageSizeSetting(val)}
+              />
               <span>图片大小</span>
-            </label>
-            <label>
-              <select value={maxColumns} onChange={(e) => setMaxColumns(Number(e.target.value))}>
-                <option value={7}>7</option>
-                <option value={8}>8</option>
-              </select>
+            </div>
+            <div className="form-field-wrap">
+              <AppleSelect
+                variant="compact"
+                value={String(maxColumns)}
+                options={[
+                  { value: "7", label: "7 列" },
+                  { value: "8", label: "8 列" },
+                ]}
+                onChange={(val) => setMaxColumns(Number(val))}
+              />
               <span>最大列数</span>
-            </label>
+            </div>
           </div>
           <div className="custom-brand-row">
             <div className="color-swatch-control">
@@ -7469,8 +7542,22 @@ export default function Home() {
               <section className="notice-step1-fields">
                 <label><i>*</i> 通告标题<input value={noticeDraft.title} onChange={(e) => setNoticeDraft({ ...noticeDraft, title: e.target.value })} placeholder="输入拍摄通告名称" /></label>
                 <div className="notice-form-2col">
-                  <label><i>*</i> 拍摄日期<input type="date" value={noticeDraft.date} onChange={(e) => setNoticeDraft({ ...noticeDraft, date: e.target.value })} /></label>
-                  <label>第一镜时间<input type="time" value={noticeDraft.firstRoll} onChange={(e) => setNoticeDraft({ ...noticeDraft, firstRoll: e.target.value })} /></label>
+                  <div className="form-field-wrap">
+                    <span className="form-field-label"><i>*</i> 拍摄日期</span>
+                    <AppleDatePicker
+                      value={noticeDraft.date}
+                      placeholder="请选择拍摄日期"
+                      onChange={(val) => setNoticeDraft({ ...noticeDraft, date: val })}
+                    />
+                  </div>
+                  <div className="form-field-wrap">
+                    <span className="form-field-label">第一镜时间</span>
+                    <AppleTimePicker
+                      value={noticeDraft.firstRoll}
+                      placeholder="请选择时间"
+                      onChange={(val) => setNoticeDraft({ ...noticeDraft, firstRoll: val })}
+                    />
+                  </div>
                 </div>
                 <div className="notice-form-2col">
                   <label>拍摄地点<input value={noticeDraft.location} onChange={(e) => setNoticeDraft({ ...noticeDraft, location: e.target.value })} placeholder="输入拍摄地点" /></label>
@@ -7490,11 +7577,20 @@ export default function Home() {
                 <h4 className="notice-subhead">剧组联系人</h4>
                 {noticeDraft.people.map((person, index) => (
                   <div key={`${person.role}-${index}`}>
-                    <select value={person.role} onChange={(e) => setNoticeDraft({ ...noticeDraft, people: noticeDraft.people.map((p, i) => i === index ? { ...p, role: e.target.value } : p) })}>
-                      <option>导演 Director</option><option>摄影 DOP</option><option>制片 Producer</option><option>联系人 Contact</option><option>灯光 Gaffer</option>
-                    </select>
+                    <AppleSelect
+                      variant="field"
+                      value={person.role}
+                      options={[
+                        { value: "导演 Director", label: "导演 Director" },
+                        { value: "摄影 DOP", label: "摄影 DOP" },
+                        { value: "制片 Producer", label: "制片 Producer" },
+                        { value: "联系人 Contact", label: "联系人 Contact" },
+                        { value: "灯光 Gaffer", label: "灯光 Gaffer" },
+                      ]}
+                      onChange={(val) => setNoticeDraft({ ...noticeDraft, people: noticeDraft.people.map((p, i) => i === index ? { ...p, role: val } : p) })}
+                    />
                     <input value={person.name} onChange={(e) => setNoticeDraft({ ...noticeDraft, people: noticeDraft.people.map((p, i) => i === index ? { ...p, name: e.target.value } : p) })} placeholder="请输入姓名和电话" />
-                    <button onClick={() => setNoticeDraft({ ...noticeDraft, people: noticeDraft.people.filter((_, i) => i !== index) })}><Trash /></button>
+                    <button type="button" onClick={() => setNoticeDraft({ ...noticeDraft, people: noticeDraft.people.filter((_, i) => i !== index) })}><Trash /></button>
                   </div>
                 ))}
                 <button className="add-person" onClick={() => setNoticeDraft({ ...noticeDraft, people: [...noticeDraft.people, { role: "联系人 Contact", name: "" }] })}><UserPlus /> 添加人员</button>
@@ -7507,17 +7603,22 @@ export default function Home() {
                       next[idx] = { ...item, name: e.target.value };
                       setNoticeDraft({ ...noticeDraft, crewCalls: next });
                     }} />
-                    <input type="time" value={item.callTime} onChange={(e) => {
-                      const next = [...(noticeDraft.crewCalls || [])];
-                      next[idx] = { ...item, callTime: e.target.value };
-                      setNoticeDraft({ ...noticeDraft, crewCalls: next });
-                    }} />
+                    <AppleTimePicker
+                      variant="field"
+                      value={item.callTime}
+                      placeholder="集合时间"
+                      onChange={(val) => {
+                        const next = [...(noticeDraft.crewCalls || [])];
+                        next[idx] = { ...item, callTime: val };
+                        setNoticeDraft({ ...noticeDraft, crewCalls: next });
+                      }}
+                    />
                     <input value={item.location} placeholder="集合地点" onChange={(e) => {
                       const next = [...(noticeDraft.crewCalls || [])];
                       next[idx] = { ...item, location: e.target.value };
                       setNoticeDraft({ ...noticeDraft, crewCalls: next });
                     }} />
-                    <button onClick={() => setNoticeDraft({ ...noticeDraft, crewCalls: (noticeDraft.crewCalls || []).filter((_, i) => i !== idx) })}><Trash /></button>
+                    <button type="button" onClick={() => setNoticeDraft({ ...noticeDraft, crewCalls: (noticeDraft.crewCalls || []).filter((_, i) => i !== idx) })}><Trash /></button>
                   </div>
                 ))}
                 <button className="add-person" onClick={() => setNoticeDraft({ ...noticeDraft, crewCalls: [...(noticeDraft.crewCalls || []), { name: "", callTime: noticeDraft.firstRoll || "09:30", location: "" }] })}><Plus /> 添加工作组</button>
@@ -7530,17 +7631,22 @@ export default function Home() {
                       next[idx] = { ...item, name: e.target.value };
                       setNoticeDraft({ ...noticeDraft, actorCalls: next });
                     }} />
-                    <input type="time" value={item.callTime} onChange={(e) => {
-                      const next = [...(noticeDraft.actorCalls || [])];
-                      next[idx] = { ...item, callTime: e.target.value };
-                      setNoticeDraft({ ...noticeDraft, actorCalls: next });
-                    }} />
+                    <AppleTimePicker
+                      variant="field"
+                      value={item.callTime}
+                      placeholder="集合时间"
+                      onChange={(val) => {
+                        const next = [...(noticeDraft.actorCalls || [])];
+                        next[idx] = { ...item, callTime: val };
+                        setNoticeDraft({ ...noticeDraft, actorCalls: next });
+                      }}
+                    />
                     <input value={item.location} placeholder="集合地点" onChange={(e) => {
                       const next = [...(noticeDraft.actorCalls || [])];
                       next[idx] = { ...item, location: e.target.value };
                       setNoticeDraft({ ...noticeDraft, actorCalls: next });
                     }} />
-                    <button onClick={() => setNoticeDraft({ ...noticeDraft, actorCalls: (noticeDraft.actorCalls || []).filter((_, i) => i !== idx) })}><Trash /></button>
+                    <button type="button" onClick={() => setNoticeDraft({ ...noticeDraft, actorCalls: (noticeDraft.actorCalls || []).filter((_, i) => i !== idx) })}><Trash /></button>
                   </div>
                 ))}
                 <button className="add-person" onClick={() => setNoticeDraft({ ...noticeDraft, actorCalls: [...(noticeDraft.actorCalls || []), { name: "", callTime: "09:00", location: "" }] })}><Plus /> 添加演员</button>
@@ -7599,10 +7705,15 @@ export default function Home() {
                       const sceneOptions = Array.from(new Set([...availableScenes, ps.scene].filter(Boolean)));
                       return (
                         <div className="notice-sch-row" key={ps.id}>
-                          <select
+                          <AppleSelect
+                            variant="compact"
                             value={ps.scene}
-                            onChange={(e) => {
-                              const picked = e.target.value;
+                            placeholder="请选择场景"
+                            options={[
+                              { value: "", label: "请选择场景" },
+                              ...sceneOptions.map((s) => ({ value: s, label: s })),
+                            ]}
+                            onChange={(picked) => {
                               const meta = project?.shootPlans?.find((p) => p.scene === picked);
                               const next = [...planSchedules];
                               next[idx] = {
@@ -7614,45 +7725,49 @@ export default function Home() {
                               };
                               setNoticeDraft({ ...noticeDraft, planSchedules: next });
                             }}
-                          >
-                            <option value="">请选择场景</option>
-                            {sceneOptions.map((s) => <option key={s} value={s}>{s}</option>)}
-                          </select>
-                          <select
+                          />
+                          <AppleSelect
+                            variant="compact"
                             value={ps.timeOfDay}
-                            onChange={(e) => {
+                            options={["白天", "夜晚", "日出", "清晨", "中午", "下午", "傍晚", "黄昏", "日", "夜", "晨", "昏", "全天"]
+                              .filter((v) => v === ps.timeOfDay || !["日", "夜", "晨", "昏", "全天"].includes(v))
+                              .filter((v, i, arr) => arr.indexOf(v) === i)
+                              .map((v) => ({ value: v, label: v }))}
+                            onChange={(val) => {
                               const next = [...planSchedules];
-                              next[idx] = { ...ps, timeOfDay: e.target.value };
-                              setNoticeDraft({ ...noticeDraft, planSchedules: next });
-                            }}
-                          >
-                            {["清晨", "白天", "下午", "傍晚", "夜晚", "日", "夜", "晨", "昏", "全天"].map((v) => <option key={v} value={v}>{v}</option>)}
-                          </select>
-                          <select
-                            value={ps.interior}
-                            onChange={(e) => {
-                              const next = [...planSchedules];
-                              next[idx] = { ...ps, interior: e.target.value };
-                              setNoticeDraft({ ...noticeDraft, planSchedules: next });
-                            }}
-                          >
-                            {["外景", "内景", "内外景", "棚景"].map((v) => <option key={v} value={v}>{v}</option>)}
-                          </select>
-                          <input
-                            type="time"
-                            value={ps.startTime}
-                            onChange={(e) => {
-                              const next = [...planSchedules];
-                              next[idx] = { ...ps, startTime: e.target.value };
+                              next[idx] = { ...ps, timeOfDay: val };
                               setNoticeDraft({ ...noticeDraft, planSchedules: next });
                             }}
                           />
-                          <input
-                            type="time"
-                            value={ps.endTime}
-                            onChange={(e) => {
+                          <AppleSelect
+                            variant="compact"
+                            value={ps.interior}
+                            options={["内景", "外景", "内外景", "棚景"]
+                              .filter((v) => v === ps.interior || !["内外景", "棚景"].includes(v))
+                              .map((v) => ({ value: v, label: v }))}
+                            onChange={(val) => {
                               const next = [...planSchedules];
-                              next[idx] = { ...ps, endTime: e.target.value };
+                              next[idx] = { ...ps, interior: val };
+                              setNoticeDraft({ ...noticeDraft, planSchedules: next });
+                            }}
+                          />
+                          <AppleTimePicker
+                            variant="compact"
+                            value={ps.startTime}
+                            placeholder="开始"
+                            onChange={(val) => {
+                              const next = [...planSchedules];
+                              next[idx] = { ...ps, startTime: val };
+                              setNoticeDraft({ ...noticeDraft, planSchedules: next });
+                            }}
+                          />
+                          <AppleTimePicker
+                            variant="compact"
+                            value={ps.endTime}
+                            placeholder="结束"
+                            onChange={(val) => {
+                              const next = [...planSchedules];
+                              next[idx] = { ...ps, endTime: val };
                               setNoticeDraft({ ...noticeDraft, planSchedules: next });
                             }}
                           />
@@ -7710,21 +7825,23 @@ export default function Home() {
                             setNoticeDraft({ ...noticeDraft, otherSchedules: next });
                           }}
                         />
-                        <input
-                          type="time"
+                        <AppleTimePicker
+                          variant="compact"
                           value={os.startTime}
-                          onChange={(e) => {
+                          placeholder="开始"
+                          onChange={(val) => {
                             const next = [...otherSchedules];
-                            next[idx] = { ...os, startTime: e.target.value };
+                            next[idx] = { ...os, startTime: val };
                             setNoticeDraft({ ...noticeDraft, otherSchedules: next });
                           }}
                         />
-                        <input
-                          type="time"
+                        <AppleTimePicker
+                          variant="compact"
                           value={os.endTime}
-                          onChange={(e) => {
+                          placeholder="结束"
+                          onChange={(val) => {
                             const next = [...otherSchedules];
-                            next[idx] = { ...os, endTime: e.target.value };
+                            next[idx] = { ...os, endTime: val };
                             setNoticeDraft({ ...noticeDraft, otherSchedules: next });
                           }}
                         />
@@ -8006,15 +8123,49 @@ export default function Home() {
                     placeholder="列名称"
                   />
                   <div className="col-width-box">
-                    <input
-                      type="range"
-                      min={getMinColWidth(column)}
-                      max="480"
-                      step="5"
-                      value={Math.max(getMinColWidth(column), column.width)}
-                      onChange={(e) => updateColumn(column.key, { width: Math.max(getMinColWidth(column), Number(e.target.value)) })}
-                    />
-                    <span className="col-width-num">{Math.max(getMinColWidth(column), column.width)}px</span>
+                    <div className="col-width-stepper">
+                      <button
+                        type="button"
+                        className="col-width-step-btn"
+                        disabled={Math.max(getMinColWidth(column), column.width) <= getMinColWidth(column)}
+                        onClick={() => {
+                          const minW = getMinColWidth(column);
+                          const cur = Math.max(minW, column.width);
+                          updateColumn(column.key, { width: Math.max(minW, cur - 20) });
+                        }}
+                        title="减小列宽"
+                      >
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        className="col-width-direct-input"
+                        min={getMinColWidth(column)}
+                        max={480}
+                        step={5}
+                        value={Math.max(getMinColWidth(column), column.width)}
+                        onChange={(e) => {
+                          const n = parseInt(e.target.value, 10);
+                          if (!Number.isNaN(n)) {
+                            updateColumn(column.key, { width: Math.min(480, Math.max(getMinColWidth(column), n)) });
+                          }
+                        }}
+                      />
+                      <span className="col-width-unit">px</span>
+                      <button
+                        type="button"
+                        className="col-width-step-btn"
+                        disabled={Math.max(getMinColWidth(column), column.width) >= 480}
+                        onClick={() => {
+                          const minW = getMinColWidth(column);
+                          const cur = Math.max(minW, column.width);
+                          updateColumn(column.key, { width: Math.min(480, cur + 20) });
+                        }}
+                        title="增加列宽"
+                      >
+                        +
+                      </button>
+                    </div>
                   </div>
                   <div className="col-reorder-actions">
                     <button
@@ -8126,23 +8277,67 @@ export default function Home() {
                 autoFocus
               />
             </label>
-            <label>
-              列宽 (当前: {editingCol.width}px)
-              <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "8px" }}>
+            <div className="form-field-wrap">
+              <span className="form-field-label">列宽（最窄 {getMinColWidth(editingCol)}px）</span>
+              <div className="col-width-preset-bar">
+                {[
+                  { label: "紧凑", w: getMinColWidth(editingCol) },
+                  { label: "标准", w: Math.max(getMinColWidth(editingCol), 160) },
+                  { label: "较宽", w: Math.max(getMinColWidth(editingCol), 240) },
+                  { label: "超宽", w: Math.max(getMinColWidth(editingCol), 340) },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    className={`col-width-preset-chip ${editingCol.width === preset.w ? "active" : ""}`}
+                    onClick={() => setEditingCol({ ...editingCol, width: preset.w })}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+              <div className="col-width-stepper is-modal">
+                <button
+                  type="button"
+                  className="col-width-step-btn"
+                  disabled={Math.max(getMinColWidth(editingCol), editingCol.width) <= getMinColWidth(editingCol)}
+                  onClick={() => {
+                    const minW = getMinColWidth(editingCol);
+                    const cur = Math.max(minW, editingCol.width);
+                    setEditingCol({ ...editingCol, width: Math.max(minW, cur - 20) });
+                  }}
+                >
+                  −
+                </button>
                 <input
-                  type="range"
-                  min={60}
+                  type="number"
+                  className="col-width-direct-input"
+                  min={getMinColWidth(editingCol)}
                   max={480}
                   step={5}
-                  value={editingCol.width}
-                  onChange={(e) => setEditingCol({ ...editingCol, width: Number(e.target.value) })}
-                  style={{ flex: 1, accentColor: "#ffbe18" }}
+                  value={Math.max(getMinColWidth(editingCol), editingCol.width)}
+                  onChange={(e) => {
+                    const n = parseInt(e.target.value, 10);
+                    if (!Number.isNaN(n)) {
+                      setEditingCol({ ...editingCol, width: Math.min(480, Math.max(getMinColWidth(editingCol), n)) });
+                    }
+                  }}
                 />
-                <span style={{ fontSize: "12px", fontWeight: "bold", width: "45px", textAlign: "right" }}>
-                  {editingCol.width}px
-                </span>
+                <span className="col-width-unit">px</span>
+                <button
+                  type="button"
+                  className="col-width-step-btn"
+                  disabled={Math.max(getMinColWidth(editingCol), editingCol.width) >= 480}
+                  onClick={() => {
+                    const minW = getMinColWidth(editingCol);
+                    const cur = Math.max(minW, editingCol.width);
+                    setEditingCol({ ...editingCol, width: Math.min(480, cur + 20) });
+                  }}
+                >
+                  +
+                </button>
               </div>
-            </label>
+            </div>
             <div className="modal-actions" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "20px" }}>
               <div>
                 {editingCol.custom ? (
