@@ -6327,7 +6327,7 @@ export default function Home() {
                               step="any"
                               min="0"
                               value={shot.duration || ""}
-                              placeholder="输入内容"
+                              placeholder="秒数"
                               onFocus={(e) => e.currentTarget.select()}
                               onWheel={(e) => e.currentTarget.blur()}
                               onChange={(e) => {
