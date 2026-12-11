@@ -6781,6 +6781,12 @@ body.is-dragging-plan-col * {
   font-size: 13.5px;
   font-weight: 600;
 }
+.fullscreen-img-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
 .fullscreen-img-topbar button {
   width: 34px;
   height: 34px;

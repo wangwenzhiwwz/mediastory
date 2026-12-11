@@ -6683,7 +6683,43 @@ export default function Home() {
             <div className="fullscreen-img-dialog" onClick={(e) => e.stopPropagation()}>
               <div className="fullscreen-img-topbar">
                 <span>镜头 {fsShot.no}{fsImages.length > 1 ? ` · 第 ${fullscreenImage.index + 1}/${fsImages.length} 张` : ""}{fsShot.description ? ` — ${fsShot.description}` : ""}</span>
-                <button type="button" onClick={() => setFullscreenImage(null)} title="关闭全屏"><X weight="bold" /></button>
+                <div className="fullscreen-img-actions">
+                  <button
+                    type="button"
+                    title="下载原图"
+                    onClick={async () => {
+                      const extMatch = fsSrc.match(/^data:image\/([a-zA-Z0-9+.-]+);/);
+                      const rawExt = extMatch?.[1]?.toLowerCase() || "jpg";
+                      const ext = rawExt === "jpeg" ? "jpg" : rawExt.replace("+xml", "");
+                      const fileName = `${project.name || "storyboard"}-镜头${fsShot.no}${fsImages.length > 1 ? `-${fullscreenImage.index + 1}` : ""}.${ext}`;
+                      try {
+                        const res = await fetch(fsSrc);
+                        const blob = await res.blob();
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement("a");
+                        a.href = url;
+                        a.download = fileName;
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        URL.revokeObjectURL(url);
+                        setToast(`已开始下载 ${fileName}`);
+                      } catch {
+                        const a = document.createElement("a");
+                        a.href = fsSrc;
+                        a.download = fileName;
+                        a.target = "_blank";
+                        a.rel = "noopener noreferrer";
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                      }
+                    }}
+                  >
+                    <DownloadSimple weight="bold" />
+                  </button>
+                  <button type="button" onClick={() => setFullscreenImage(null)} title="关闭全屏"><X weight="bold" /></button>
+                </div>
               </div>
               <div className="fullscreen-img-stage">
                 {fsImages.length > 1 && (
