@@ -6769,3 +6769,107 @@ body.is-dragging-plan-col * {
 .fullscreen-nav-btn:hover {
   background: rgba(15, 23, 42, 0.9);
 }
+
+/* =========================================================
+   Unified Modern Select Dropdown Appearance
+   ========================================================= */
+.notice-form select,
+.edit-modal select,
+.plan-modal-field select,
+.project-info-modal select,
+.format-select,
+.template-select,
+.logo-select-control select,
+.page-settings-grid select,
+.shot-row select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px 14px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.notice-form select,
+.edit-modal select,
+.plan-modal-field select,
+.project-info-modal select,
+.format-select,
+.template-select,
+.logo-select-control select {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding-left: 11px;
+  padding-right: 32px;
+  color: #0f172a;
+  font-weight: 500;
+}
+
+.notice-form select:hover,
+.edit-modal select:hover,
+.plan-modal-field select:hover,
+.project-info-modal select:hover,
+.format-select:hover,
+.template-select:hover,
+.logo-select-control select:hover,
+.page-settings-grid select:hover {
+  border-color: #cbd5e1;
+  background-color: #f8fafc;
+}
+
+.notice-form select:focus,
+.edit-modal select:focus,
+.plan-modal-field select:focus,
+.project-info-modal select:focus,
+.format-select:focus,
+.template-select:focus,
+.logo-select-control select:focus,
+.page-settings-grid select:focus {
+  outline: none;
+  border-color: #f59e0b !important;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15);
+}
+
+.page-settings-grid select {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  padding: 0 20px 0 6px !important;
+  background-position: right 5px center;
+  background-size: 12px 12px;
+}
+
+.shot-row select {
+  min-width: 74px;
+  max-width: calc(100% - 10px);
+  height: 34px !important;
+  padding: 0 24px 0 10px !important;
+  border: 1px solid transparent;
+  border-radius: 7px !important;
+  background-color: transparent;
+  background-position: right 6px center;
+  background-size: 12px 12px;
+  font-weight: 600;
+  color: #334155;
+}
+.shot-row select:hover {
+  border-color: #cbd5e1;
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+.shot-row select:focus {
+  background-color: #ffffff !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23d97706' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+}
+
+select option {
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  padding: 8px 12px;
+}
