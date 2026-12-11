@@ -387,6 +387,343 @@ function AppleSelect({
   );
 }
 
+function AppleDatePicker({
+  value,
+  placeholder = "请选择日期",
+  onChange,
+}: {
+  value: string;
+  placeholder?: string;
+  onChange: (val: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const parseDate = (s: string) => {
+    const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec((s || "").trim());
+    if (!m) return null;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return Number.isNaN(d.getTime()) ? null : d;
+  };
+  const now = new Date();
+  const parsed = parseDate(value);
+  const [viewYear, setViewYear] = useState(parsed ? parsed.getFullYear() : now.getFullYear());
+  const [viewMonth, setViewMonth] = useState(parsed ? parsed.getMonth() : now.getMonth());
+  const [menuPos, setMenuPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const fmt = (y: number, m: number, d: number) =>
+    `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+
+  const updatePosition = () => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const w = 286;
+    const estH = 310;
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, rect.left));
+    if (rect.bottom + estH + 8 > window.innerHeight && rect.top > estH + 8) {
+      setMenuPos({ left, bottom: window.innerHeight - rect.top + 6 });
+    } else {
+      setMenuPos({ left, top: rect.bottom + 6 });
+    }
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const p = parseDate(value);
+    if (p) {
+      setViewYear(p.getFullYear());
+      setViewMonth(p.getMonth());
+    }
+    updatePosition();
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open, value]);
+
+  const firstDay = new Date(viewYear, viewMonth, 1);
+  const startOffset = (firstDay.getDay() + 6) % 7; // Monday = 0
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+  const cells: Array<{ y: number; m: number; d: number; outside: boolean }> = [];
+  for (let i = startOffset - 1; i >= 0; i--) {
+    const pm = viewMonth === 0 ? 11 : viewMonth - 1;
+    const py = viewMonth === 0 ? viewYear - 1 : viewYear;
+    cells.push({ y: py, m: pm, d: prevMonthDays - i, outside: true });
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    cells.push({ y: viewYear, m: viewMonth, d, outside: false });
+  }
+  let nextD = 1;
+  while (cells.length < 42) {
+    const nm = viewMonth === 11 ? 0 : viewMonth + 1;
+    const ny = viewMonth === 11 ? viewYear + 1 : viewYear;
+    cells.push({ y: ny, m: nm, d: nextD++, outside: true });
+  }
+
+  const todayStr = fmt(now.getFullYear(), now.getMonth(), now.getDate());
+
+  const shiftMonth = (delta: number) => {
+    const d = new Date(viewYear, viewMonth + delta, 1);
+    setViewYear(d.getFullYear());
+    setViewMonth(d.getMonth());
+  };
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`apple-select-trigger is-field ${!value ? "is-placeholder" : ""} ${open ? "is-open" : ""}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+      >
+        <span className="apple-select-value">{value || placeholder}</span>
+        <CaretDown className="apple-select-caret" size={12} weight="bold" />
+      </button>
+      {open &&
+        menuPos &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className="apple-date-menu"
+            style={{
+              left: `${menuPos.left}px`,
+              top: menuPos.top !== undefined ? `${menuPos.top}px` : undefined,
+              bottom: menuPos.bottom !== undefined ? `${menuPos.bottom}px` : undefined,
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="apple-date-header">
+              <div className="apple-date-nav">
+                <button type="button" onClick={() => setViewYear((y) => y - 1)} title="上一年">«</button>
+                <button type="button" onClick={() => shiftMonth(-1)} title="上个月">‹</button>
+              </div>
+              <strong>{viewYear}年 {viewMonth + 1}月</strong>
+              <div className="apple-date-nav">
+                <button type="button" onClick={() => shiftMonth(1)} title="下个月">›</button>
+                <button type="button" onClick={() => setViewYear((y) => y + 1)} title="下一年">»</button>
+              </div>
+            </div>
+            <div className="apple-date-weekdays">
+              {["一", "二", "三", "四", "五", "六", "日"].map((w) => (
+                <span key={w}>{w}</span>
+              ))}
+            </div>
+            <div className="apple-date-grid">
+              {cells.map((c, idx) => {
+                const dateStr = fmt(c.y, c.m, c.d);
+                const isToday = dateStr === todayStr;
+                const isSelected = dateStr === value;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    className={`apple-date-cell ${c.outside ? "is-outside" : ""} ${isToday ? "is-today" : ""} ${isSelected ? "is-selected" : ""}`}
+                    onClick={() => {
+                      onChange(dateStr);
+                      setOpen(false);
+                    }}
+                  >
+                    {c.d}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="apple-date-footer">
+              <button
+                type="button"
+                onClick={() => {
+                  onChange(todayStr);
+                  setOpen(false);
+                }}
+              >
+                今天
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+}
+
+function AppleTimePicker({
+  value,
+  placeholder = "请选择时间",
+  onChange,
+}: {
+  value: string;
+  placeholder?: string;
+  onChange: (val: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const parseTime = (s: string) => {
+    const m = /^(\d{1,2}):(\d{1,2})$/.exec((s || "").trim());
+    if (!m) return { h: "09", m: "00" };
+    return {
+      h: String(Math.min(23, Math.max(0, Number(m[1])))).padStart(2, "0"),
+      m: String(Math.min(59, Math.max(0, Number(m[2])))).padStart(2, "0"),
+    };
+  };
+  const init = parseTime(value);
+  const [selH, setSelH] = useState(init.h);
+  const [selM, setSelM] = useState(init.m);
+  const [menuPos, setMenuPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const updatePosition = () => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const w = 168;
+    const estH = 290;
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, rect.left));
+    if (rect.bottom + estH + 8 > window.innerHeight && rect.top > estH + 8) {
+      setMenuPos({ left, bottom: window.innerHeight - rect.top + 6 });
+    } else {
+      setMenuPos({ left, top: rect.bottom + 6 });
+    }
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const p = parseTime(value);
+    setSelH(p.h);
+    setSelM(p.m);
+    updatePosition();
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open, value]);
+
+  const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+  const minutes = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"));
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`apple-select-trigger is-field ${!value ? "is-placeholder" : ""} ${open ? "is-open" : ""}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+      >
+        <span className="apple-select-value">{value || placeholder}</span>
+        <CaretDown className="apple-select-caret" size={12} weight="bold" />
+      </button>
+      {open &&
+        menuPos &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className="apple-time-menu"
+            style={{
+              left: `${menuPos.left}px`,
+              top: menuPos.top !== undefined ? `${menuPos.top}px` : undefined,
+              bottom: menuPos.bottom !== undefined ? `${menuPos.bottom}px` : undefined,
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="apple-time-cols">
+              <div className="apple-time-col">
+                {hours.map((h) => (
+                  <button
+                    key={h}
+                    type="button"
+                    className={selH === h ? "is-selected" : ""}
+                    onClick={() => {
+                      setSelH(h);
+                      onChange(`${h}:${selM}`);
+                    }}
+                  >
+                    {h}
+                  </button>
+                ))}
+              </div>
+              <div className="apple-time-col">
+                {minutes.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={selM === m ? "is-selected" : ""}
+                    onClick={() => {
+                      setSelM(m);
+                      onChange(`${selH}:${m}`);
+                    }}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="apple-time-footer">
+              <button
+                type="button"
+                className="apple-time-now-btn"
+                onClick={() => {
+                  const d = new Date();
+                  const hh = String(d.getHours()).padStart(2, "0");
+                  const mm = String(d.getMinutes()).padStart(2, "0");
+                  setSelH(hh);
+                  setSelM(mm);
+                  onChange(`${hh}:${mm}`);
+                  setOpen(false);
+                }}
+              >
+                此刻
+              </button>
+              <button
+                type="button"
+                className="apple-time-ok-btn"
+                onClick={() => {
+                  onChange(`${selH}:${selM}`);
+                  setOpen(false);
+                }}
+              >
+                确定
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+}
+
 function InlineCoverField({
   value,
   placeholder,
@@ -3902,53 +4239,57 @@ export default function Home() {
               <div className="plan-modal-grid">
                 <label className="plan-modal-field">
                   <span>时段</span>
-                  <select
+                  <AppleSelect
+                    variant="field"
                     value={planModalDraft.plan.timeOfDay || ""}
-                    onChange={(e) =>
+                    placeholder="请选择"
+                    options={(() => {
+                      const base = ["白天", "夜晚", "日出", "清晨", "中午", "下午", "傍晚", "黄昏"];
+                      const cur = planModalDraft.plan.timeOfDay || "";
+                      const list = cur && !base.includes(cur) ? [cur, ...base] : base;
+                      return [{ value: "", label: "请选择" }, ...list.map((x) => ({ value: x, label: x }))];
+                    })()}
+                    onChange={(val) =>
                       setPlanModalDraft({
                         ...planModalDraft,
-                        plan: { ...planModalDraft.plan, timeOfDay: e.target.value },
+                        plan: { ...planModalDraft.plan, timeOfDay: val },
                       })
                     }
-                  >
-                    <option value="">请选择</option>
-                    <option value="日">日</option>
-                    <option value="夜">夜</option>
-                    <option value="晨">晨</option>
-                    <option value="昏">昏</option>
-                    <option value="全天">全天</option>
-                  </select>
+                  />
                 </label>
 
                 <label className="plan-modal-field">
                   <span>内/外景</span>
-                  <select
+                  <AppleSelect
+                    variant="field"
                     value={planModalDraft.plan.interior || ""}
-                    onChange={(e) =>
+                    placeholder="请选择"
+                    options={(() => {
+                      const base = ["内景", "外景"];
+                      const cur = planModalDraft.plan.interior || "";
+                      const list = cur && !base.includes(cur) ? [cur, ...base] : base;
+                      return [{ value: "", label: "请选择" }, ...list.map((x) => ({ value: x, label: x }))];
+                    })()}
+                    onChange={(val) =>
                       setPlanModalDraft({
                         ...planModalDraft,
-                        plan: { ...planModalDraft.plan, interior: e.target.value },
+                        plan: { ...planModalDraft.plan, interior: val },
                       })
                     }
-                  >
-                    <option value="">请选择</option>
-                    <option value="内景">内景</option>
-                    <option value="外景">外景</option>
-                    <option value="内外景">内外景</option>
-                  </select>
+                  />
                 </label>
               </div>
 
               <div className="plan-modal-grid">
                 <label className="plan-modal-field">
                   <span>计划拍摄日期</span>
-                  <input
-                    type="date"
+                  <AppleDatePicker
                     value={planModalDraft.plan.date || ""}
-                    onChange={(e) =>
+                    placeholder="请选择日期"
+                    onChange={(val) =>
                       setPlanModalDraft({
                         ...planModalDraft,
-                        plan: { ...planModalDraft.plan, date: e.target.value },
+                        plan: { ...planModalDraft.plan, date: val },
                       })
                     }
                   />
@@ -3956,13 +4297,13 @@ export default function Home() {
 
                 <label className="plan-modal-field">
                   <span>计划拍摄时间</span>
-                  <input
-                    type="time"
+                  <AppleTimePicker
                     value={planModalDraft.plan.time || ""}
-                    onChange={(e) =>
+                    placeholder="请选择时间"
+                    onChange={(val) =>
                       setPlanModalDraft({
                         ...planModalDraft,
-                        plan: { ...planModalDraft.plan, time: e.target.value },
+                        plan: { ...planModalDraft.plan, time: val },
                       })
                     }
                   />

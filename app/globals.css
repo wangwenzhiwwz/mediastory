@@ -4447,6 +4447,204 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   color: #475569;
   margin-left: 1px;
 }
+
+/* =========================================================
+   Shooting Plan Calendar Date Picker & 2-Column Time Picker
+   ========================================================= */
+.apple-date-menu,
+.apple-time-menu {
+  position: fixed;
+  z-index: 270;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 12px;
+  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.05);
+  animation: appleSelectIn 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.apple-date-menu {
+  width: 286px;
+  padding: 12px 12px 8px;
+}
+.apple-date-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f1f5f9;
+}
+.apple-date-header strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e293b;
+}
+.apple-date-nav {
+  display: flex;
+  gap: 2px;
+}
+.apple-date-nav button {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  border-radius: 6px;
+  font-size: 15px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.apple-date-nav button:hover {
+  background: #f1f5f9;
+  color: #1e293b;
+}
+.apple-date-weekdays,
+.apple-date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+}
+.apple-date-weekdays {
+  padding: 10px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+}
+.apple-date-grid {
+  gap: 3px 0;
+}
+.apple-date-cell {
+  width: 30px;
+  height: 30px;
+  margin: 0 auto;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #1e293b;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.apple-date-cell:hover {
+  background: #f1f5f9;
+}
+.apple-date-cell.is-outside {
+  color: #cbd5e1;
+}
+.apple-date-cell.is-today {
+  border-color: #f59e0b;
+  color: #d97706;
+  font-weight: 700;
+}
+.apple-date-cell.is-selected {
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 700;
+}
+.apple-date-footer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  justify-content: center;
+}
+.apple-date-footer button {
+  border: 0;
+  background: transparent;
+  color: #f59e0b;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.apple-date-footer button:hover {
+  background: #fffbeb;
+}
+
+.apple-time-menu {
+  width: 168px;
+  overflow: hidden;
+}
+.apple-time-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 232px;
+}
+.apple-time-col {
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.apple-time-col:first-child {
+  border-right: 1px solid #f1f5f9;
+}
+.apple-time-col::-webkit-scrollbar {
+  width: 4px;
+}
+.apple-time-col::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 999px;
+}
+.apple-time-col button {
+  width: 100%;
+  height: 30px;
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #1e293b;
+  cursor: pointer;
+}
+.apple-time-col button:hover {
+  background: #f1f5f9;
+}
+.apple-time-col button.is-selected {
+  background: #fef3c7;
+  color: #92400e;
+  font-weight: 700;
+}
+.apple-time-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-top: 1px solid #f1f5f9;
+}
+.apple-time-now-btn {
+  border: 0;
+  background: transparent;
+  color: #f59e0b;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.apple-time-now-btn:hover {
+  background: #fffbeb;
+}
+.apple-time-ok-btn {
+  border: 0;
+  background: #fde047;
+  color: #78350f;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.apple-time-ok-btn:hover {
+  background: #facc15;
+}
 .cover-simple-stage {
   padding: 20px 24px;
   background: #f1f5f9;
