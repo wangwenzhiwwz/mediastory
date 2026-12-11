@@ -4012,7 +4012,30 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   padding: 4px 2px 6px;
 }
 .story-grid {
-  padding: 16px 20px 40px !important;
+  padding: 12px 14px 24px !important;
+  gap: 10px !important;
+}
+.story-card {
+  min-height: 0 !important;
+  padding: 8px !important;
+  border-radius: 11px !important;
+}
+.story-card .story-tags {
+  margin-top: 7px !important;
+  gap: 5px !important;
+}
+.story-card .story-tags span {
+  padding: 4px 10px !important;
+}
+.story-card h3 {
+  margin: 7px 2px 6px !important;
+  line-height: 1.45 !important;
+}
+.story-card footer {
+  padding-top: 2px;
+}
+.story-card footer button {
+  padding: 4px !important;
 }
 .story-card[draggable="true"] {
   cursor: grab;
