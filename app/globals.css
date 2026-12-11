@@ -3902,6 +3902,88 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
+}
+.cover-brand-name-input {
+  height: 30px;
+  width: 118px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  color: #0f172a;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.cover-brand-name-input:focus {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.16);
+}
+.cover-brand-chip.upload-logo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.cover-brand-clear {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+}
+.cover-brand-clear:hover {
+  background: #fee2e2;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+.folder-cover-badge-logo {
+  height: 14px !important;
+  width: auto !important;
+  max-width: 78px !important;
+  object-fit: contain;
+  display: block;
+}
+.logo-input-combo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+.logo-input-combo input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #1e293b;
+  background: #ffffff;
+}
+.logo-upload-mini {
+  width: 30px;
+  height: 32px;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #475569;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.logo-upload-mini:hover {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #b45309;
 }
 .cover-simple-stage {
   padding: 20px 24px;

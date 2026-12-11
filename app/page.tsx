@@ -35,6 +35,7 @@ export type ProjectCover = {
   date?: string;
   version?: string;
   heroImage?: string;
+  brandLogoImage?: string;
   description?: string;
 };
 
@@ -207,16 +208,20 @@ function UserWAvatar({ size = 36, className = "" }: { size?: number; className?:
   );
 }
 
-function BrandLogoDisplay({ logo, className = "", height = 24, invert = false }: { logo?: string; className?: string; height?: number; invert?: boolean }) {
+function BrandLogoDisplay({ logo, logoImage, className = "", height = 24, invert = false }: { logo?: string; logoImage?: string; className?: string; height?: number; invert?: boolean }) {
   const norm = (logo || "").toLowerCase().trim();
   const filterStyle = invert ? "brightness(0) invert(1)" : "none";
+  const imgSrc = logoImage || (logo && (/^(data:image\/|https?:\/\/|\/)/.test(logo.trim())) ? logo.trim() : "");
+  if (imgSrc) {
+    return <img src={imgSrc} alt={logo || "Brand"} className={className} style={{ height: `${height}px`, width: "auto", maxWidth: `${Math.round(height * 4.5)}px`, objectFit: "contain", verticalAlign: "middle", display: "inline-block", filter: filterStyle }} />;
+  }
   if (norm === "ulefone") {
     return <img src="/brands/ulefone.png" alt="ulefone" className={className} style={{ height: `${height}px`, width: "auto", objectFit: "contain", verticalAlign: "middle", display: "inline-block", filter: filterStyle }} />;
   }
   if (norm === "rugone") {
     return <img src="/brands/rugone.png" alt="RugOne" className={className} style={{ height: `${height}px`, width: "auto", objectFit: "contain", verticalAlign: "middle", display: "inline-block", filter: filterStyle }} />;
   }
-  return <b className={className} style={{ fontSize: `${Math.round(height * 0.85)}px`, color: invert ? "#FFCE20" : "#F3A600", fontStyle: "italic", verticalAlign: "middle" }}>{logo || "ulefone"}</b>;
+  return <b className={className} style={{ fontSize: `${Math.round(height * 0.85)}px`, color: invert ? "#FFCE20" : "#0f172a", fontWeight: 800, letterSpacing: "0.02em", verticalAlign: "middle" }}>{logo || "ulefone"}</b>;
 }
 
 function InlineCoverField({
@@ -377,7 +382,7 @@ function CoverView({
       <div className="cover-card-view cover-type-centered">
         <div className="cover-type-centered-frame">
           <div className="cover-type-centered-top">
-            <BrandLogoDisplay logo={client} height={22} />
+            <BrandLogoDisplay logo={client} logoImage={cover?.brandLogoImage} height={22} />
             <span className="cover-type-kicker">
               STORYBOARD · <InlineCoverField value={version} placeholder="V1.0" editable={editable} onChange={(v) => onChange?.({ version: v })} />
             </span>
@@ -415,7 +420,7 @@ function CoverView({
     return (
       <div className="cover-card-view cover-type-classic">
         <div className="cover-clas-header">
-          <BrandLogoDisplay logo={client} height={24} />
+          <BrandLogoDisplay logo={client} logoImage={cover?.brandLogoImage} height={24} />
           <span className="cover-type-kicker">
             STORYBOARD SCRIPT · <InlineCoverField value={version} placeholder="V1.0" editable={editable} onChange={(v) => onChange?.({ version: v })} />
           </span>
@@ -466,7 +471,7 @@ function CoverView({
           <div>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <span className="cover-edit-tag">STORYBOARD</span>
-              <BrandLogoDisplay logo={client} height={22} />
+              <BrandLogoDisplay logo={client} logoImage={cover?.brandLogoImage} height={22} />
             </div>
             <h1 className="cover-edit-title">
               <InlineCoverField value={title} placeholder="输入项目主标题" editable={editable} onChange={(v) => onChange?.({ title: v })} />
@@ -517,7 +522,7 @@ function CoverView({
   return (
     <div className="cover-card-view cover-view-commercial">
       <div className="cover-comm-top">
-        <BrandLogoDisplay logo={client} height={24} />
+        <BrandLogoDisplay logo={client} logoImage={cover?.brandLogoImage} height={24} />
         <span className="cover-comm-badge">TVC / COMMERCIAL STORYBOARD</span>
       </div>
       {renderInteractiveHero("cover-comm-hero-wrap")}
@@ -734,6 +739,7 @@ function CoverSettingsModal({
   };
   const [coverData, setCoverData] = useState<ProjectCover>({ ...current, enabled: current.enabled ?? true });
   const coverImageInputRef = useRef<HTMLInputElement>(null);
+  const brandLogoInputRef = useRef<HTMLInputElement>(null);
 
   const templates: { key: CoverTemplateType; name: string; tag: string }[] = [
     { key: "commercial", name: "商业广告图文", tag: "带图" },
@@ -760,6 +766,31 @@ function CoverSettingsModal({
           setCoverData((p) => ({ ...p, heroImage: canvas.toDataURL("image/jpeg", 0.88) }));
         } else {
           setCoverData((p) => ({ ...p, heroImage: String(reader.result) }));
+        }
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleBrandLogoFile = (file: File) => {
+    if (!file.type.startsWith("image/")) return;
+    if (file.size > 4_000_000) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 420;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          setCoverData((p) => ({ ...p, brandLogoImage: canvas.toDataURL("image/png") }));
+        } else {
+          setCoverData((p) => ({ ...p, brandLogoImage: String(reader.result) }));
         }
       };
       img.src = String(reader.result);
@@ -817,27 +848,64 @@ function CoverSettingsModal({
             ))}
           </div>
           <div className="cover-simple-brands">
+            <input
+              ref={brandLogoInputRef}
+              type="file"
+              accept="image/*"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleBrandLogoFile(f);
+                e.target.value = "";
+              }}
+            />
             <button
               type="button"
-              className={`cover-brand-chip ${(coverData.client || "").toLowerCase() === "ulefone" ? "selected" : ""}`}
-              onClick={() => setCoverData((p) => ({ ...p, client: "ulefone" }))}
+              className={`cover-brand-chip ${!coverData.brandLogoImage && (coverData.client || "").toLowerCase() === "ulefone" ? "selected" : ""}`}
+              onClick={() => setCoverData((p) => ({ ...p, client: "ulefone", brandLogoImage: undefined }))}
             >
               <img src="/brands/ulefone.png" alt="ulefone" style={{ height: 14 }} />
             </button>
             <button
               type="button"
-              className={`cover-brand-chip ${(coverData.client || "").toLowerCase() === "rugone" ? "selected" : ""}`}
-              onClick={() => setCoverData((p) => ({ ...p, client: "RugOne" }))}
+              className={`cover-brand-chip ${!coverData.brandLogoImage && (coverData.client || "").toLowerCase() === "rugone" ? "selected" : ""}`}
+              onClick={() => setCoverData((p) => ({ ...p, client: "RugOne", brandLogoImage: undefined }))}
             >
               <img src="/brands/rugone.png" alt="RugOne" style={{ height: 14 }} />
             </button>
             <button
               type="button"
-              className={`cover-brand-chip ${(coverData.client || "").toLowerCase() === "mediastory" ? "selected" : ""}`}
-              onClick={() => setCoverData((p) => ({ ...p, client: "MediaStory" }))}
+              className={`cover-brand-chip ${!coverData.brandLogoImage && (coverData.client || "").toLowerCase() === "mediastory" ? "selected" : ""}`}
+              onClick={() => setCoverData((p) => ({ ...p, client: "MediaStory", brandLogoImage: undefined }))}
             >
               MediaStory
             </button>
+            <input
+              type="text"
+              className="cover-brand-name-input"
+              placeholder="输入品牌名称…"
+              value={coverData.client || ""}
+              onChange={(e) => setCoverData((p) => ({ ...p, client: e.target.value }))}
+            />
+            <button
+              type="button"
+              className={`cover-brand-chip upload-logo-chip ${coverData.brandLogoImage ? "selected" : ""}`}
+              onClick={() => brandLogoInputRef.current?.click()}
+              title="上传自定义品牌 LOGO 图片"
+            >
+              <UploadSimple size={13} weight="bold" />
+              <span>{coverData.brandLogoImage ? "更换LOGO" : "上传LOGO"}</span>
+            </button>
+            {coverData.brandLogoImage && (
+              <button
+                type="button"
+                className="cover-brand-clear"
+                onClick={() => setCoverData((p) => ({ ...p, brandLogoImage: undefined }))}
+                title="清除已上传LOGO"
+              >
+                <X size={12} weight="bold" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -4234,7 +4302,15 @@ export default function Home() {
                     ) : coverImage ? (
                       <div className="folder-cover-photo">
                         <img src={coverImage} alt="" />
-                        {coverClient && <span className="folder-cover-badge">{coverClient}</span>}
+                        {(item.cover?.brandLogoImage || coverClient) && (
+                          <span className="folder-cover-badge">
+                            {item.cover?.brandLogoImage ? (
+                              <img src={item.cover.brandLogoImage} alt={coverClient || "Brand"} className="folder-cover-badge-logo" />
+                            ) : (
+                              coverClient
+                            )}
+                          </span>
+                        )}
                       </div>
                     ) : (
                       <>
@@ -4519,10 +4595,10 @@ export default function Home() {
     <article className={`print-page ${orientation === "竖" ? "a4-portrait" : "a4-landscape"} ${!showTopHeader ? "is-continuation-page" : ""}`} key={`${exportType}-${pageNumber}`}>
       <span className="paper-label">{orientation === "竖" ? "A4 纵向" : "A4 横向"} · 第 {pageNumber}/{totalPages} 页</span>
       {showTopHeader && (
-        <header><div><h1>{project.name}</h1></div><div className="print-brand"><BrandLogoDisplay logo={brandLogo || project.client || "ulefone"} height={24} /><span className="print-meta">画幅比 {project.format || "16:9"} ｜ 总镜头数 {project.shots.length}个 ｜ 总时长 {totalDuration}秒</span></div></header>
+        <header><div><h1>{project.name}</h1></div><div className="print-brand"><BrandLogoDisplay logo={brandLogo || project.client || "ulefone"} logoImage={project.cover?.brandLogoImage} height={24} /><span className="print-meta">画幅比 {project.format || "16:9"} ｜ 总镜头数 {project.shots.length}个 ｜ 总时长 {totalDuration}秒</span></div></header>
       )}
       <div className="print-page-content">{content}</div>
-      <footer><BrandLogoDisplay logo={brandLogo || project.client || "ulefone"} height={18} /><span>{project.name} · {exportType} · {pageNumber}</span></footer>
+      <footer><BrandLogoDisplay logo={brandLogo || project.client || "ulefone"} logoImage={project.cover?.brandLogoImage} height={18} /><span>{project.name} · {exportType} · {pageNumber}</span></footer>
     </article>
   );
 
@@ -4657,15 +4733,44 @@ export default function Home() {
               <span>表头颜色</span>
             </div>
             <div className="logo-select-control">
-              <select value={brandLogo} onChange={(e) => setBrandLogo(e.target.value)}>
-                <option value="ulefone">ulefone</option>
-                <option value="RugOne">RugOne</option>
-                <option value="MediaStory">MediaStory</option>
-                {project.client && !["ulefone", "rugone", "mediastory"].includes(project.client.toLowerCase()) && (
-                  <option value={project.client}>{project.client}</option>
-                )}
-              </select>
-              <span>LOGO选择</span>
+              <div className="logo-input-combo">
+                <input
+                  type="text"
+                  list="export-brand-presets"
+                  placeholder="输入品牌或选预设"
+                  value={brandLogo}
+                  onChange={(e) => setBrandLogo(e.target.value)}
+                />
+                <datalist id="export-brand-presets">
+                  <option value="ulefone" />
+                  <option value="RugOne" />
+                  <option value="MediaStory" />
+                </datalist>
+                <label className="logo-upload-mini" title="上传自定义品牌 LOGO">
+                  <UploadSimple size={13} weight="bold" />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    style={{ display: "none" }}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (!f || !f.type.startsWith("image/") || f.size > 4_000_000) return;
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        updateProject({
+                          cover: {
+                            ...(project.cover || { enabled: true, template: "commercial" }),
+                            brandLogoImage: String(reader.result),
+                          },
+                        });
+                      };
+                      reader.readAsDataURL(f);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
+              <span>品牌名称 / LOGO</span>
             </div>
           </div>
         </section>
