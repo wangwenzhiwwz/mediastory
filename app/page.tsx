@@ -1576,6 +1576,15 @@ export default function Home() {
     setHistoryIndex(-1);
   }
   const [showMoveMenu, setShowMoveMenu] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    title: string;
+    message: string;
+    confirmLabel?: string;
+    cancelLabel?: string;
+    danger?: boolean;
+    alertOnly?: boolean;
+    onConfirm?: () => void;
+  } | null>(null);
   const [dragColKey, setDragColKey] = useState<string | null>(null);
   const [dropColKey, setDropColKey] = useState<string | null>(null);
   const [dropColSide, setDropColSide] = useState<"before" | "after">("before");
@@ -2315,12 +2324,19 @@ export default function Home() {
   }
 
   function handleDeleteTemplate(id: string, name: string) {
-    if (!confirm(`确定删除模板“${name}”？`)) return;
-    const nextTemplates = (workspace.columnTemplates || []).filter((t) => t.id !== id);
-    void persist({ ...workspace, columnTemplates: nextTemplates });
-    setTemplateMenuId(null);
-    if (selectedTemplateId === id) setSelectedTemplateId("builtin-xie");
-    setToast(`已删除模板“${name}”`);
+    setConfirmDialog({
+      title: "删除模板",
+      message: `确定删除模板“${name}”？删除后无法恢复。`,
+      confirmLabel: "确认删除",
+      danger: true,
+      onConfirm: () => {
+        const nextTemplates = (workspace.columnTemplates || []).filter((t) => t.id !== id);
+        void persist({ ...workspace, columnTemplates: nextTemplates });
+        setTemplateMenuId(null);
+        if (selectedTemplateId === id) setSelectedTemplateId("builtin-xie");
+        setToast(`已删除模板“${name}”`);
+      },
+    });
   }
 
   function handleDuplicateTemplate(tmpl: ColumnTemplate) {
@@ -2894,7 +2910,12 @@ export default function Home() {
         });
       }
     } catch (err: any) {
-      alert(err.message || "导入分镜表格失败");
+      setConfirmDialog({
+        title: "导入失败",
+        message: err?.message || "导入分镜表格失败",
+        confirmLabel: "我知道了",
+        alertOnly: true,
+      });
     } finally {
       setIsImporting(false);
       if (excelInputRef.current) excelInputRef.current.value = "";
@@ -3000,15 +3021,22 @@ export default function Home() {
   }
 
   function deleteGroup(group: ProjectGroup) {
-    if (!confirm(`确定删除文件夹“${group.name}”吗？其中的项目和子文件夹将移回上一级目录，不会被删除。`)) return;
-    const parentId = group.parentId || undefined;
-    const nextGroups = (workspace.groups || [])
-      .filter((g) => g.id !== group.id)
-      .map((g) => (g.parentId === group.id ? { ...g, parentId } : g));
-    const nextProjects = workspace.projects.map((p) => (p.groupId === group.id ? { ...p, groupId: parentId } : p));
-    void persist({ ...workspace, groups: nextGroups, projects: nextProjects });
-    if (activeGroupId === group.id) setActiveGroupId(parentId || "all");
-    setToast(`已删除文件夹“${group.name}”`);
+    setConfirmDialog({
+      title: "删除文件夹",
+      message: `确定删除文件夹“${group.name}”吗？其中的项目和子文件夹将移回上一级目录，不会被删除。`,
+      confirmLabel: "删除文件夹",
+      danger: true,
+      onConfirm: () => {
+        const parentId = group.parentId || undefined;
+        const nextGroups = (workspace.groups || [])
+          .filter((g) => g.id !== group.id)
+          .map((g) => (g.parentId === group.id ? { ...g, parentId } : g));
+        const nextProjects = workspace.projects.map((p) => (p.groupId === group.id ? { ...p, groupId: parentId } : p));
+        void persist({ ...workspace, groups: nextGroups, projects: nextProjects });
+        if (activeGroupId === group.id) setActiveGroupId(parentId || "all");
+        setToast(`已删除文件夹“${group.name}”`);
+      },
+    });
   }
 
   function moveGroupToParent(groupId: string, targetParentId: string) {
@@ -3045,14 +3073,21 @@ export default function Home() {
   }
 
   function deleteProject(id: string) {
-    if (!confirm("确定将这个项目移入回收站吗？")) return;
-    const projectsLeft = workspace.projects.filter((p) => p.id !== id);
-    void persist({ ...workspace, projects: projectsLeft, activeProjectId: projectsLeft[0]?.id || "" });
-    setProjectMenu(null);
-    if (project?.id === id) {
-      setScreen("projects");
-      syncRouteState("projects", undefined, undefined, "replace");
-    }
+    setConfirmDialog({
+      title: "移入回收站",
+      message: "确定将这个项目移入回收站吗？",
+      confirmLabel: "移入回收站",
+      danger: true,
+      onConfirm: () => {
+        const projectsLeft = workspace.projects.filter((p) => p.id !== id);
+        void persist({ ...workspace, projects: projectsLeft, activeProjectId: projectsLeft[0]?.id || "" });
+        setProjectMenu(null);
+        if (project?.id === id) {
+          setScreen("projects");
+          syncRouteState("projects", undefined, undefined, "replace");
+        }
+      },
+    });
   }
 
   function duplicateProject(item: Project) {
@@ -3112,14 +3147,32 @@ export default function Home() {
   }
 
   function deleteShot(id: string) {
-    if (!project || !confirm("删除这个镜头？")) return;
-    updateProject({ shots: project.shots.filter((s) => s.id !== id).map((s, i) => ({ ...s, no: i + 1 })) });
+    if (!project) return;
+    setConfirmDialog({
+      title: "删除镜头",
+      message: "确定删除这个镜头吗？",
+      confirmLabel: "删除镜头",
+      danger: true,
+      onConfirm: () => {
+        updateProject({ shots: project.shots.filter((s) => s.id !== id).map((s, i) => ({ ...s, no: i + 1 })) });
+      },
+    });
   }
 
   function deleteSelectedShots() {
-    if (!project || !selectedShotIds.length || !confirm(`删除选中的 ${selectedShotIds.length} 个镜头？`)) return;
-    updateProject({ shots: project.shots.filter((s) => !selectedShotIds.includes(s.id)).map((s, i) => ({ ...s, no: i + 1 })) });
-    setSelectedShotIds([]); setToast("已删除选中镜头");
+    if (!project || !selectedShotIds.length) return;
+    const count = selectedShotIds.length;
+    setConfirmDialog({
+      title: "批量删除镜头",
+      message: `确定删除选中的 ${count} 个镜头吗？`,
+      confirmLabel: `删除 (${count})`,
+      danger: true,
+      onConfirm: () => {
+        updateProject({ shots: project.shots.filter((s) => !selectedShotIds.includes(s.id)).map((s, i) => ({ ...s, no: i + 1 })) });
+        setSelectedShotIds([]);
+        setToast("已删除选中镜头");
+      },
+    });
   }
 
   function captureShotFlipSnapshot() {
@@ -7213,11 +7266,7 @@ export default function Home() {
                     className="chip-del-btn"
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (confirm(`确定删除模板 “${tmpl.name}”？`)) {
-                        const updated = (workspace.columnTemplates || []).filter((t) => t.id !== tmpl.id);
-                        void persist({ ...workspace, columnTemplates: updated });
-                        setToast(`已删除模板 “${tmpl.name}”`);
-                      }
+                      handleDeleteTemplate(tmpl.id, tmpl.name);
                     }}
                     title="删除此模板"
                   >
@@ -7286,9 +7335,15 @@ export default function Home() {
                         className="col-delete-btn"
                         title="删除此列"
                         onClick={() => {
-                          if (confirm(`确定删除“${column.label}”列吗？`)) {
-                            commitColumns(columnSettings.filter((item) => item.key !== column.key));
-                          }
+                          setConfirmDialog({
+                            title: "删除列",
+                            message: `确定删除“${column.label}”列吗？`,
+                            confirmLabel: "删除列",
+                            danger: true,
+                            onConfirm: () => {
+                              commitColumns(columnSettings.filter((item) => item.key !== column.key));
+                            },
+                          });
                         }}
                       >
                         <Trash weight="bold" />
@@ -7804,6 +7859,46 @@ export default function Home() {
           if (files?.length) void handleFileImport(files, "current");
         }}
       />
+      {confirmDialog && (
+        <div
+          className="modal-backdrop app-confirm-backdrop"
+          onClick={() => setConfirmDialog(null)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setConfirmDialog(null);
+          }}
+        >
+          <section className="modal-card app-confirm-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <div className="app-confirm-head">
+              <div className={`app-confirm-icon ${confirmDialog.danger ? "is-danger" : ""}`}>
+                {confirmDialog.danger ? <Trash size={18} weight="bold" /> : <Bell size={18} weight="bold" />}
+              </div>
+              <div className="app-confirm-text">
+                <h3>{confirmDialog.title}</h3>
+                <p>{confirmDialog.message}</p>
+              </div>
+            </div>
+            <div className="app-confirm-actions">
+              {!confirmDialog.alertOnly && (
+                <button type="button" className="pill-button" onClick={() => setConfirmDialog(null)}>
+                  {confirmDialog.cancelLabel || "取消"}
+                </button>
+              )}
+              <button
+                type="button"
+                autoFocus
+                className={confirmDialog.danger ? "app-confirm-danger-btn" : "yellow-btn"}
+                onClick={() => {
+                  const action = confirmDialog.onConfirm;
+                  setConfirmDialog(null);
+                  action?.();
+                }}
+              >
+                {confirmDialog.confirmLabel || "确定"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
       {toast && <div className="toast"><Check /> {toast}</div>}
     </main>
   );

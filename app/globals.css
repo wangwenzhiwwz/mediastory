@@ -4008,6 +4008,88 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   background: #fffbeb !important;
   box-shadow: inset -3px 0 0 #f59e0b !important;
 }
+
+/* =========================================================
+   Unified In-App Confirm / Alert Dialog
+   ========================================================= */
+.app-confirm-backdrop {
+  z-index: 140 !important;
+  background: rgba(15, 23, 42, 0.34) !important;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.app-confirm-modal {
+  width: min(400px, calc(100vw - 32px)) !important;
+  padding: 20px 20px 16px !important;
+  border-radius: 14px !important;
+  border: 1px solid #eef2f6 !important;
+  box-shadow: 0 22px 50px rgba(15, 23, 42, 0.2) !important;
+}
+.app-confirm-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.app-confirm-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: #fef3c7;
+  color: #d97706;
+}
+.app-confirm-icon.is-danger {
+  background: #fee2e2;
+  color: #dc2626;
+}
+.app-confirm-text {
+  min-width: 0;
+  flex: 1;
+}
+.app-confirm-text h3 {
+  margin: 1px 0 5px;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.app-confirm-text p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #475569;
+}
+.app-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+.app-confirm-actions .pill-button {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+.app-confirm-danger-btn {
+  height: 34px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.12s;
+}
+.app-confirm-danger-btn:hover {
+  background: #dc2626;
+}
+.app-confirm-danger-btn:active {
+  transform: scale(0.97);
+}
 .cover-simple-stage {
   padding: 20px 24px;
   background: #f1f5f9;
