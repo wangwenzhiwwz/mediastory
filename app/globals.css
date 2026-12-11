@@ -5116,13 +5116,13 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   margin-left: -14px;
 }
 .flow-nav button:hover {
-  background: linear-gradient(90deg, #f8fafc 0%, #f1f5f9 100%);
+  background: linear-gradient(90deg, #ffffff 0%, #f1f5f9 100%);
   color: #475569;
   filter: drop-shadow(1.5px 0 0 #94a3b8);
   z-index: 2;
 }
 .flow-nav button.active {
-  background: linear-gradient(90deg, #f8fafc 0%, #e9eef5 100%);
+  background: linear-gradient(90deg, #ffffff 0%, #f3f6fa 32%, #e9eef5 100%);
   color: #0f172a;
   font-weight: 800;
   filter: drop-shadow(1.5px 0 0 #94a3b8);
