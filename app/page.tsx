@@ -9,6 +9,7 @@ import {
   SquaresFour, TextT, Trash, UploadSimple, UserPlus, UsersThree, X,
 } from "@phosphor-icons/react";
 import { ChangeEvent, DragEvent, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 type Shot = {
   id: string; no: number; scene: string; title: string; description: string;
@@ -222,6 +223,168 @@ function BrandLogoDisplay({ logo, logoImage, className = "", height = 24, invert
     return <img src="/brands/rugone.png" alt="RugOne" className={className} style={{ height: `${height}px`, width: "auto", objectFit: "contain", verticalAlign: "middle", display: "inline-block", filter: filterStyle }} />;
   }
   return <b className={className} style={{ fontSize: `${Math.round(height * 0.85)}px`, color: invert ? "#FFCE20" : "#0f172a", fontWeight: 800, letterSpacing: "0.02em", verticalAlign: "middle" }}>{logo || "ulefone"}</b>;
+}
+
+function AppleSelect({
+  value,
+  options,
+  placeholder = "请选择",
+  variant = "field",
+  className = "",
+  onChange,
+}: {
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  placeholder?: string;
+  variant?: "cell" | "field";
+  className?: string;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(-1);
+  const [menuPos, setMenuPos] = useState<{
+    left: number;
+    top?: number;
+    bottom?: number;
+    minWidth: number;
+    placement: "bottom" | "top";
+  } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const selectedOption = options.find((o) => o.value === value);
+  const isEmpty = !value;
+
+  const updatePosition = () => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const minW = Math.max(rect.width, variant === "cell" ? 118 : rect.width);
+    const estH = Math.min(264, options.length * 32 + 12);
+    const openAbove = rect.bottom + estH + 10 > window.innerHeight && rect.top > estH + 10;
+    const rawLeft = variant === "cell" ? rect.left + rect.width / 2 - minW / 2 : rect.left;
+    const clampedLeft = Math.max(8, Math.min(window.innerWidth - minW - 8, rawLeft));
+    if (openAbove) {
+      setMenuPos({
+        left: clampedLeft,
+        bottom: window.innerHeight - rect.top + 6,
+        minWidth: minW,
+        placement: "top",
+      });
+    } else {
+      setMenuPos({
+        left: clampedLeft,
+        top: rect.bottom + 6,
+        minWidth: minW,
+        placement: "bottom",
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    updatePosition();
+    const idx = options.findIndex((o) => o.value === value);
+    setActiveIdx(idx >= 0 ? idx : 0);
+
+    const onDocDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    };
+    const onScroll = (e: Event) => {
+      if (menuRef.current?.contains(e.target as Node)) return;
+      setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setActiveIdx((i) => Math.min(options.length - 1, i + 1));
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setActiveIdx((i) => Math.max(0, i - 1));
+      } else if (e.key === "Enter" && activeIdx >= 0 && options[activeIdx]) {
+        e.preventDefault();
+        onChange(options[activeIdx].value);
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    window.addEventListener("mousedown", onDocDown);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDocDown);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open, activeIdx, value, options.length]);
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        className={`apple-select-trigger is-${variant} ${isEmpty ? "is-placeholder" : ""} ${open ? "is-open" : ""} ${className}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+      >
+        <span className="apple-select-value">{selectedOption?.label || value || placeholder}</span>
+        <CaretDown className="apple-select-caret" size={12} weight="bold" />
+      </button>
+      {open &&
+        menuPos &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className={`apple-select-menu is-${menuPos.placement}`}
+            role="listbox"
+            style={{
+              left: `${menuPos.left}px`,
+              top: menuPos.top !== undefined ? `${menuPos.top}px` : undefined,
+              bottom: menuPos.bottom !== undefined ? `${menuPos.bottom}px` : undefined,
+              minWidth: `${menuPos.minWidth}px`,
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {options.map((opt, idx) => {
+              const isSelected = opt.value === value;
+              return (
+                <button
+                  key={`${opt.value}-${idx}`}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  className={`apple-select-option ${isSelected ? "is-selected" : ""} ${idx === activeIdx ? "is-active" : ""} ${opt.value === "" ? "is-clear-opt" : ""}`}
+                  onMouseEnter={() => setActiveIdx(idx)}
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                >
+                  <span className="apple-select-check">
+                    {isSelected && <Check size={12} weight="bold" />}
+                  </span>
+                  <span className="apple-select-opt-label">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>,
+          document.body
+        )}
+    </>
+  );
 }
 
 function InlineCoverField({
@@ -6120,19 +6283,22 @@ export default function Home() {
                       );
                     }
                     if (column.key === "shotSize") {
+                      const sizeOptions = [
+                        { value: "", label: "清空 / 输入内容" },
+                        ...shotSizes.map((x) => ({ value: x, label: x })),
+                        ...(shot.shotSize && !shotSizes.includes(shot.shotSize)
+                          ? [{ value: shot.shotSize, label: shot.shotSize }]
+                          : []),
+                      ];
                       return (
                         <div key={column.key}>
-                          <select
-                            className={!shot.shotSize ? "is-placeholder" : ""}
+                          <AppleSelect
+                            variant="cell"
                             value={shot.shotSize}
-                            onChange={(e) => updateShot(shot.id, { shotSize: e.target.value })}
-                          >
-                            <option value="">输入内容</option>
-                            {shotSizes.map((x) => <option key={x}>{x}</option>)}
-                            {shot.shotSize && !shotSizes.includes(shot.shotSize) && (
-                              <option value={shot.shotSize}>{shot.shotSize}</option>
-                            )}
-                          </select>
+                            placeholder="输入内容"
+                            options={sizeOptions}
+                            onChange={(val) => updateShot(shot.id, { shotSize: val })}
+                          />
                         </div>
                       );
                     }
@@ -7190,7 +7356,21 @@ export default function Home() {
           onDrop={(e) => dropImage(e, shot.id)}
         ><img src={imageFor(shot)} alt="" /><label className="add-image"><Plus /><input type="file" accept="image/*" onChange={(e) => uploadImage(e, shot.id)} /></label><span className="modal-paste-hint">拖入或 Ctrl+V 粘贴图片</span></div></label>
         <div className="form-grid">
-          <label>景别<select value={shot.shotSize} onChange={(e) => updateShot(shot.id, { shotSize: e.target.value })}><option value="">请选择</option>{shotSizes.map((x) => <option key={x}>{x}</option>)}{shot.shotSize && !shotSizes.includes(shot.shotSize) && <option value={shot.shotSize}>{shot.shotSize}</option>}</select></label>
+          <label>景别
+            <AppleSelect
+              variant="field"
+              value={shot.shotSize}
+              placeholder="请选择"
+              options={[
+                { value: "", label: "请选择" },
+                ...shotSizes.map((x) => ({ value: x, label: x })),
+                ...(shot.shotSize && !shotSizes.includes(shot.shotSize)
+                  ? [{ value: shot.shotSize, label: shot.shotSize }]
+                  : []),
+              ]}
+              onChange={(val) => updateShot(shot.id, { shotSize: val })}
+            />
+          </label>
           <div className="modal-duration-field">
             <span>时长（秒）</span>
             <div className="duration-modal-row">
@@ -7839,13 +8019,16 @@ export default function Home() {
             <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
               <label>
                 统一景别
-                <select
+                <AppleSelect
+                  variant="field"
                   value={batchFillShotSize}
-                  onChange={(e) => setBatchFillShotSize(e.target.value)}
-                >
-                  <option value="">保持原样（不修改）</option>
-                  {shotSizes.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
+                  placeholder="保持原样（不修改）"
+                  options={[
+                    { value: "", label: "保持原样（不修改）" },
+                    ...shotSizes.map((s) => ({ value: s, label: s })),
+                  ]}
+                  onChange={(val) => setBatchFillShotSize(val)}
+                />
               </label>
               <label>
                 统一时长 (秒)
