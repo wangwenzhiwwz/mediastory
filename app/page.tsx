@@ -5520,8 +5520,13 @@ export default function Home() {
                 onMouseEnter={() => setSelectionMenu(true)}
                 onMouseLeave={() => setSelectionMenu(false)}
               >
-                  <button className="pill-button" onClick={() => setSelectionMenu(true)}>
-                    <Check /> 选择 <CaretDown />
+                  <button className="pill-button toolbar-pill" onClick={() => setSelectionMenu(true)}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5" />
+                      <path d="M14.5 13.5L21 16.5L17.8 17.7L16.5 21L14.5 13.5Z" fill="currentColor" stroke="none" />
+                    </svg>
+                    <span>选择</span>
+                    <CaretDown className="toolbar-btn-caret" size={11} weight="bold" />
                   </button>
                   {selectionMenu && (
                     <div className="action-popover selection-menu" onClick={(e) => e.stopPropagation()}>
@@ -5574,13 +5579,16 @@ export default function Home() {
                 </div>
                 <div className="menu-anchor">
                   <button
-                    className="pill-button"
+                    className={`pill-button toolbar-pill ${storyboardSettingsMenu ? "active" : ""}`}
                     onClick={(e) => {
                       e.stopPropagation();
+                      setShowColPopover(false);
                       setStoryboardSettingsMenu(!storyboardSettingsMenu);
                     }}
                   >
-                    <SlidersHorizontal /> 分镜设置 {storyboardSettingsMenu ? <CaretUp /> : <CaretDown />}
+                    <List size={16} weight="bold" />
+                    <span>分镜设置</span>
+                    {storyboardSettingsMenu ? <CaretUp className="toolbar-btn-caret" size={11} weight="bold" /> : <CaretDown className="toolbar-btn-caret" size={11} weight="bold" />}
                   </button>
                   {storyboardSettingsMenu && (
                     <div className="sb-settings-wrapper" onClick={(e) => e.stopPropagation()}>
@@ -5843,13 +5851,14 @@ export default function Home() {
                 <div className="menu-anchor" onClick={(e) => e.stopPropagation()}>
                   <button
                     type="button"
-                    className={`pill-button ${showColPopover ? "active" : ""}`}
+                    className={`pill-button toolbar-pill ${showColPopover ? "active" : ""}`}
                     onClick={() => {
                       setStoryboardSettingsMenu(false);
                       setShowColPopover((v) => !v);
                     }}
                   >
-                    <Nut weight="bold" /> 列设置
+                    <Nut size={16} weight="bold" />
+                    <span>列设置</span>
                   </button>
                   {showColPopover && (
                     <div className="action-popover col-settings-popover">

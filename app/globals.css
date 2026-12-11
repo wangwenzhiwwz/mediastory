@@ -4425,6 +4425,28 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   color: #0f172a !important;
   background: #f8fafc !important;
 }
+
+.page-toolbar .pill-button.toolbar-pill {
+  height: 36px;
+  padding: 0 15px;
+  gap: 6px;
+  border: 1px solid #eef0f2;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 13.5px;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.page-toolbar .pill-button.toolbar-pill:hover,
+.page-toolbar .pill-button.toolbar-pill.active {
+  border-color: #dbe2ea;
+  background: #f8fafc;
+  color: #0f172a;
+}
+.page-toolbar .pill-button.toolbar-pill .toolbar-btn-caret {
+  color: #475569;
+  margin-left: 1px;
+}
 .cover-simple-stage {
   padding: 20px 24px;
   background: #f1f5f9;
