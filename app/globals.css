@@ -1130,6 +1130,73 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   background: #f1f5f9;
   color: #0f172a;
 }
+.copy-shot-popover {
+  width: 152px !important;
+  padding: 5px !important;
+  overflow: visible !important;
+}
+.copy-shot-popover > button {
+  justify-content: space-between !important;
+  text-align: left !important;
+  padding: 8px 10px !important;
+  font-size: 13px !important;
+}
+.copy-shot-popover .copy-other-btn.active {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+.copy-project-submenu {
+  position: absolute;
+  left: calc(100% + 6px);
+  bottom: 0;
+  width: 196px;
+  max-height: 240px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+  z-index: 110;
+}
+.copy-project-submenu button {
+  width: 100%;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between !important;
+  gap: 8px;
+  padding: 7px 10px !important;
+  text-align: left !important;
+  font-size: 12.5px !important;
+  border-radius: 6px;
+}
+.copy-project-submenu .copy-target-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.copy-project-submenu small {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 500;
+}
+.copy-target-empty {
+  padding: 10px 12px;
+  font-size: 12px;
+  color: #94a3b8;
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .copy-project-submenu {
+    left: auto;
+    right: 0;
+    bottom: calc(100% + 6px);
+    width: 184px;
+  }
+}
 
 
 

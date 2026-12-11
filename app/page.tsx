@@ -2,7 +2,7 @@
 
 import {
   ArrowLeft, ArrowCounterClockwise, ArrowClockwise, ArrowsIn, ArrowsOut, ArrowUUpLeft, ArrowUUpRight,
-  Bell, CaretDown, CaretUp, Check, CirclesFour, Clock, ClosedCaptioning, Copy,
+  Bell, CaretDown, CaretRight, CaretUp, Check, CirclesFour, Clock, ClosedCaptioning, Copy,
   DotsSixVertical, DotsThree, DownloadSimple, Eye, EyeSlash, Export, FileArrowDown,
   FilmSlate, Folder, FolderOpen, GearSix, ImageSquare, List, MagnifyingGlass, MapPin,
   Nut, PaperPlaneTilt, Pause, PencilSimple, Play, Plus, Prohibit, Repeat, Rows, ShareNetwork, SkipBack, SkipForward, SlidersHorizontal,
@@ -1508,6 +1508,8 @@ export default function Home() {
     setHistoryIndex(-1);
   }
   const [showMoveMenu, setShowMoveMenu] = useState(false);
+  const [showCopyMenu, setShowCopyMenu] = useState(false);
+  const [showCopyTargetList, setShowCopyTargetList] = useState(false);
   const [showMovePositionModal, setShowMovePositionModal] = useState(false);
   const [moveTargetPosition, setMoveTargetPosition] = useState("1");
   const [showBatchShotsFillModal, setShowBatchShotsFillModal] = useState(false);
@@ -1812,6 +1814,8 @@ export default function Home() {
       setProjectMenu(null);
       setFolderMenuId(null);
       setShowMoveMenu(false);
+      setShowCopyMenu(false);
+      setShowCopyTargetList(false);
       setShowSortMenu(false);
     };
     window.addEventListener("paste", handlePaste);
@@ -2333,6 +2337,7 @@ export default function Home() {
         nextShots.push({
           ...shot,
           id: clonedId,
+          images: shot.images ? [...shot.images] : undefined,
           customFields: { ...(shot.customFields || {}) },
         });
       }
@@ -2341,7 +2346,39 @@ export default function Home() {
     const renumbered = nextShots.map((s, i) => ({ ...s, no: i + 1 }));
     updateProject({ shots: renumbered });
     setSelectedShotIds(newSelectedIds);
+    setShowCopyMenu(false);
+    setShowCopyTargetList(false);
     setToast(`已复制 ${selectedShotIds.length} 个镜头`);
+  }
+
+  function copySelectedShotsToProject(targetProjectId: string) {
+    if (!project || selectedShotIds.length === 0) return;
+    if (targetProjectId === project.id) {
+      duplicateSelectedShots();
+      return;
+    }
+    const targetProject = workspace.projects.find((p) => p.id === targetProjectId);
+    if (!targetProject) return;
+    const selectedShots = project.shots.filter((s) => selectedShotIds.includes(s.id));
+    if (!selectedShots.length) return;
+    const clonedShots = selectedShots.map((shot) => ({
+      ...shot,
+      id: uid("shot"),
+      images: shot.images ? [...shot.images] : undefined,
+      customFields: { ...(shot.customFields || {}) },
+    }));
+    const nextTargetShots = [...targetProject.shots, ...clonedShots].map((s, i) => ({ ...s, no: i + 1 }));
+    setWorkspace((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) =>
+        p.id === targetProjectId
+          ? { ...p, shots: nextTargetShots, updatedAt: new Date().toISOString() }
+          : p
+      ),
+    }));
+    setShowCopyMenu(false);
+    setShowCopyTargetList(false);
+    setToast(`已复制 ${clonedShots.length} 个镜头到「${targetProject.name}」`);
   }
 
   function applyBatchFillToShots(patch: Partial<Shot>) {
@@ -7320,6 +7357,8 @@ export default function Home() {
               className={`batch-dock-btn ${showMoveMenu ? "active" : ""}`}
               onClick={(e) => {
                 e.stopPropagation();
+                setShowCopyMenu(false);
+                setShowCopyTargetList(false);
                 setShowMoveMenu(!showMoveMenu);
               }}
             >
@@ -7356,17 +7395,65 @@ export default function Home() {
               </div>
             )}
           </div>
-          <button
-            type="button"
-            className="batch-dock-btn"
-            onClick={duplicateSelectedShots}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-              <rect x="8" y="8" width="13" height="13" rx="2" ry="2"/>
-              <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
-            </svg>
-            复制镜头
-          </button>
+          <div className="menu-anchor" style={{ position: "relative" }}>
+            <button
+              type="button"
+              className={`batch-dock-btn ${showCopyMenu ? "active" : ""}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowMoveMenu(false);
+                setShowCopyMenu((prev) => {
+                  const next = !prev;
+                  if (!next) setShowCopyTargetList(false);
+                  return next;
+                });
+              }}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                <rect x="8" y="8" width="13" height="13" rx="2" ry="2"/>
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+              </svg>
+              复制镜头
+            </button>
+            {showCopyMenu && (
+              <div className="action-popover move-shot-popover copy-shot-popover" onClick={(e) => e.stopPropagation()}>
+                <button type="button" onClick={duplicateSelectedShots}>
+                  复制到当前项目
+                </button>
+                <div className="popover-divider" />
+                <button
+                  type="button"
+                  className={`copy-other-btn ${showCopyTargetList ? "active" : ""}`}
+                  onMouseEnter={() => setShowCopyTargetList(true)}
+                  onClick={() => setShowCopyTargetList((v) => !v)}
+                >
+                  <span>复制到其他项目</span>
+                  <CaretRight size={13} weight="bold" />
+                </button>
+                {showCopyTargetList && (
+                  <div className="copy-project-submenu">
+                    {workspace.projects.filter((p) => p.id !== project.id).length > 0 ? (
+                      workspace.projects
+                        .filter((p) => p.id !== project.id)
+                        .map((target) => (
+                          <button
+                            key={target.id}
+                            type="button"
+                            onClick={() => copySelectedShotsToProject(target.id)}
+                            title={target.name}
+                          >
+                            <span className="copy-target-name">{target.name}</span>
+                            <small>{target.shots.length} 镜</small>
+                          </button>
+                        ))
+                    ) : (
+                      <div className="copy-target-empty">暂无其他项目</div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
           <button
             type="button"
             className="batch-dock-btn"
