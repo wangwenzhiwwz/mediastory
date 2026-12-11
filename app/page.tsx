@@ -616,7 +616,7 @@ function formatProjectDate(isoStr?: string) {
 }
 
 export const standard7Columns: ColumnSetting[] = [
-  { key: "image", label: "画面", width: 240, visible: true },
+  { key: "image", label: "画面", width: 320, visible: true },
   { key: "shotSize", label: "景别", width: 80, visible: true },
   { key: "duration", label: "时长 (秒)", width: 85, visible: true },
   { key: "content", label: "内容", width: 320, visible: true },
@@ -625,7 +625,7 @@ export const standard7Columns: ColumnSetting[] = [
 ];
 
 export const movie8Columns: ColumnSetting[] = [
-  { key: "image", label: "画面", width: 240, visible: true },
+  { key: "image", label: "画面", width: 320, visible: true },
   { key: "shotSize", label: "景别", width: 80, visible: true },
   { key: "duration", label: "时长 (秒)", width: 85, visible: true },
   { key: "content", label: "内容", width: 300, visible: true },
@@ -635,7 +635,7 @@ export const movie8Columns: ColumnSetting[] = [
 ];
 
 export const minimal4Columns: ColumnSetting[] = [
-  { key: "image", label: "画面", width: 260, visible: true },
+  { key: "image", label: "画面", width: 320, visible: true },
   { key: "duration", label: "时长 (秒)", width: 90, visible: true },
   { key: "content", label: "内容", width: 380, visible: true },
   { key: "note", label: "备注", width: 200, visible: true },
@@ -646,7 +646,7 @@ export const builtinTemplates: ColumnTemplate[] = [
     id: "builtin-xie",
     name: "谢老师",
     columns: [
-      { key: "image", label: "画面", width: 240, visible: true },
+      { key: "image", label: "画面", width: 320, visible: true },
       { key: "shotSize", label: "景别", width: 80, visible: true },
       { key: "reference", label: "参考", width: 140, visible: true },
       { key: "duration", label: "时长 (秒)", width: 85, visible: true },
@@ -658,7 +658,7 @@ export const builtinTemplates: ColumnTemplate[] = [
     id: "builtin-simple",
     name: "简洁",
     columns: [
-      { key: "image", label: "画面", width: 240, visible: true },
+      { key: "image", label: "画面", width: 320, visible: true },
       { key: "shotSize", label: "景别", width: 90, visible: true },
       { key: "duration", label: "时长 (秒)", width: 90, visible: true },
       { key: "content", label: "内容", width: 340, visible: true },
@@ -669,7 +669,7 @@ export const builtinTemplates: ColumnTemplate[] = [
     id: "builtin-visual",
     name: "画面",
     columns: [
-      { key: "image", label: "画面", width: 260, visible: true },
+      { key: "image", label: "画面", width: 320, visible: true },
       { key: "reference", label: "参考", width: 140, visible: true },
       { key: "content", label: "内容", width: 320, visible: true },
       { key: "note", label: "备注", width: 180, visible: true },
@@ -1658,7 +1658,12 @@ export default function Home() {
   } as React.CSSProperties), [activeAspect.cssRatio, sbImageFit, sbTextAlign, sbFontSize]);
 
   const tableTemplate = useMemo(() => {
-    const colWidths = visibleColumnSettings.map((column) => `${Math.max(56, column.width || 140)}px`);
+    const colWidths = visibleColumnSettings.map((column) => {
+      const w = column.key === "image" && (!column.width || column.width === 240 || column.width === 260)
+        ? 320
+        : (column.width || 140);
+      return `${Math.max(56, w)}px`;
+    });
     return ["60px", "56px", ...colWidths, "44px"].join(" ");
   }, [visibleColumnSettings]);
 

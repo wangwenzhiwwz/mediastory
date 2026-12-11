@@ -4866,17 +4866,18 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 /* Apply dynamic Storyboard Display Variables to table & story cards */
 .shot-table.aspect-landscape .row-image {
   width: 100% !important;
-  min-width: 120px !important;
+  min-width: 140px !important;
+  max-width: 480px !important;
   height: auto !important;
   min-height: 0 !important;
-  max-height: 175px !important;
+  max-height: 240px !important;
   aspect-ratio: var(--sb-aspect, 16 / 9) !important;
   margin: 0 auto !important;
 }
 .shot-table.aspect-square .row-image {
   width: auto !important;
   min-width: 0 !important;
-  height: 156px !important;
+  height: 200px !important;
   min-height: 0 !important;
   max-width: 100% !important;
   aspect-ratio: 1 / 1 !important;
@@ -4885,7 +4886,7 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 .shot-table.aspect-portrait .row-image {
   width: auto !important;
   min-width: 0 !important;
-  height: 176px !important;
+  height: 220px !important;
   min-height: 0 !important;
   max-width: 100% !important;
   aspect-ratio: var(--sb-aspect, 9 / 16) !important;
@@ -6290,7 +6291,7 @@ body.is-dragging-plan-col * {
   box-shadow: 0 1px 0 #e2e8f0;
 }
 .shot-row {
-  min-height: 132px !important;
+  min-height: 168px !important;
   border-bottom: 1px solid #eef2f6 !important;
   transition: background 0.14s ease, box-shadow 0.14s ease !important;
 }
@@ -6341,8 +6342,8 @@ body.is-dragging-plan-col * {
   display: block !important;
   width: calc(100% - 14px) !important;
   height: calc(100% - 16px) !important;
-  min-height: 96px !important;
-  max-height: 170px !important;
+  min-height: 124px !important;
+  max-height: 210px !important;
   padding: 10px !important;
   line-height: 1.55 !important;
   border-radius: 6px !important;
