@@ -7148,10 +7148,13 @@ select option {
   background: #ffffff !important;
 }
 .shot-row.row-odd {
-  background: #f7f8f9 !important;
+  background: #fafafa !important;
 }
 .shot-row:hover {
-  background: #f2f4f6 !important;
+  background: #edf2f7 !important;
+}
+.shot-row.is-selected:hover {
+  background: #fef9c3 !important;
 }
 .shot-row > *,
 .table-head span,
