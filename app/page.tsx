@@ -1864,7 +1864,9 @@ export default function Home() {
         || data.projects.find((item) => item.id === data.activeProjectId)
         || data.projects[0];
 
-      setWorkspace({ ...data, activeProjectId: active?.id || data.activeProjectId });
+      const loadedWs = { ...data, activeProjectId: active?.id || data.activeProjectId };
+      latestWorkspaceRef.current = loadedWs;
+      setWorkspace(loadedWs);
       setColumnSettings(normalizeColumns(active?.columnSettings));
 
       if (targetProjectId && active) {
@@ -1896,38 +1898,95 @@ export default function Home() {
     } finally { setLoading(false); }
   }
 
-  // 防抖 + 串行队列：避免频繁保存和并发覆盖
+  // 防抖 + 串行保存 + 离开刷新 + 切回同步
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestWorkspaceRef = useRef<Workspace>(workspace);
-  latestWorkspaceRef.current = workspace;
+  const isSavingRef = useRef(false);
+  const accessKeyRef = useRef(accessKey);
+  accessKeyRef.current = accessKey;
+
+  async function saveWorkspaceNow(targetWs: Workspace, keepalive = false) {
+    const key = accessKeyRef.current;
+    if (!key) return;
+    isSavingRef.current = true;
+    try {
+      const res = await fetch("/api/workspace", {
+        method: "PUT",
+        headers: { "content-type": "application/json", "x-access-key": key },
+        body: JSON.stringify(targetWs),
+        keepalive,
+      });
+      if (!res.ok) throw new Error(res.status === 413 ? "内容体积过大" : "保存失败");
+      const result = await res.json().catch(() => null) as { updatedAt?: string } | null;
+      if (result?.updatedAt && latestWorkspaceRef.current === targetWs) {
+        latestWorkspaceRef.current = { ...targetWs, updatedAt: result.updatedAt };
+      }
+      setSaveState("已保存");
+    } catch (err) {
+      setSaveState("保存失败");
+      if (!keepalive) {
+        setToast(err instanceof Error && err.message === "内容体积过大" ? "图片体积过大导致保存失败，请精简图片" : "同步保存失败，请检查网络后重试");
+      }
+    } finally {
+      isSavingRef.current = false;
+    }
+  }
+
+  function flushPersist(keepalive = false) {
+    if (persistTimerRef.current) {
+      clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = null;
+      void saveWorkspaceNow(latestWorkspaceRef.current, keepalive);
+    }
+  }
 
   function persist(next: Workspace) {
     if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
-    const previous = latestWorkspaceRef.current;
     latestWorkspaceRef.current = next;
     setWorkspace(next);
     setSaveState("保存中…");
     persistTimerRef.current = setTimeout(() => {
       persistTimerRef.current = null;
+      void saveWorkspaceNow(latestWorkspaceRef.current, false);
+    }, 500);
+  }
+
+  useEffect(() => {
+    const handlePageHide = () => flushPersist(true);
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "hidden") {
+        flushPersist(true);
+        return;
+      }
+      const key = accessKeyRef.current;
+      if (!key || persistTimerRef.current || isSavingRef.current) return;
       void (async () => {
         try {
-          const res = await fetch("/api/workspace", {
-            method: "PUT",
-            headers: { "content-type": "application/json", "x-access-key": accessKey },
-            body: JSON.stringify(next),
-          });
-          if (!res.ok) throw new Error("保存失败");
-          setSaveState("已保存");
-        } catch {
-          setSaveState("保存失败");
-          if (latestWorkspaceRef.current === next) {
-            latestWorkspaceRef.current = previous;
-            setWorkspace(previous);
+          const res = await fetch("/api/workspace", { headers: { "x-access-key": key } });
+          if (!res.ok) return;
+          const remote = await res.json() as Workspace;
+          if (persistTimerRef.current || isSavingRef.current) return;
+          if (remote?.updatedAt && remote.updatedAt !== latestWorkspaceRef.current.updatedAt) {
+            const curActiveId = latestWorkspaceRef.current.activeProjectId;
+            const mergedActive = remote.projects.some((p) => p.id === curActiveId) ? curActiveId : remote.activeProjectId;
+            const nextWs = { ...remote, activeProjectId: mergedActive };
+            latestWorkspaceRef.current = nextWs;
+            setWorkspace(nextWs);
           }
-        }
+        } catch {}
       })();
-    }, 800);
-  }
+    };
+    window.addEventListener("pagehide", handlePageHide);
+    window.addEventListener("beforeunload", handlePageHide);
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    return () => {
+      window.removeEventListener("pagehide", handlePageHide);
+      window.removeEventListener("beforeunload", handlePageHide);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+    };
+  }, []);
 
   function pushHistory(shots: Shot[], cols: ColumnSetting[]) {
     if (historyIndex < 0) {
@@ -2008,13 +2067,15 @@ export default function Home() {
   }, [showAccountMenu]);
 
   function updateProject(patch: Partial<Project>, recordHistory = true) {
-    if (!project) return;
+    const curWs = latestWorkspaceRef.current;
+    const curProj = curWs.projects.find((p) => p.id === curWs.activeProjectId) ?? curWs.projects[0];
+    if (!curProj) return;
     if (recordHistory) {
-      const nextShots = patch.shots !== undefined ? patch.shots : project.shots;
+      const nextShots = patch.shots !== undefined ? patch.shots : curProj.shots;
       const nextCols = patch.columnSettings !== undefined ? patch.columnSettings : columnSettings;
       pushHistory(nextShots, nextCols);
     }
-    void persist({ ...workspace, projects: workspace.projects.map((p) => p.id === project.id ? { ...p, ...patch } : p) });
+    void persist({ ...curWs, projects: curWs.projects.map((p) => p.id === curProj.id ? { ...p, ...patch } : p) });
   }
 
   function commitColumns(next: ColumnSetting[]) {
@@ -2188,8 +2249,10 @@ export default function Home() {
   }
 
   function updateShot(id: string, patch: Partial<Shot>) {
-    if (!project) return;
-    updateProject({ shots: project.shots.map((shot) => shot.id === id ? { ...shot, ...patch } : shot) });
+    const curWs = latestWorkspaceRef.current;
+    const curProj = curWs.projects.find((p) => p.id === curWs.activeProjectId) ?? curWs.projects[0];
+    if (!curProj) return;
+    updateProject({ shots: curProj.shots.map((shot) => shot.id === id ? { ...shot, ...patch } : shot) });
   }
 
   function isEmptyShot(shot: Shot): boolean {
@@ -3040,6 +3103,45 @@ export default function Home() {
     return fallback && fallback !== blankImage ? [fallback] : [];
   }
 
+  function readCompressedImageDataUrl(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("读取图片失败"));
+      reader.onload = () => {
+        const rawUrl = String(reader.result);
+        if (file.size <= 320_000 || file.type === "image/gif" || file.type === "image/svg+xml") {
+          resolve(rawUrl);
+          return;
+        }
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1600;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width >= height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) { resolve(rawUrl); return; }
+          ctx.drawImage(img, 0, 0, width, height);
+          const compressed = canvas.toDataURL("image/jpeg", 0.84);
+          resolve(compressed.length < rawUrl.length ? compressed : rawUrl);
+        };
+        img.onerror = () => resolve(rawUrl);
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function applyImageFile(
     file: File,
     shotId: string,
@@ -3048,11 +3150,11 @@ export default function Home() {
     targetIndex?: number
   ) {
     if (!file.type.startsWith("image/")) return setToast("请选择图片文件");
-    if (file.size > 5_000_000) return setToast("图片请控制在 5MB 以内");
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = String(reader.result);
-      const targetShot = project?.shots.find((s) => s.id === shotId);
+    if (file.size > 15_000_000) return setToast("单张图片请控制在 15MB 以内");
+    void readCompressedImageDataUrl(file).then((dataUrl) => {
+      const curWs = latestWorkspaceRef.current;
+      const curProj = curWs.projects.find((p) => p.id === curWs.activeProjectId) ?? curWs.projects[0];
+      const targetShot = curProj?.shots.find((s) => s.id === shotId);
       const existing = targetShot ? getShotImages(targetShot) : [];
       let nextImages: string[];
       let nextActiveIdx = 0;
@@ -3070,29 +3172,21 @@ export default function Home() {
       setShotImageIndex((prev) => ({ ...prev, [shotId]: nextActiveIdx }));
       setSelectedImageId(shotId);
       setToast(successText);
-    };
-    reader.readAsDataURL(file);
+    });
   }
 
   function appendShotImages(files: FileList | null, shotId: string) {
     if (!files || files.length === 0) return;
     const valid = Array.from(files).filter((f) => {
       if (!f.type.startsWith("image/")) { setToast("请选择图片文件"); return false; }
-      if (f.size > 5_000_000) { setToast("单张图片请控制在 5MB 以内"); return false; }
+      if (f.size > 15_000_000) { setToast("单张图片请控制在 15MB 以内"); return false; }
       return true;
     });
     if (!valid.length) return;
-    Promise.all(
-      valid.map(
-        (file) =>
-          new Promise<string>((resolve) => {
-            const r = new FileReader();
-            r.onload = () => resolve(String(r.result));
-            r.readAsDataURL(file);
-          })
-      )
-    ).then((urls) => {
-      const targetShot = project?.shots.find((s) => s.id === shotId);
+    Promise.all(valid.map((file) => readCompressedImageDataUrl(file))).then((urls) => {
+      const curWs = latestWorkspaceRef.current;
+      const curProj = curWs.projects.find((p) => p.id === curWs.activeProjectId) ?? curWs.projects[0];
+      const targetShot = curProj?.shots.find((s) => s.id === shotId);
       const existing = targetShot ? getShotImages(targetShot) : [];
       const nextImages = [...existing, ...urls];
       updateShot(shotId, { image: nextImages[0] || "", images: nextImages });
@@ -5769,7 +5863,7 @@ export default function Home() {
                         </div>
                       );
                     }
-                    if (column.key === "content") {
+                    if (column.key === "content" || column.key === "description") {
                       return (
                         <div key={column.key}>
                           <textarea
