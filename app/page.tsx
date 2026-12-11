@@ -1462,6 +1462,7 @@ export default function Home() {
   const [livePlanOrder, setLivePlanOrder] = useState<string[] | null>(null);
   const planColSnapshotRef = useRef<Map<string, number>>(new Map());
   const planDragSyncRef = useRef<(() => void) | null>(null);
+  const shotFlipSnapshotRef = useRef<Map<string, { left: number; top: number }>>(new Map());
   const [dropPlanScene, setDropPlanScene] = useState<string | null>(null);
   const [openPlanMenuScene, setOpenPlanMenuScene] = useState<string | null>(null);
   const [showPlanDisplayMenu, setShowPlanDisplayMenu] = useState(false);
@@ -2341,6 +2342,78 @@ export default function Home() {
     planDragSyncRef.current?.();
   }, [livePlanOrder, draggingPlanScene]);
 
+  useLayoutEffect(() => {
+    const snap = shotFlipSnapshotRef.current;
+    if (snap.size === 0) return;
+    const els = Array.from(document.querySelectorAll<HTMLElement>("[data-shot-id]"));
+    els.forEach((el) => {
+      const id = el.dataset.shotId;
+      if (!id) return;
+      const oldPos = snap.get(id);
+      if (!oldPos) return;
+      const rect = el.getBoundingClientRect();
+      const dx = oldPos.left - rect.left;
+      const dy = oldPos.top - rect.top;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+        el.style.transition = "none";
+        el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+        void el.offsetWidth;
+        el.style.transition = "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)";
+        el.style.transform = "translate3d(0, 0, 0)";
+        window.setTimeout(() => {
+          el.style.transition = "";
+          el.style.transform = "";
+        }, 240);
+      }
+    });
+    shotFlipSnapshotRef.current = new Map();
+  }, [project?.shots]);
+
+  useEffect(() => {
+    if (!dragId) return;
+    let pointerX = -1;
+    let pointerY = -1;
+    let rafId = 0;
+
+    const onDragOver = (e: globalThis.DragEvent) => {
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+    };
+
+    const tick = () => {
+      if (pointerX >= 0 && pointerY >= 0) {
+        const edge = 72;
+        const scrollIfNear = (el: HTMLElement | null, allowX = true, allowY = true) => {
+          if (!el) return;
+          const r = el.getBoundingClientRect();
+          if (pointerX < r.left || pointerX > r.right || pointerY < r.top || pointerY > r.bottom) return;
+          if (allowY) {
+            if (pointerY < r.top + edge) el.scrollTop -= Math.ceil(14 * ((r.top + edge - pointerY) / edge));
+            else if (pointerY > r.bottom - edge) el.scrollTop += Math.ceil(14 * ((pointerY - (r.bottom - edge)) / edge));
+          }
+          if (allowX) {
+            if (pointerX < r.left + edge) el.scrollLeft -= Math.ceil(14 * ((r.left + edge - pointerX) / edge));
+            else if (pointerX > r.right - edge) el.scrollLeft += Math.ceil(14 * ((pointerX - (r.right - edge)) / edge));
+          }
+        };
+        scrollIfNear(document.querySelector(".shot-table"), true, true);
+        scrollIfNear(document.querySelector(".flow-page"), false, true);
+        scrollIfNear(document.querySelector(".plan-board"), true, false);
+        scrollIfNear(document.querySelector(".print-stage"), false, true);
+        const hoveredPlanCol = document.elementFromPoint(pointerX, pointerY)?.closest(".plan-column") as HTMLElement | null;
+        if (hoveredPlanCol) scrollIfNear(hoveredPlanCol, false, true);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    window.addEventListener("dragover", onDragOver);
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.removeEventListener("dragover", onDragOver);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [dragId]);
+
   function startPlanColumnPointerDrag(scene: string, e: React.PointerEvent) {
     if (e.button !== 0 || scene === "未规划镜头") return;
     const startX = e.clientX;
@@ -2852,6 +2925,18 @@ export default function Home() {
     setSelectedShotIds([]); setToast("已删除选中镜头");
   }
 
+  function captureShotFlipSnapshot() {
+    const snap = new Map<string, { left: number; top: number }>();
+    document.querySelectorAll<HTMLElement>("[data-shot-id]").forEach((el) => {
+      const id = el.dataset.shotId;
+      if (id) {
+        const rect = el.getBoundingClientRect();
+        snap.set(id, { left: rect.left, top: rect.top });
+      }
+    });
+    shotFlipSnapshotRef.current = snap;
+  }
+
   function reorderShots(sourceId: string, targetId: string, position: "before" | "after" = "after") {
     if (!project || !sourceId || sourceId === targetId) return;
     const shots = [...project.shots];
@@ -2864,6 +2949,7 @@ export default function Home() {
     const insertIdx = position === "after" ? newTargetIdx + 1 : newTargetIdx;
     shots.splice(insertIdx, 0, moved);
 
+    captureShotFlipSnapshot();
     updateProject({ shots: shots.map((s, idx) => ({ ...s, no: idx + 1 })) });
     setDragId("");
     setDropTargetId("");
@@ -2877,6 +2963,15 @@ export default function Home() {
   function startShotDrag(e: React.DragEvent, id: string) {
     e.dataTransfer.setData("text/plain", id);
     e.dataTransfer.effectAllowed = "move";
+    try {
+      const host = (e.currentTarget as HTMLElement).closest(".shot-row, .story-card, .plan-shot, .print-table-row, .print-shot") as HTMLElement | null;
+      if (host && e.dataTransfer.setDragImage) {
+        const rect = host.getBoundingClientRect();
+        const offsetX = Math.max(16, Math.min(rect.width - 16, e.clientX - rect.left));
+        const offsetY = Math.max(16, Math.min(rect.height - 16, e.clientY - rect.top));
+        e.dataTransfer.setDragImage(host, offsetX || 28, offsetY || 24);
+      }
+    } catch {}
     setDragId(id);
     if (typeof document !== "undefined") {
       document.body.classList.add("is-dragging-shot");
@@ -2907,6 +3002,7 @@ export default function Home() {
     } else {
       shots.push(moved);
     }
+    captureShotFlipSnapshot();
     updateProject({ shots: shots.map((shot, index) => ({ ...shot, no: index + 1 })) });
     setDragId(""); setDropTargetId(""); setDropPosition(null);
     if (typeof document !== "undefined") {
@@ -4389,7 +4485,7 @@ export default function Home() {
               </div>
             ))}
           </div>, project.cover?.enabled ? pageIndex + 2 : pageIndex + 1, project.cover?.enabled ? storyboardPages.length + 1 : storyboardPages.length, pageIndex === 0))}
-        {exportType === "故事板" && storyPages.map((shots, pageIndex) => previewPage(<div className={`print-grid ${orientation === "竖" ? "is-portrait" : ""}`}>{shots.map((shot) => <div key={shot.id} className={`print-shot ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`} draggable onDragStart={() => setDragId(shot.id)} onDragEnd={endShotDrag} onDragOver={(e) => { e.preventDefault(); if (dragId && dragId !== shot.id) setDropTargetId(shot.id); }} onDrop={(e) => { e.preventDefault(); reorder(shot.id); }}><img src={imageFor(shot)} alt="" style={{ aspectRatio: `${activeAspect.ratio}`, objectFit: sbSettings.imageFit === "适应" ? "contain" : "cover" }} /><div className="print-shot-meta"><span>镜头 {shot.no}</span><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h4>{shot.description || "暂无内容"}</h4></div>)}</div>, pageIndex + 1, storyPages.length))}
+        {exportType === "故事板" && storyPages.map((shots, pageIndex) => previewPage(<div className={`print-grid ${orientation === "竖" ? "is-portrait" : ""}`}>{shots.map((shot) => <div key={shot.id} className={`print-shot ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`} draggable onDragStart={(e) => startShotDrag(e, shot.id)} onDragEnd={endShotDrag} onDragOver={(e) => { e.preventDefault(); if (dragId && dragId !== shot.id) setDropTargetId(shot.id); }} onDrop={(e) => { e.preventDefault(); reorder(shot.id); }}><img src={imageFor(shot)} alt="" draggable={false} style={{ aspectRatio: `${activeAspect.ratio}`, objectFit: sbSettings.imageFit === "适应" ? "contain" : "cover" }} /><div className="print-shot-meta"><span>镜头 {shot.no}</span><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h4>{shot.description || "暂无内容"}</h4></div>)}</div>, pageIndex + 1, storyPages.length))}
         {exportType === "拍摄计划" && (() => {
           const selectedEntries = sceneGroups.filter(([scene]) => effectiveSelectedExportScenes.includes(scene));
           if (!selectedEntries.length) {
@@ -5241,6 +5337,7 @@ export default function Home() {
             {project.shots.map((shot, shotIdx) => (
               <div className="table-wrap" key={shot.id}>
                 <article
+                  data-shot-id={shot.id}
                   className={`shot-row ${shotIdx % 2 === 0 ? "row-even" : "row-odd"} ${
                     selectedShotIds.includes(shot.id) ? "is-selected" : ""
                   } ${dragId === shot.id ? "is-dragging" : ""} ${
@@ -5484,6 +5581,10 @@ export default function Home() {
         <section className="flow-page soft-bg">
           <div className="page-toolbar"><div><h1>预览故事版 <button className="help-dot">?</button></h1><button className="yellow-btn" onClick={() => addShot()}><Plus /> 新建镜头</button><span className="quick-hint">拖动卡片右上角抓手调整顺序</span></div><div><button className="pill-button" onClick={() => { setTab("分镜制作"); setStoryboardSettingsMenu(true); syncRouteState("project", project.id, "分镜制作", "replace"); }}><CirclesFour /> 显示设置</button><button className="pill-button" onClick={() => setShowScreeningModal(true)}><Play weight="fill" /> 放映模式</button></div></div>
           <div className={`story-grid ${aspectOrientationClass}`} style={sbTableVars}>{project.shots.map((shot) => <article
+            data-shot-id={shot.id}
+            draggable
+            onDragStart={(e) => startShotDrag(e, shot.id)}
+            onDragEnd={endShotDrag}
             className={`story-card ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`}
             key={shot.id}
             onDragOver={(e) => {
@@ -5520,7 +5621,7 @@ export default function Home() {
               onDragStart={(e) => startShotDrag(e, shot.id)}
               onDragEnd={endShotDrag}
               title="拖动调整镜头顺序"
-            ><DotsSixVertical /></button><img src={imageFor(shot)} alt="" /><div className="story-tags"><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h3>{shot.description || "暂无内容"}</h3><footer><span>镜头 {shot.no}</span><button title="编辑镜头" onClick={() => setEditingShot(shot.id)}><PencilSimple /></button></footer></article>)}</div>
+            ><DotsSixVertical /></button><img src={imageFor(shot)} alt="" draggable={false} /><div className="story-tags"><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h3>{shot.description || "暂无内容"}</h3><footer><span>镜头 {shot.no}</span><button title="编辑镜头" onClick={() => setEditingShot(shot.id)}><PencilSimple /></button></footer></article>)}</div>
         </section>
       )}
 
@@ -5766,6 +5867,7 @@ export default function Home() {
                       const isSelected = selectedPlanShotIds.includes(shot.id);
                       return (
                         <div
+                          data-shot-id={shot.id}
                           className={`plan-shot ${isSelected ? "is-selected" : ""} ${
                             dragId === shot.id ? "is-dragging" : ""
                           } ${
