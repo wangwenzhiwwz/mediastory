@@ -2,9 +2,9 @@
 
 import {
   ArrowLeft, ArrowCounterClockwise, ArrowClockwise, ArrowsIn, ArrowsOut, ArrowUUpLeft, ArrowUUpRight,
-  Bell, CaretDown, CaretRight, CaretUp, Check, CirclesFour, Clock, ClosedCaptioning, Copy,
+  Bell, CaretCircleDown, CaretDown, CaretRight, CaretUp, Check, CirclesFour, Clock, ClosedCaptioning, Copy,
   DotsSixVertical, DotsThree, DownloadSimple, Eye, EyeSlash, Export, FileArrowDown,
-  FilmSlate, Folder, FolderOpen, GearSix, ImageSquare, List, MagnifyingGlass, MapPin,
+  FilmSlate, Folder, FolderOpen, GearSix, Hash, ImageSquare, List, Lock, MagnifyingGlass, MapPin,
   Nut, PaperPlaneTilt, Pause, PencilSimple, Play, Plus, Prohibit, Repeat, Rows, ShareNetwork, SkipBack, SkipForward, SlidersHorizontal,
   SquaresFour, TextT, Trash, UploadSimple, UserPlus, UsersThree, X,
 } from "@phosphor-icons/react";
@@ -1673,6 +1673,9 @@ export default function Home() {
   const [dropTargetId, setDropTargetId] = useState("");
   const [dropPosition, setDropPosition] = useState<"before" | "after" | null>(null);
   const [showColumnModal, setShowColumnModal] = useState(false);
+  const [showColPopover, setShowColPopover] = useState(false);
+  const [popDragColKey, setPopDragColKey] = useState<string | null>(null);
+  const [popDropColKey, setPopDropColKey] = useState<string | null>(null);
   const [newColName, setNewColName] = useState("");
   const [hoveredImageId, setHoveredImageId] = useState<string | null>(null);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
@@ -2061,6 +2064,7 @@ export default function Home() {
     const handleDocumentClick = () => {
       setActiveColMenu(null);
       setShowAddColPopover(false);
+      setShowColPopover(false);
       setTopMoreMenu(false);
       setStoryboardSettingsMenu(false);
       setNewProjectMenu(false);
@@ -5836,9 +5840,109 @@ export default function Home() {
                     </div>
                   )}
                 </div>
-                <button className="pill-button" onClick={() => setShowColumnModal(true)}>
-                  <Nut weight="bold" /> 列设置
-                </button>
+                <div className="menu-anchor" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    className={`pill-button ${showColPopover ? "active" : ""}`}
+                    onClick={() => {
+                      setStoryboardSettingsMenu(false);
+                      setShowColPopover((v) => !v);
+                    }}
+                  >
+                    <Nut weight="bold" /> 列设置
+                  </button>
+                  {showColPopover && (
+                    <div className="action-popover col-settings-popover">
+                      <div className="col-pop-header">
+                        <h3>列设置</h3>
+                        <button
+                          type="button"
+                          className="col-pop-save-btn"
+                          onClick={() => {
+                            setShowColPopover(false);
+                            saveColumnTemplate();
+                          }}
+                        >
+                          存储模板
+                        </button>
+                      </div>
+                      <div className="col-pop-list">
+                        <div className="col-pop-row is-locked">
+                          <span className="col-pop-eye is-on"><Eye size={16} /></span>
+                          <span className="col-pop-type"><TextT size={15} /></span>
+                          <span className="col-pop-label">镜号</span>
+                          <span className="col-pop-lock" title="镜号固定在首列"><Lock size={15} /></span>
+                        </div>
+                        {columnSettings.map((column) => {
+                          const renderColTypeIcon = () => {
+                            if (column.key === "image" || column.key === "reference") return <ImageSquare size={15} />;
+                            if (column.key === "duration") return <Hash size={15} />;
+                            if (["shotSize", "movement", "scene", "cameraAngle", "cameraGear", "focalLength"].includes(column.key)) {
+                              return <CaretCircleDown size={15} />;
+                            }
+                            return <TextT size={15} />;
+                          };
+                          return (
+                            <div
+                              key={column.key}
+                              className={`col-pop-row ${popDragColKey === column.key ? "is-dragging" : ""} ${popDropColKey === column.key ? "is-drop-target" : ""}`}
+                              draggable
+                              onDragStart={(e) => {
+                                setPopDragColKey(column.key);
+                                e.dataTransfer.effectAllowed = "move";
+                                e.dataTransfer.setData("text/plain", column.key);
+                              }}
+                              onDragOver={(e) => {
+                                if (!popDragColKey || popDragColKey === column.key) return;
+                                e.preventDefault();
+                                e.dataTransfer.dropEffect = "move";
+                                setPopDropColKey(column.key);
+                              }}
+                              onDragLeave={() => {
+                                if (popDropColKey === column.key) setPopDropColKey(null);
+                              }}
+                              onDrop={(e) => {
+                                if (!popDragColKey) return;
+                                e.preventDefault();
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const side = e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+                                reorderColumnByKey(popDragColKey, column.key, side);
+                                setPopDragColKey(null);
+                                setPopDropColKey(null);
+                              }}
+                              onDragEnd={() => {
+                                setPopDragColKey(null);
+                                setPopDropColKey(null);
+                              }}
+                            >
+                              <button
+                                type="button"
+                                className={`col-pop-eye ${column.visible ? "is-on" : "is-off"}`}
+                                title={column.visible ? "点击隐藏该列" : "点击显示该列"}
+                                onClick={() => updateColumn(column.key, { visible: !column.visible })}
+                              >
+                                {column.visible ? <Eye size={16} /> : <EyeSlash size={16} />}
+                              </button>
+                              <span className="col-pop-type">{renderColTypeIcon()}</span>
+                              <span className="col-pop-label">{column.label}</span>
+                              <span className="col-pop-grip" title="拖动调整列顺序"><List size={15} /></span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        className="col-pop-more-btn"
+                        onClick={() => {
+                          setShowColPopover(false);
+                          setShowColumnModal(true);
+                        }}
+                      >
+                        <Plus size={13} weight="bold" /> 添加列 / 更多设置…
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           <div className={`shot-table ${aspectOrientationClass}`} style={sbTableVars}>
