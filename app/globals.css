@@ -7063,3 +7063,114 @@ select option {
     opacity: 1 !important;
   }
 }
+
+/* =========================================================
+   Reference Palette & Minimal Table Detail Polish
+   ========================================================= */
+.shot-table {
+  border: 1px solid #eef0f2 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.03) !important;
+  background: #ffffff !important;
+}
+.table-head {
+  height: 44px !important;
+  background: #f4f5f7 !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+  color: #1f2937 !important;
+}
+.table-head span,
+.col-header-title {
+  color: #1f2937 !important;
+}
+.shot-row {
+  border-bottom: 0 !important;
+}
+.shot-row.row-even {
+  background: #ffffff !important;
+}
+.shot-row.row-odd {
+  background: #f7f8f9 !important;
+}
+.shot-row:hover {
+  background: #f2f4f6 !important;
+}
+.shot-row > *,
+.table-head span,
+.col-head-cell,
+.sort-head-cell,
+.table-img-cell {
+  border-right-color: #e5e7eb !important;
+}
+
+.row-image.is-empty {
+  background: #ffffff !important;
+  border: 1px solid #eef0f2 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04) !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+}
+.row-image.is-empty:hover {
+  border-color: #cbd5e1 !important;
+  background: #fafafa !important;
+}
+.empty-img-plus {
+  display: grid;
+  place-items: center;
+  color: #1f2937;
+}
+.empty-img-plus svg {
+  width: 20px;
+  height: 20px;
+}
+
+.shot-row select.is-placeholder {
+  color: #cbd5e1 !important;
+  font-weight: 400 !important;
+  background-image: none !important;
+  padding: 0 10px !important;
+}
+.shot-row select.is-placeholder:hover,
+.shot-row select.is-placeholder:focus {
+  color: #64748b !important;
+  padding: 0 24px 0 10px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") !important;
+}
+
+.duration-cell-wrap .duration-input {
+  width: 58px !important;
+  font-weight: 500;
+}
+
+.row-actions {
+  opacity: 0 !important;
+}
+.shot-row:hover .row-actions,
+.shot-row:focus-within .row-actions {
+  opacity: 1 !important;
+}
+
+.table-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 20px 28px;
+}
+.table-summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #f1f3f5;
+  color: #4b5563;
+  font-size: 12px;
+  font-weight: 500;
+}
+.table-summary b {
+  color: #111827;
+  font-weight: 700;
+}

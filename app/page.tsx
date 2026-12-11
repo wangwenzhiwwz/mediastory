@@ -5533,9 +5533,8 @@ export default function Home() {
                               onDrop={(e) => dropImage(e, shot.id)}
                               title="点击上传；也可拖入图片或按 Ctrl+V 粘贴"
                             >
-                              <img src={blankImage} alt={`镜头 ${shot.no}`} />
+                              <div className="empty-img-plus"><Plus weight="bold" /></div>
                               <input type="file" accept="image/*" onChange={(e) => uploadImage(e, shot.id)} />
-                              <span><UploadSimple weight="bold" /> 添加图片</span>
                               <small>Ctrl+V</small>
                             </label>
                           ) : (
@@ -5703,8 +5702,12 @@ export default function Home() {
                     if (column.key === "shotSize") {
                       return (
                         <div key={column.key}>
-                          <select value={shot.shotSize} onChange={(e) => updateShot(shot.id, { shotSize: e.target.value })}>
-                            <option value="">请选择</option>
+                          <select
+                            className={!shot.shotSize ? "is-placeholder" : ""}
+                            value={shot.shotSize}
+                            onChange={(e) => updateShot(shot.id, { shotSize: e.target.value })}
+                          >
+                            <option value="">输入内容</option>
                             {shotSizes.map((x) => <option key={x}>{x}</option>)}
                             {shot.shotSize && !shotSizes.includes(shot.shotSize) && (
                               <option value={shot.shotSize}>{shot.shotSize}</option>
@@ -5738,7 +5741,7 @@ export default function Home() {
                               step="any"
                               min="0"
                               value={shot.duration || ""}
-                              placeholder="0"
+                              placeholder="输入内容"
                               onFocus={(e) => e.currentTarget.select()}
                               onWheel={(e) => e.currentTarget.blur()}
                               onChange={(e) => {
@@ -5854,7 +5857,10 @@ export default function Home() {
             ))}
             {!project.shots.length && <button className="empty-table" onClick={() => addShot()}><Plus weight="bold" /> 添加第一个镜头</button>}
           </div>
-          <div className="table-summary">镜头总数 {project.shots.length}　 总时长 {totalDuration} 秒</div>
+          <div className="table-summary">
+            <span>镜头总数 <b>{project.shots.length}</b></span>
+            <span>总时长 <b>{totalDuration}秒</b></span>
+          </div>
         </section>
       )}
 
