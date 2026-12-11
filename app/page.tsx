@@ -4496,18 +4496,17 @@ export default function Home() {
                   }}
                 >
                   <div className="win-folder-visual">
-                    <svg className="win-folder-svg" viewBox="0 0 88 72" fill="none" aria-hidden="true">
-                      <path d="M8 14C8 9.58172 11.5817 6 16 6H33.5C35.8 6 37.98 6.99 39.5 8.72L43.2 13H72C76.4183 13 80 16.5817 80 21V58C80 62.4183 76.4183 66 72 66H16C11.5817 66 8 62.4183 8 58V14Z" fill="#EAB308" />
-                      <rect x="14" y="17" width="60" height="16" rx="4" fill="#FFFFFF" fillOpacity="0.88" />
-                      <path d="M6 25C6 21.6863 8.68629 19 12 19H76C79.3137 19 82 21.6863 82 25V58C82 62.4183 78.4183 66 74 66H14C9.58172 66 6 62.4183 6 58V25Z" fill="url(#winFolderGrad)" />
-                      <defs>
-                        <linearGradient id="winFolderGrad" x1="44" y1="19" x2="44" y2="66" gradientUnits="userSpaceOnUse">
-                          <stop stopColor="#FDE047" />
-                          <stop offset="1" stopColor="#F59E0B" />
-                        </linearGradient>
-                      </defs>
-                    </svg>
-                    <span className="win-folder-count">{totalItems}</span>
+                    <div className="glass-folder-icon" aria-hidden="true">
+                      <svg className="glass-folder-back" viewBox="0 0 132 98" fill="none">
+                        <path
+                          d="M4 10C4 6.68629 6.68629 4 10 4H43.5C46.3 4 48.95 5.2 50.8 7.3L55.2 12.2C56.3 13.45 57.9 14.15 59.55 14.15H122C125.314 14.15 128 16.8363 128 20.15V88C128 91.3137 125.314 94 122 94H10C6.68629 94 4 91.3137 4 88V10Z"
+                          fill="#F5A608"
+                        />
+                      </svg>
+                      <div className="glass-folder-sheet is-back" />
+                      <div className="glass-folder-sheet is-front" />
+                      <div className="glass-folder-front" />
+                    </div>
                   </div>
                   <h3>{group.name}</h3>
                   <small>
