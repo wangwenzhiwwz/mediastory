@@ -4008,6 +4008,12 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   background: #fffbeb !important;
   box-shadow: inset -3px 0 0 #f59e0b !important;
 }
+.plan-list {
+  padding: 4px 2px 6px;
+}
+.story-grid {
+  padding: 16px 20px 40px !important;
+}
 
 /* =========================================================
    Unified In-App Confirm / Alert Dialog
@@ -5446,7 +5452,7 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 .plan-board {
   flex: 1;
   min-height: 0;
-  padding: 2px 20px 24px !important;
+  padding: 22px 24px 32px !important;
   display: flex !important;
   flex-direction: row !important;
   align-items: flex-start !important;

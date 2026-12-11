@@ -2653,9 +2653,9 @@ export default function Home() {
       const targetVisualX = initialVisualX + (curClientX - startX);
       const currentBaseVisualX = dragColEl.offsetLeft - scrollLeft;
       const tx = targetVisualX - currentBaseVisualX;
-      const ty = Math.max(-14, Math.min(14, (curClientY - startY) * 0.25)) - 6;
+      const ty = Math.max(-8, Math.min(10, (curClientY - startY) * 0.18)) - 4;
       dragColEl.style.transition = "box-shadow 0.18s ease";
-      dragColEl.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(1.015) rotate(0.5deg)`;
+      dragColEl.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(1.012) rotate(0.4deg)`;
     };
 
     planDragSyncRef.current = applyDragTransform;
