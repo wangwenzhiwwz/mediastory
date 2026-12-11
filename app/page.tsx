@@ -4160,6 +4160,11 @@ export default function Home() {
           </article>
           {projects.map((item) => {
             const itemGroup = search.trim() && item.groupId ? projectGroups.find((g) => g.id === item.groupId) : undefined;
+            const coverTemplate = item.cover?.template === "cinematic" ? "typographic" : (item.cover?.template || "commercial");
+            const isTypoCover = coverTemplate === "typographic" || coverTemplate === "classic";
+            const coverImage = item.cover?.heroImage || item.shots.find((s) => s.image)?.image || "";
+            const coverTitle = item.cover?.title || item.name;
+            const coverClient = (item.cover?.client || item.client || "").trim();
             return (
               <article
                 className={`folder-card ${draggingProjectId === item.id ? "is-dragging" : ""}`}
@@ -4176,7 +4181,33 @@ export default function Home() {
                 }}
               >
                 <button className="folder-open" onClick={() => openProject(item.id)}>
-                  <div className="folder-visual"><FilmSlate weight="fill" /><span>{item.shots.length}</span></div>
+                  <div className={`folder-visual ${isTypoCover ? "has-cover-typo" : coverImage ? "has-cover-photo" : ""}`}>
+                    {isTypoCover ? (
+                      <div className={`folder-cover-typo is-${coverTemplate}`}>
+                        <div className="folder-cover-typo-top">
+                          <span className="folder-cover-client">{coverClient || "STORYBOARD"}</span>
+                          <span className="folder-cover-ver">{item.cover?.version || "V1.0"}</span>
+                        </div>
+                        <div className="folder-cover-typo-body">
+                          <i className="folder-cover-accent" />
+                          <strong>{coverTitle}</strong>
+                        </div>
+                        <span className="folder-cover-count">{item.shots.length} 镜</span>
+                      </div>
+                    ) : coverImage ? (
+                      <div className="folder-cover-photo">
+                        <img src={coverImage} alt="" />
+                        <div className="folder-cover-scrim" />
+                        {coverClient && <span className="folder-cover-badge">{coverClient}</span>}
+                        <span className="folder-cover-count">{item.shots.length} 镜</span>
+                      </div>
+                    ) : (
+                      <>
+                        <FilmSlate weight="fill" />
+                        <span>{item.shots.length}</span>
+                      </>
+                    )}
+                  </div>
                   <h3>{item.name}</h3>
                   <small>{formatProjectDate(item.createdAt)}{item.format ? ` · ${item.format}` : ""}</small>
                   {itemGroup && (
@@ -4197,6 +4228,7 @@ export default function Home() {
                 {projectMenu === item.id && (
                   <div className="mini-menu project-card-menu" onClick={(e) => e.stopPropagation()}>
                     <button onClick={(e) => { e.stopPropagation(); setEditingProject({ ...item }); setProjectMenu(null); }}><PencilSimple /> 编辑项目信息</button>
+                    <button onClick={(e) => { e.stopPropagation(); setProjectMenu(null); setWorkspace((prev) => ({ ...prev, activeProjectId: item.id })); setShowCoverModal(true); }}><ImageSquare /> 编辑脚本封面</button>
                     <button onClick={(e) => { e.stopPropagation(); setMoveProjectModal(item); setProjectMenu(null); }}><Folder /> 移动到文件夹</button>
                     <button onClick={(e) => { e.stopPropagation(); setProjectMenu(null); duplicateProject(item); }}><Copy /> 复制到新项目</button>
                     <button onClick={(e) => { e.stopPropagation(); setProjectMenu(null); setWorkspace((prev) => ({ ...prev, activeProjectId: item.id })); setColumnSettings(normalizeColumns(item.columnSettings)); setScreen("export"); setExportType("分镜"); syncRouteState("export", item.id, "分镜制作", "push"); }}><Export /> 导出分镜</button>

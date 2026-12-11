@@ -7324,3 +7324,134 @@ select option {
     transform: translateX(220%);
   }
 }
+
+/* =========================================================
+   Home Project Card Unified with Script Cover
+   ========================================================= */
+.folder-visual.has-cover-photo,
+.folder-visual.has-cover-typo {
+  overflow: hidden !important;
+  display: block !important;
+  padding: 0 !important;
+  background: #ffffff !important;
+  border: 1px solid #e6ebf2;
+}
+.folder-cover-photo {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.folder-cover-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.folder-open:hover .folder-cover-photo img {
+  transform: scale(1.04);
+}
+.folder-cover-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.04) 0%, rgba(15, 23, 42, 0.12) 55%, rgba(15, 23, 42, 0.56) 100%);
+  pointer-events: none;
+}
+.folder-visual .folder-cover-badge {
+  position: absolute !important;
+  top: 9px;
+  left: 9px;
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: blur(6px);
+  color: #1e293b !important;
+  border-radius: 999px !important;
+  padding: 3px 8px !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  max-width: 62%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12) !important;
+}
+.folder-visual .folder-cover-count {
+  position: absolute !important;
+  right: 9px;
+  bottom: 9px;
+  background: rgba(255, 255, 255, 0.94) !important;
+  color: #0f172a !important;
+  border-radius: 999px !important;
+  padding: 3px 8px !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14) !important;
+}
+.folder-cover-typo {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
+  text-align: left;
+  box-sizing: border-box;
+}
+.folder-cover-typo.is-typographic {
+  background: linear-gradient(150deg, #fffdf7 0%, #ffffff 60%, #f8fafc 100%);
+}
+.folder-cover-typo-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.folder-visual .folder-cover-client,
+.folder-visual .folder-cover-ver {
+  position: static !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em;
+  color: #64748b !important;
+}
+.folder-visual .folder-cover-ver {
+  color: #94a3b8 !important;
+  font-weight: 600 !important;
+}
+.folder-cover-typo-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.folder-cover-accent {
+  display: block;
+  width: 24px;
+  height: 4px;
+  border-radius: 999px;
+  background: #ffd147;
+}
+.folder-cover-typo-body strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.folder-cover-typo .folder-cover-count {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+  box-shadow: none !important;
+}
