@@ -146,7 +146,6 @@ const ASPECT_RATIO_PRESETS = [
 function MediaStoryLogo({ className = "", size = 38 }: { className?: string; size?: number; dotColor?: string }) {
   const uid = useId().replace(/:/g, "");
   const bgId = `ms-bg-${uid}`;
-  const goldId = `ms-gold-${uid}`;
   const glowId = `ms-glow-${uid}`;
   return (
     <svg
@@ -158,30 +157,26 @@ function MediaStoryLogo({ className = "", size = 38 }: { className?: string; siz
       style={{ width: `${size}px`, height: `${size}px`, display: "block" }}
     >
       <defs>
-        <radialGradient id={bgId} cx="50%" cy="30%" r="75%">
-          <stop offset="0%" stopColor="#242B35" />
-          <stop offset="100%" stopColor="#0C0E12" />
-        </radialGradient>
-        <linearGradient id={goldId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FFE066" />
-          <stop offset="50%" stopColor="#FFBE18" />
+        <linearGradient id={bgId} x1="15%" y1="10%" x2="85%" y2="90%">
+          <stop offset="0%" stopColor="#FFE055" />
+          <stop offset="55%" stopColor="#FFBE18" />
           <stop offset="100%" stopColor="#F59E0B" />
         </linearGradient>
         <filter id={glowId} x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="0" dy="6" stdDeviation="10" floodColor="#000000" floodOpacity="0.55" />
+          <feDropShadow dx="0" dy="4" stdDeviation="6" floodColor="#78350F" floodOpacity="0.16" />
         </filter>
       </defs>
-      <circle cx="256" cy="256" r="238" fill={`url(#${bgId})`} stroke="#2D343E" strokeWidth="6" />
+      <circle cx="256" cy="256" r="238" fill={`url(#${bgId})`} stroke="#F59E0B" strokeWidth="6" />
       <g filter={`url(#${glowId})`}>
         <path
           d="M 124 336 C 124 212, 168 152, 212 152 C 242 152, 253 192, 256 218 C 259 192, 270 152, 300 152 C 344 152, 388 212, 388 336"
           fill="none"
-          stroke="#FFFFFF"
+          stroke="#18181B"
           strokeWidth="46"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <circle cx="256" cy="326" r="24" fill={`url(#${goldId})`} />
+        <circle cx="256" cy="326" r="24" fill="#FFFFFF" />
       </g>
     </svg>
   );
