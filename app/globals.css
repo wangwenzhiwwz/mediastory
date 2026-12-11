@@ -3985,6 +3985,29 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   border-color: #f59e0b;
   color: #b45309;
 }
+
+/* =========================================================
+   Draggable Storyboard Table Column Headers
+   ========================================================= */
+.col-head-cell[draggable="true"] {
+  cursor: grab;
+  transition: background 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+.col-head-cell[draggable="true"]:active {
+  cursor: grabbing;
+}
+.col-head-cell.is-col-dragging {
+  opacity: 0.45;
+  background: #f1f5f9 !important;
+}
+.col-head-cell.is-col-drop-before {
+  background: #fffbeb !important;
+  box-shadow: inset 3px 0 0 #f59e0b !important;
+}
+.col-head-cell.is-col-drop-after {
+  background: #fffbeb !important;
+  box-shadow: inset -3px 0 0 #f59e0b !important;
+}
 .cover-simple-stage {
   padding: 20px 24px;
   background: #f1f5f9;

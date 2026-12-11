@@ -1576,6 +1576,9 @@ export default function Home() {
     setHistoryIndex(-1);
   }
   const [showMoveMenu, setShowMoveMenu] = useState(false);
+  const [dragColKey, setDragColKey] = useState<string | null>(null);
+  const [dropColKey, setDropColKey] = useState<string | null>(null);
+  const [dropColSide, setDropColSide] = useState<"before" | "after">("before");
   const [showCopyMenu, setShowCopyMenu] = useState(false);
   const [showCopyTargetList, setShowCopyTargetList] = useState(false);
   const [showMovePositionModal, setShowMovePositionModal] = useState(false);
@@ -2210,6 +2213,19 @@ export default function Home() {
     const next = [...columnSettings];
     const [removed] = next.splice(index, 1);
     next.splice(targetIndex, 0, removed);
+    commitColumns(next);
+  }
+
+  function reorderColumnByKey(sourceKey: string, targetKey: string, side: "before" | "after") {
+    if (!sourceKey || !targetKey || sourceKey === targetKey) return;
+    const fromIdx = columnSettings.findIndex((c) => c.key === sourceKey);
+    if (fromIdx < 0) return;
+    const next = [...columnSettings];
+    const [moved] = next.splice(fromIdx, 1);
+    const targetIdx = next.findIndex((c) => c.key === targetKey);
+    if (targetIdx < 0) return;
+    const insertIdx = side === "after" ? targetIdx + 1 : targetIdx;
+    next.splice(insertIdx, 0, moved);
     commitColumns(next);
   }
 
@@ -5591,7 +5607,48 @@ export default function Home() {
               </div>
               <span>镜号</span>
               {visibleColumnSettings.map((column) => (
-                <div className="col-head-cell" key={column.key}>
+                <div
+                  className={`col-head-cell ${dragColKey === column.key ? "is-col-dragging" : ""} ${dropColKey === column.key ? `is-col-drop-${dropColSide}` : ""}`}
+                  key={column.key}
+                  draggable={!resizingColKey}
+                  onDragStart={(e) => {
+                    if (resizingColKey || (e.target as HTMLElement)?.closest?.(".col-resize-handle, .col-menu-trigger, .action-popover")) {
+                      e.preventDefault();
+                      return;
+                    }
+                    setActiveColMenu(null);
+                    setDragColKey(column.key);
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", column.key);
+                  }}
+                  onDragOver={(e) => {
+                    if (!dragColKey || dragColKey === column.key) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setDropColKey(column.key);
+                    setDropColSide(e.clientX < rect.left + rect.width / 2 ? "before" : "after");
+                  }}
+                  onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node | null) && dropColKey === column.key) {
+                      setDropColKey(null);
+                    }
+                  }}
+                  onDrop={(e) => {
+                    if (!dragColKey) return;
+                    e.preventDefault();
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const side = e.clientX < rect.left + rect.width / 2 ? "before" : "after";
+                    reorderColumnByKey(dragColKey, column.key, side);
+                    setDragColKey(null);
+                    setDropColKey(null);
+                  }}
+                  onDragEnd={() => {
+                    setDragColKey(null);
+                    setDropColKey(null);
+                  }}
+                  title="拖动表头可调整列顺序"
+                >
                   <span className="col-header-title">{column.label}</span>
                   <button
                     type="button"
