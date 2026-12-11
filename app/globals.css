@@ -7362,39 +7362,79 @@ select option {
 .folder-cover-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.04) 0%, rgba(15, 23, 42, 0.12) 55%, rgba(15, 23, 42, 0.56) 100%);
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.06) 0%, rgba(15, 23, 42, 0.08) 52%, rgba(15, 23, 42, 0.36) 100%);
   pointer-events: none;
 }
 .folder-visual .folder-cover-badge {
   position: absolute !important;
   top: 9px;
   left: 9px;
-  background: rgba(255, 255, 255, 0.92) !important;
-  backdrop-filter: blur(6px);
-  color: #1e293b !important;
+  background: rgba(15, 23, 42, 0.24) !important;
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  color: #ffffff !important;
+  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
   border-radius: 999px !important;
-  padding: 3px 8px !important;
+  padding: 3px 9px !important;
   font-size: 10px !important;
   font-weight: 700 !important;
-  line-height: 1.2 !important;
-  max-width: 62%;
+  line-height: 1.25 !important;
+  max-width: 64%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14) !important;
+}
+.folder-cover-glass-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  padding: 6px 8px 6px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.26);
+  backdrop-filter: blur(16px) saturate(170%);
+  -webkit-backdrop-filter: blur(16px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.folder-visual .folder-cover-glass-title {
+  position: static !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  color: #ffffff !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+  text-align: left;
 }
 .folder-visual .folder-cover-count {
-  position: absolute !important;
-  right: 9px;
-  bottom: 9px;
-  background: rgba(255, 255, 255, 0.94) !important;
-  color: #0f172a !important;
+  position: static !important;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.22) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #ffffff !important;
   border-radius: 999px !important;
-  padding: 3px 8px !important;
-  font-size: 10.5px !important;
+  padding: 2px 7px !important;
+  font-size: 10px !important;
   font-weight: 700 !important;
-  line-height: 1.2 !important;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14) !important;
+  line-height: 1.25 !important;
+  box-shadow: none !important;
 }
 .folder-cover-typo {
   position: relative;
@@ -7404,12 +7444,20 @@ select option {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background: linear-gradient(145deg, #ffffff 0%, #f8fafc 100%);
+  background:
+    radial-gradient(circle at 82% 20%, rgba(255, 209, 71, 0.24) 0%, transparent 52%),
+    radial-gradient(circle at 18% 85%, rgba(148, 163, 184, 0.18) 0%, transparent 55%),
+    rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   text-align: left;
   box-sizing: border-box;
 }
 .folder-cover-typo.is-typographic {
-  background: linear-gradient(150deg, #fffdf7 0%, #ffffff 60%, #f8fafc 100%);
+  background:
+    radial-gradient(circle at 80% 18%, rgba(255, 209, 71, 0.28) 0%, transparent 54%),
+    radial-gradient(circle at 16% 88%, rgba(251, 191, 36, 0.14) 0%, transparent 56%),
+    rgba(255, 253, 248, 0.82);
 }
 .folder-cover-typo-top {
   display: flex;
@@ -7457,7 +7505,13 @@ select option {
   overflow: hidden;
 }
 .folder-cover-typo .folder-cover-count {
-  background: #f1f5f9 !important;
+  position: absolute !important;
+  right: 10px;
+  bottom: 10px;
+  background: rgba(255, 255, 255, 0.65) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(226, 232, 240, 0.9);
   color: #475569 !important;
-  box-shadow: none !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06) !important;
 }

@@ -4199,7 +4199,10 @@ export default function Home() {
                         <img src={coverImage} alt="" />
                         <div className="folder-cover-scrim" />
                         {coverClient && <span className="folder-cover-badge">{coverClient}</span>}
-                        <span className="folder-cover-count">{item.shots.length} 镜</span>
+                        <div className="folder-cover-glass-bar">
+                          <span className="folder-cover-glass-title">{coverTitle}</span>
+                          <span className="folder-cover-count">{item.shots.length} 镜</span>
+                        </div>
                       </div>
                     ) : (
                       <>
