@@ -6541,9 +6541,39 @@ body.is-dragging-plan-col * {
 .table-img-cell {
   overflow: visible !important;
 }
+.row-images-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
 .row-image.has-image {
   overflow: visible !important;
   cursor: default !important;
+  transition: transform 0.16s ease, opacity 0.16s ease;
+}
+.row-image.has-image.is-img-dragging {
+  opacity: 0.38;
+  transform: scale(0.97);
+}
+.row-image.has-image.is-img-drop-before::before,
+.row-image.has-image.is-img-drop-after::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: #f59e0b;
+  border-radius: 3px;
+  z-index: 12;
+  pointer-events: none;
+}
+.row-image.has-image.is-img-drop-before::before {
+  top: -5px;
+}
+.row-image.has-image.is-img-drop-after::after {
+  bottom: -5px;
 }
 .row-image.has-image > img {
   border-radius: 7px;
@@ -6560,6 +6590,19 @@ body.is-dragging-plan-col * {
   pointer-events: none;
   transition: opacity 0.16s ease;
   z-index: 4;
+}
+.row-image-overlay.has-sort {
+  grid-template-columns: repeat(4, 1fr);
+}
+.row-img-op.is-sort {
+  cursor: grab;
+}
+.row-img-op.is-sort:active {
+  cursor: grabbing;
+}
+.row-img-op.is-sort:hover {
+  background: rgba(0, 0, 0, 0.48);
+  color: #fbbf24;
 }
 .row-image.has-image:hover .row-image-overlay,
 .row-image.has-image:focus-within .row-image-overlay {

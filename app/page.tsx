@@ -1447,6 +1447,8 @@ export default function Home() {
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
   const [fullscreenImage, setFullscreenImage] = useState<{ shotId: string; index: number } | null>(null);
   const [shotImageIndex, setShotImageIndex] = useState<Record<string, number>>({});
+  const [dragShotImg, setDragShotImg] = useState<{ shotId: string; index: number } | null>(null);
+  const [dropShotImg, setDropShotImg] = useState<{ shotId: string; index: number; pos: "before" | "after" } | null>(null);
   const [orientation, setOrientation] = useState("横");
   const [fontSizeSetting, setFontSizeSetting] = useState<"小" | "中" | "大">("中");
   const [imageSizeSetting, setImageSizeSetting] = useState("小");
@@ -3109,6 +3111,19 @@ export default function Home() {
       [shot.id]: Math.max(0, Math.min(idx, nextImages.length - 1)),
     }));
     setToast("已删除画面图片");
+  }
+
+  function reorderShotImages(shot: Shot, fromIdx: number, toIdx: number, pos: "before" | "after") {
+    const list = [...getShotImages(shot)];
+    if (fromIdx < 0 || fromIdx >= list.length || toIdx < 0 || toIdx >= list.length || fromIdx === toIdx) return;
+    const [moved] = list.splice(fromIdx, 1);
+    let insertAt = pos === "after" ? (fromIdx < toIdx ? toIdx : toIdx + 1) : (fromIdx < toIdx ? toIdx - 1 : toIdx);
+    insertAt = Math.max(0, Math.min(list.length, insertAt));
+    list.splice(insertAt, 0, moved);
+    updateShot(shot.id, { image: list[0] || "", images: list });
+    setDragShotImg(null);
+    setDropShotImg(null);
+    setToast("图片顺序已更新");
   }
 
   function uploadImage(event: ChangeEvent<HTMLInputElement>, shotId: string, mode: "replace" | "append" = "replace", targetIndex?: number) {
@@ -5506,8 +5521,6 @@ export default function Home() {
                     if (column.key === "image") {
                       const shotImages = getShotImages(shot);
                       const hasImg = shotImages.length > 0;
-                      const activeImgIdx = Math.min(shotImageIndex[shot.id] || 0, Math.max(0, shotImages.length - 1));
-                      const displaySrc = hasImg ? shotImages[activeImgIdx] : blankImage;
                       return (
                         <div key={column.key} className="table-img-cell">
                           {!hasImg ? (
@@ -5520,96 +5533,168 @@ export default function Home() {
                               onDrop={(e) => dropImage(e, shot.id)}
                               title="点击上传；也可拖入图片或按 Ctrl+V 粘贴"
                             >
-                              <img src={displaySrc} alt={`镜头 ${shot.no}`} />
+                              <img src={blankImage} alt={`镜头 ${shot.no}`} />
                               <input type="file" accept="image/*" onChange={(e) => uploadImage(e, shot.id)} />
                               <span><UploadSimple weight="bold" /> 添加图片</span>
                               <small>Ctrl+V</small>
                             </label>
                           ) : (
-                            <div
-                              className={`row-image has-image ${(hoveredImageId || selectedImageId) === shot.id ? "paste-target" : ""}`}
-                              onMouseEnter={() => setHoveredImageId(shot.id)}
-                              onMouseLeave={() => setHoveredImageId(null)}
-                              onClick={() => setSelectedImageId(shot.id)}
-                              onDragOver={(e) => { e.preventDefault(); setHoveredImageId(shot.id); }}
-                              onDrop={(e) => dropImage(e, shot.id)}
-                            >
-                              <img src={displaySrc} alt={`镜头 ${shot.no}`} />
-                              {shotImages.length > 1 && (
-                                <div className="row-img-pager" onClick={(e) => e.stopPropagation()}>
-                                  <button
-                                    type="button"
-                                    title="上一张"
-                                    onClick={() => setShotImageIndex((prev) => ({
-                                      ...prev,
-                                      [shot.id]: (activeImgIdx - 1 + shotImages.length) % shotImages.length,
-                                    }))}
+                            <div className="row-images-stack">
+                              {shotImages.map((imgSrc, imgIdx) => {
+                                const isImgDragging = dragShotImg?.shotId === shot.id && dragShotImg?.index === imgIdx;
+                                const isImgDropBefore = dropShotImg?.shotId === shot.id && dropShotImg?.index === imgIdx && dropShotImg?.pos === "before";
+                                const isImgDropAfter = dropShotImg?.shotId === shot.id && dropShotImg?.index === imgIdx && dropShotImg?.pos === "after";
+                                const canSort = shotImages.length > 1;
+                                const startImgDrag = (e: React.DragEvent) => {
+                                  if (!canSort) return;
+                                  e.stopPropagation();
+                                  e.dataTransfer.setData("application/x-shot-image", JSON.stringify({ shotId: shot.id, index: imgIdx }));
+                                  e.dataTransfer.effectAllowed = "move";
+                                  try {
+                                    const host = (e.currentTarget as HTMLElement).closest(".row-image") as HTMLElement | null;
+                                    if (host && e.dataTransfer.setDragImage) {
+                                      e.dataTransfer.setDragImage(host, host.offsetWidth / 2, host.offsetHeight / 2);
+                                    }
+                                  } catch {}
+                                  setDragShotImg({ shotId: shot.id, index: imgIdx });
+                                };
+                                return (
+                                  <div
+                                    key={`${shot.id}-img-${imgIdx}`}
+                                    draggable={canSort}
+                                    onDragStart={startImgDrag}
+                                    onDragEnd={() => {
+                                      setDragShotImg(null);
+                                      setDropShotImg(null);
+                                    }}
+                                    className={`row-image has-image ${(hoveredImageId || selectedImageId) === shot.id ? "paste-target" : ""} ${isImgDragging ? "is-img-dragging" : ""} ${isImgDropBefore ? "is-img-drop-before" : ""} ${isImgDropAfter ? "is-img-drop-after" : ""}`}
+                                    onMouseEnter={() => setHoveredImageId(shot.id)}
+                                    onMouseLeave={() => setHoveredImageId(null)}
+                                    onClick={() => setSelectedImageId(shot.id)}
+                                    onDragOver={(e) => {
+                                      if (dragShotImg && dragShotImg.shotId === shot.id) {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        if (dragShotImg.index !== imgIdx) {
+                                          const rect = e.currentTarget.getBoundingClientRect();
+                                          const pos: "before" | "after" = e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+                                          if (!dropShotImg || dropShotImg.shotId !== shot.id || dropShotImg.index !== imgIdx || dropShotImg.pos !== pos) {
+                                            setDropShotImg({ shotId: shot.id, index: imgIdx, pos });
+                                          }
+                                        }
+                                        return;
+                                      }
+                                      e.preventDefault();
+                                      setHoveredImageId(shot.id);
+                                    }}
+                                    onDragLeave={(e) => {
+                                      if (dragShotImg && dropShotImg?.shotId === shot.id && dropShotImg?.index === imgIdx) {
+                                        const rect = e.currentTarget.getBoundingClientRect();
+                                        if (e.clientX < rect.left || e.clientX >= rect.right || e.clientY < rect.top || e.clientY >= rect.bottom) {
+                                          setDropShotImg(null);
+                                        }
+                                      }
+                                    }}
+                                    onDrop={(e) => {
+                                      if (dragShotImg && dragShotImg.shotId === shot.id) {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        reorderShotImages(shot, dragShotImg.index, imgIdx, dropShotImg?.pos || "after");
+                                        return;
+                                      }
+                                      const raw = e.dataTransfer.getData("application/x-shot-image");
+                                      if (raw) {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        try {
+                                          const parsed = JSON.parse(raw) as { shotId: string; index: number };
+                                          if (parsed.shotId === shot.id) {
+                                            reorderShotImages(shot, parsed.index, imgIdx, dropShotImg?.pos || "after");
+                                          }
+                                        } catch {}
+                                        return;
+                                      }
+                                      dropImage(e, shot.id);
+                                    }}
                                   >
-                                    ‹
-                                  </button>
-                                  <span>{activeImgIdx + 1}/{shotImages.length}</span>
-                                  <button
-                                    type="button"
-                                    title="下一张"
-                                    onClick={() => setShotImageIndex((prev) => ({
-                                      ...prev,
-                                      [shot.id]: (activeImgIdx + 1) % shotImages.length,
-                                    }))}
-                                  >
-                                    ›
-                                  </button>
-                                </div>
-                              )}
-                              <div className="row-image-overlay">
-                                <button
-                                  type="button"
-                                  className="row-img-op"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setFullscreenImage({ shotId: shot.id, index: activeImgIdx });
-                                  }}
-                                >
-                                  <ArrowsOut weight="bold" />
-                                  <span>全屏</span>
-                                </button>
-                                <label className="row-img-op" onClick={(e) => e.stopPropagation()}>
-                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                                    <path d="M16 3l4 4-4 4" />
-                                    <path d="M20 7H4" />
-                                    <path d="M8 21l-4-4 4-4" />
-                                    <path d="M4 17h16" />
-                                  </svg>
-                                  <span>替换</span>
-                                  <input
-                                    type="file"
-                                    accept="image/*"
-                                    onChange={(e) => uploadImage(e, shot.id, "replace", activeImgIdx)}
-                                  />
-                                </label>
-                                <button
-                                  type="button"
-                                  className="row-img-op is-delete"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    deleteShotImageAt(shot, activeImgIdx);
-                                  }}
-                                >
-                                  <Trash weight="bold" />
-                                  <span>删除</span>
-                                </button>
-                              </div>
-                              <label className="row-img-add-more" onClick={(e) => e.stopPropagation()}>
-                                <span>添加更多图片</span>
-                                <input
-                                  type="file"
-                                  accept="image/*"
-                                  multiple
-                                  onChange={(e) => {
-                                    appendShotImages(e.target.files, shot.id);
-                                    e.target.value = "";
-                                  }}
-                                />
-                              </label>
+                                    <img src={imgSrc} alt={`镜头 ${shot.no}-${imgIdx + 1}`} draggable={false} />
+                                    <div className={`row-image-overlay ${canSort ? "has-sort" : ""}`}>
+                                      {canSort && (
+                                        <button
+                                          type="button"
+                                          className="row-img-op is-sort"
+                                          draggable
+                                          onDragStart={startImgDrag}
+                                          onDragEnd={() => {
+                                            setDragShotImg(null);
+                                            setDropShotImg(null);
+                                          }}
+                                          onClick={(e) => e.stopPropagation()}
+                                          title="上下拖动排序"
+                                        >
+                                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                            <polyline points="5 9 2 12 5 15" />
+                                            <polyline points="9 5 12 2 15 5" />
+                                            <polyline points="15 19 12 22 9 19" />
+                                            <polyline points="19 9 22 12 19 15" />
+                                            <line x1="2" y1="12" x2="22" y2="12" />
+                                            <line x1="12" y1="2" x2="12" y2="22" />
+                                          </svg>
+                                          <span>排序</span>
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        className="row-img-op"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setFullscreenImage({ shotId: shot.id, index: imgIdx });
+                                        }}
+                                      >
+                                        <ArrowsOut weight="bold" />
+                                        <span>全屏</span>
+                                      </button>
+                                      <label className="row-img-op" onClick={(e) => e.stopPropagation()}>
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                          <path d="M16 3l4 4-4 4" />
+                                          <path d="M20 7H4" />
+                                          <path d="M8 21l-4-4 4-4" />
+                                          <path d="M4 17h16" />
+                                        </svg>
+                                        <span>替换</span>
+                                        <input
+                                          type="file"
+                                          accept="image/*"
+                                          onChange={(e) => uploadImage(e, shot.id, "replace", imgIdx)}
+                                        />
+                                      </label>
+                                      <button
+                                        type="button"
+                                        className="row-img-op is-delete"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          deleteShotImageAt(shot, imgIdx);
+                                        }}
+                                      >
+                                        <Trash weight="bold" />
+                                        <span>删除</span>
+                                      </button>
+                                    </div>
+                                    <label className="row-img-add-more" onClick={(e) => e.stopPropagation()}>
+                                      <span>添加更多图片</span>
+                                      <input
+                                        type="file"
+                                        accept="image/*"
+                                        multiple
+                                        onChange={(e) => {
+                                          appendShotImages(e.target.files, shot.id);
+                                          e.target.value = "";
+                                        }}
+                                      />
+                                    </label>
+                                  </div>
+                                );
+                              })}
                             </div>
                           )}
                         </div>
