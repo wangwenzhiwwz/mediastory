@@ -3540,7 +3540,6 @@ export default function Home() {
         <div className="bolt-brand"><div className="flash-logo"><MediaStoryLogo dotColor="#18181B" /></div></div>
         <nav>
           <button className="active"><FolderOpen weight="fill" /><span>项目</span></button>
-          <button><UsersThree /><span>联系人</span></button>
         </nav>
         <div className="account-anchor" ref={accountMenuRef}>
           <button
@@ -3625,7 +3624,7 @@ export default function Home() {
             </div>
           </div>
           <div className="projects-actions">
-            <label className="search-box"><MagnifyingGlass /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜索项目名、客户或文件夹…" /></label>
+            <label className="search-box"><MagnifyingGlass /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜索项目或文件夹…" /></label>
             <button className="pill-button" onClick={() => setShowTemplatesLibraryModal(true)}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 4, flexShrink: 0 }}>
                 <rect x="3" y="4" width="7" height="16" rx="2"/>
@@ -3633,13 +3632,12 @@ export default function Home() {
               </svg>
               {workspace.columnTemplates?.length ? `0${workspace.columnTemplates.length + 3} ` : ""}模板
             </button>
-            <button className="round-button"><Bell /></button>
           </div>
         </header>
 
-        <div className="projects-breadcrumb-bar">
-          <div className="projects-breadcrumb-left">
-            {currentFolderId && (
+        {currentFolderId && (
+          <div className="projects-breadcrumb-bar">
+            <div className="projects-breadcrumb-left">
               <button
                 type="button"
                 className="win-up-btn"
@@ -3652,79 +3650,71 @@ export default function Home() {
                 <ArrowLeft weight="bold" />
                 <span>返回上一级</span>
               </button>
-            )}
-            <nav className="win-breadcrumbs" aria-label="文件夹路径">
-              <button
-                type="button"
-                className={`win-crumb ${!currentFolderId ? "active" : ""} ${dropGroupId === "all" ? "is-drop-target" : ""}`}
-                onClick={() => setActiveGroupId("all")}
-                onDragOver={(e) => {
-                  if (!draggingProjectId && !draggingGroupId) return;
-                  e.preventDefault();
-                  setDropGroupId("all");
-                }}
-                onDragLeave={() => {
-                  if (dropGroupId === "all") setDropGroupId(null);
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const pid = draggingProjectId || e.dataTransfer.getData("application/x-project-id");
-                  const gid = draggingGroupId || e.dataTransfer.getData("application/x-group-id");
-                  if (pid) moveProjectToGroup(pid, "");
-                  else if (gid) moveGroupToParent(gid, "");
-                  setDraggingProjectId(null);
-                  setDraggingGroupId(null);
-                  setDropGroupId(null);
-                }}
-              >
-                <FolderOpen weight={!currentFolderId ? "fill" : "regular"} />
-                <span>我的项目</span>
-              </button>
-              {breadcrumbPath.map((crumb, idx) => {
-                const isLast = idx === breadcrumbPath.length - 1;
-                return (
-                  <div key={crumb.id} className="win-crumb-item">
-                    <span className="win-crumb-sep">/</span>
-                    <button
-                      type="button"
-                      className={`win-crumb ${isLast ? "active" : ""} ${dropGroupId === crumb.id ? "is-drop-target" : ""}`}
-                      onClick={() => setActiveGroupId(crumb.id)}
-                      onDragOver={(e) => {
-                        if ((!draggingProjectId && !draggingGroupId) || draggingGroupId === crumb.id) return;
-                        e.preventDefault();
-                        setDropGroupId(crumb.id);
-                      }}
-                      onDragLeave={() => {
-                        if (dropGroupId === crumb.id) setDropGroupId(null);
-                      }}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        const pid = draggingProjectId || e.dataTransfer.getData("application/x-project-id");
-                        const gid = draggingGroupId || e.dataTransfer.getData("application/x-group-id");
-                        if (pid) moveProjectToGroup(pid, crumb.id);
-                        else if (gid) moveGroupToParent(gid, crumb.id);
-                        setDraggingProjectId(null);
-                        setDraggingGroupId(null);
-                        setDropGroupId(null);
-                      }}
-                    >
-                      <Folder weight={isLast ? "fill" : "regular"} />
-                      <span>{crumb.name}</span>
-                    </button>
-                  </div>
-                );
-              })}
-            </nav>
+              <nav className="win-breadcrumbs" aria-label="文件夹路径">
+                <button
+                  type="button"
+                  className={`win-crumb ${dropGroupId === "all" ? "is-drop-target" : ""}`}
+                  onClick={() => setActiveGroupId("all")}
+                  onDragOver={(e) => {
+                    if (!draggingProjectId && !draggingGroupId) return;
+                    e.preventDefault();
+                    setDropGroupId("all");
+                  }}
+                  onDragLeave={() => {
+                    if (dropGroupId === "all") setDropGroupId(null);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const pid = draggingProjectId || e.dataTransfer.getData("application/x-project-id");
+                    const gid = draggingGroupId || e.dataTransfer.getData("application/x-group-id");
+                    if (pid) moveProjectToGroup(pid, "");
+                    else if (gid) moveGroupToParent(gid, "");
+                    setDraggingProjectId(null);
+                    setDraggingGroupId(null);
+                    setDropGroupId(null);
+                  }}
+                >
+                  <FolderOpen />
+                  <span>我的项目</span>
+                </button>
+                {breadcrumbPath.map((crumb, idx) => {
+                  const isLast = idx === breadcrumbPath.length - 1;
+                  return (
+                    <div key={crumb.id} className="win-crumb-item">
+                      <span className="win-crumb-sep">/</span>
+                      <button
+                        type="button"
+                        className={`win-crumb ${isLast ? "active" : ""} ${dropGroupId === crumb.id ? "is-drop-target" : ""}`}
+                        onClick={() => setActiveGroupId(crumb.id)}
+                        onDragOver={(e) => {
+                          if ((!draggingProjectId && !draggingGroupId) || draggingGroupId === crumb.id) return;
+                          e.preventDefault();
+                          setDropGroupId(crumb.id);
+                        }}
+                        onDragLeave={() => {
+                          if (dropGroupId === crumb.id) setDropGroupId(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const pid = draggingProjectId || e.dataTransfer.getData("application/x-project-id");
+                          const gid = draggingGroupId || e.dataTransfer.getData("application/x-group-id");
+                          if (pid) moveProjectToGroup(pid, crumb.id);
+                          else if (gid) moveGroupToParent(gid, crumb.id);
+                          setDraggingProjectId(null);
+                          setDraggingGroupId(null);
+                          setDropGroupId(null);
+                        }}
+                      >
+                        <Folder weight={isLast ? "fill" : "regular"} />
+                        <span>{crumb.name}</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </nav>
+            </div>
           </div>
-          <button
-            type="button"
-            className="win-new-folder-btn"
-            onClick={handleCreateGroup}
-          >
-            <Plus weight="bold" />
-            <span>新建文件夹</span>
-          </button>
-        </div>
+        )}
 
         <div className="project-grid">
           <article className="folder-card new-project-card">
@@ -3736,8 +3726,8 @@ export default function Home() {
               }}
             >
               <div><Plus /></div>
-              <b>新建项目 / 文件夹</b>
-              <span>空白项目、文件夹或表格导入</span>
+              <b>新建</b>
+              <span>项目、文件夹或导入</span>
             </button>
             {newProjectMenu && (
               <div className="mini-menu create-project-menu" onClick={(e) => e.stopPropagation()}>
@@ -3903,7 +3893,6 @@ export default function Home() {
                 </button>
                 {folderMenuId === group.id && (
                   <div className="mini-menu project-card-menu" onClick={(e) => e.stopPropagation()}>
-                    <button onClick={(e) => { e.stopPropagation(); setFolderMenuId(null); setActiveGroupId(group.id); }}><FolderOpen /> 打开文件夹</button>
                     <button onClick={(e) => { e.stopPropagation(); setFolderMenuId(null); setGroupModal({ mode: "rename", id: group.id, name: group.name }); }}><PencilSimple /> 重命名</button>
                     <button className="danger" onClick={(e) => { e.stopPropagation(); setFolderMenuId(null); deleteGroup(group); }}><Trash /> 删除文件夹</button>
                   </div>
@@ -3926,7 +3915,6 @@ export default function Home() {
             </div>
           </div>
         )}
-        <button className="floating-help">?</button>
       </section>
       {newProjectDraft && <div className="modal-overlay" onClick={() => setNewProjectDraft(null)}>
         <section className="edit-modal compact-modal project-info-modal" onClick={(e) => e.stopPropagation()}>
