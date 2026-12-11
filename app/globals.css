@@ -6360,35 +6360,47 @@ body.is-dragging-plan-col * {
 
 .shot-row textarea {
   display: block !important;
-  width: calc(100% - 14px) !important;
-  height: calc(100% - 16px) !important;
-  min-height: 124px !important;
+  width: calc(100% - 20px) !important;
+  height: calc(100% - 22px) !important;
+  margin: 11px 10px !important;
+  min-height: 120px !important;
   max-height: 210px !important;
   padding: 10px !important;
   line-height: 1.55 !important;
-  border-radius: 6px !important;
+  border-radius: 7px !important;
+  border: 1px solid transparent;
   overflow-y: auto;
-  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s !important;
+  outline: none !important;
+  transition: border-color 0.15s, background 0.15s !important;
+}
+.shot-row textarea:hover {
+  border-color: #e2e8f0 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
 }
 .shot-row input.cell-input {
-  width: calc(100% - 14px);
+  width: calc(100% - 18px);
   height: 36px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 7px;
   background: transparent;
-  outline: 0;
+  outline: 0 !important;
   padding: 0 8px;
   color: #1e293b;
-  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+  transition: border-color 0.15s, background 0.15s;
 }
 .shot-row input.cell-input:hover {
-  border-color: #cbd5e1;
+  border-color: #e2e8f0;
   background: #ffffff;
 }
 .shot-row textarea:focus,
+.shot-row textarea:focus-visible,
 .shot-row select:focus,
+.shot-row select:focus-visible,
 .shot-row input.duration-input:focus,
-.shot-row input.cell-input:focus {
+.shot-row input.duration-input:focus-visible,
+.shot-row input.cell-input:focus,
+.shot-row input.cell-input:focus-visible {
   border-color: #cbd5e1 !important;
   background: #ffffff !important;
   box-shadow: none !important;
