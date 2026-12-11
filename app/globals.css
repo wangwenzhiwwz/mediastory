@@ -5083,6 +5083,10 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
     top: 0;
     transform: translateX(-50%);
   }
+  .project-tools {
+    grid-column: 4;
+    justify-self: end;
+  }
 }
 .flow-nav button {
   position: relative;
