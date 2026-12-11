@@ -3371,14 +3371,22 @@ export default function Home() {
   }
 
   function deleteShotImageAt(shot: Shot, idx: number) {
-    const existing = getShotImages(shot);
-    const nextImages = existing.filter((_, i) => i !== idx);
-    updateShot(shot.id, { image: nextImages[0] || "", images: nextImages });
-    setShotImageIndex((prev) => ({
-      ...prev,
-      [shot.id]: Math.max(0, Math.min(idx, nextImages.length - 1)),
-    }));
-    setToast("已删除画面图片");
+    setConfirmDialog({
+      title: "删除画面图片",
+      message: `确定删除镜头 ${shot.no} 的这张画面图片吗？`,
+      confirmLabel: "删除图片",
+      danger: true,
+      onConfirm: () => {
+        const existing = getShotImages(shot);
+        const nextImages = existing.filter((_, i) => i !== idx);
+        updateShot(shot.id, { image: nextImages[0] || "", images: nextImages });
+        setShotImageIndex((prev) => ({
+          ...prev,
+          [shot.id]: Math.max(0, Math.min(idx, nextImages.length - 1)),
+        }));
+        setToast("已删除画面图片");
+      },
+    });
   }
 
   function reorderShotImages(shot: Shot, fromIdx: number, toIdx: number, pos: "before" | "after") {
@@ -3791,18 +3799,26 @@ export default function Home() {
                   className="plan-delete-btn"
                   onClick={() => {
                     const targetScene = planModalDraft.originalScene || planModalDraft.plan.scene;
-                    const nextPlans = (project.shootPlans || []).filter((p) => p.scene !== targetScene);
-                    const nextShots = project.shots.map((s) => (s.scene === targetScene ? { ...s, scene: "" } : s));
-                    const nextNotices = (project.notices || []).map((n) => ({
-                      ...n,
-                      planSchedules: (n.planSchedules || []).filter((ps) => ps.scene !== targetScene),
-                    }));
-                    updateProject({ shootPlans: nextPlans, shots: nextShots, notices: nextNotices });
-                    if (selectedExportScenes) {
-                      setSelectedExportScenes(selectedExportScenes.filter((s) => s !== targetScene));
-                    }
-                    setPlanModalDraft(null);
-                    setToast(`已删除拍摄计划“${targetScene}”`);
+                    setConfirmDialog({
+                      title: "删除拍摄计划",
+                      message: `确定删除场次“${targetScene}”的拍摄计划吗？该场次下的镜头将变为未规划。`,
+                      confirmLabel: "删除场次",
+                      danger: true,
+                      onConfirm: () => {
+                        const nextPlans = (project.shootPlans || []).filter((p) => p.scene !== targetScene);
+                        const nextShots = project.shots.map((s) => (s.scene === targetScene ? { ...s, scene: "" } : s));
+                        const nextNotices = (project.notices || []).map((n) => ({
+                          ...n,
+                          planSchedules: (n.planSchedules || []).filter((ps) => ps.scene !== targetScene),
+                        }));
+                        updateProject({ shootPlans: nextPlans, shots: nextShots, notices: nextNotices });
+                        if (selectedExportScenes) {
+                          setSelectedExportScenes(selectedExportScenes.filter((s) => s !== targetScene));
+                        }
+                        setPlanModalDraft(null);
+                        setToast(`已删除拍摄计划“${targetScene}”`);
+                      },
+                    });
                   }}
                 >
                   删除场次
@@ -6487,12 +6503,20 @@ export default function Home() {
                                   className="danger-option"
                                   onClick={() => {
                                     setOpenPlanMenuScene(null);
-                                    const nextPlans = (project.shootPlans || []).filter((p) => p.scene !== scene);
-                                    const nextShots = project.shots.map((s) =>
-                                      s.scene === scene ? { ...s, scene: "" } : s
-                                    );
-                                    updateProject({ shootPlans: nextPlans, shots: nextShots });
-                                    setToast(`已删除拍摄计划“${scene}”`);
+                                    setConfirmDialog({
+                                      title: "删除拍摄计划",
+                                      message: `确定删除场次“${scene}”的拍摄计划吗？该场次下的镜头将变为未规划。`,
+                                      confirmLabel: "删除计划",
+                                      danger: true,
+                                      onConfirm: () => {
+                                        const nextPlans = (project.shootPlans || []).filter((p) => p.scene !== scene);
+                                        const nextShots = project.shots.map((s) =>
+                                          s.scene === scene ? { ...s, scene: "" } : s
+                                        );
+                                        updateProject({ shootPlans: nextPlans, shots: nextShots });
+                                        setToast(`已删除拍摄计划“${scene}”`);
+                                      },
+                                    });
                                   }}
                                 >
                                   <Trash /> 删除计划
@@ -6727,7 +6751,22 @@ export default function Home() {
                       <button type="button" onClick={() => { setScreen("export"); setExportType("拍摄通告"); syncRouteState("export", project?.id, "拍摄通告", "push"); }}>
                         <Export /> 导出
                       </button>
-                      <button type="button" className="danger" onClick={() => updateProject({ notices: (project.notices || []).filter((n) => n.id !== notice.id) })}>
+                      <button
+                        type="button"
+                        className="danger"
+                        onClick={() => {
+                          setConfirmDialog({
+                            title: "删除拍摄通告",
+                            message: `确定删除拍摄通告“${notice.title || "未命名通告"}”吗？`,
+                            confirmLabel: "删除通告",
+                            danger: true,
+                            onConfirm: () => {
+                              updateProject({ notices: (project.notices || []).filter((n) => n.id !== notice.id) });
+                              setToast("已删除拍摄通告");
+                            },
+                          });
+                        }}
+                      >
                         <Trash /> 删除
                       </button>
                     </footer>
@@ -7444,9 +7483,18 @@ export default function Home() {
                     type="button"
                     className="pill-button danger-control"
                     onClick={() => {
-                      commitColumns(columnSettings.filter((c) => c.key !== editingCol.key));
-                      setToast(`已删除列“${editingCol.label}”`);
-                      setEditingCol(null);
+                      const colToDelete = editingCol;
+                      setConfirmDialog({
+                        title: "删除列",
+                        message: `确定删除“${colToDelete.label}”列吗？`,
+                        confirmLabel: "删除此列",
+                        danger: true,
+                        onConfirm: () => {
+                          commitColumns(columnSettings.filter((c) => c.key !== colToDelete.key));
+                          setToast(`已删除列“${colToDelete.label}”`);
+                          setEditingCol(null);
+                        },
+                      });
                     }}
                   >
                     <Trash /> 删除此列
