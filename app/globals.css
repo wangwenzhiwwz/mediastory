@@ -5999,13 +5999,13 @@ body.is-dragging-plan-col * {
 .win-folder-visual {
   width: 100%;
   aspect-ratio: 140 / 98;
-  background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
-  border: 1px solid #e2e8f0;
+  background: linear-gradient(165deg, #f3f6fa 0%, #e7edf5 100%);
+  border: 1.5px solid #cbd5e1;
   border-radius: 14px;
   display: grid;
   place-items: center;
   position: relative;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.78);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s, border-color 0.2s;
 }
 .win-folder-svg {
@@ -7721,6 +7721,10 @@ select option {
   line-height: 1.25 !important;
   box-shadow: none !important;
 }
+.folder-visual.has-cover-typo {
+  border: 1.5px solid #cbd5e1 !important;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06) !important;
+}
 .folder-cover-typo {
   position: relative;
   width: 100%;
@@ -7730,9 +7734,9 @@ select option {
   flex-direction: column;
   justify-content: space-between;
   background:
-    radial-gradient(circle at 82% 20%, rgba(255, 209, 71, 0.24) 0%, transparent 52%),
-    radial-gradient(circle at 18% 85%, rgba(148, 163, 184, 0.18) 0%, transparent 55%),
-    rgba(255, 255, 255, 0.78);
+    radial-gradient(circle at 82% 20%, rgba(255, 209, 71, 0.3) 0%, transparent 55%),
+    radial-gradient(circle at 18% 85%, rgba(148, 163, 184, 0.24) 0%, transparent 58%),
+    linear-gradient(155deg, #f8fafc 0%, #eef2f6 100%);
   backdrop-filter: blur(18px) saturate(150%);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
   text-align: left;
@@ -7740,9 +7744,9 @@ select option {
 }
 .folder-cover-typo.is-typographic {
   background:
-    radial-gradient(circle at 80% 18%, rgba(255, 209, 71, 0.28) 0%, transparent 54%),
-    radial-gradient(circle at 16% 88%, rgba(251, 191, 36, 0.14) 0%, transparent 56%),
-    rgba(255, 253, 248, 0.82);
+    radial-gradient(circle at 80% 18%, rgba(255, 209, 71, 0.34) 0%, transparent 56%),
+    radial-gradient(circle at 16% 88%, rgba(251, 191, 36, 0.2) 0%, transparent 58%),
+    linear-gradient(155deg, #fffaf0 0%, #f5efe2 100%);
 }
 .folder-cover-typo-top {
   display: flex;
