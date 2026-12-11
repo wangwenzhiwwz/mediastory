@@ -1585,7 +1585,10 @@ export default function Home() {
     }
     return copy;
   }, [workspace.projects, projectGroups, currentFolderId, search, projectSort]);
-  const totalDuration = useMemo(() => project?.shots.reduce((sum, s) => sum + Number(s.duration), 0) ?? 0, [project]);
+  const totalDuration = useMemo(() => {
+    const sum = project?.shots.reduce((acc, s) => acc + (Number(s.duration) || 0), 0) ?? 0;
+    return Math.round(sum * 10) / 10;
+  }, [project]);
   const sceneGroups = useMemo(() => {
     const groups = new Map<string, Shot[]>();
     groups.set("未规划镜头", []);
@@ -5626,16 +5629,55 @@ export default function Home() {
                       );
                     }
                     if (column.key === "duration") {
+                      const stepDur = (delta: number) => {
+                        const nextVal = Math.max(0, Math.round(((Number(shot.duration) || 0) + delta) * 10) / 10);
+                        updateShot(shot.id, { duration: nextVal });
+                      };
                       return (
-                        <div key={column.key}>
-                          <input
-                            className="duration-input"
-                            type="number"
-                            value={shot.duration || ""}
-                            min="0"
-                            placeholder="0"
-                            onChange={(e) => updateShot(shot.id, { duration: Number(e.target.value) })}
-                          />
+                        <div key={column.key} className="duration-cell">
+                          <div className="duration-cell-wrap">
+                            <button
+                              type="button"
+                              className="duration-step-btn"
+                              title="减少时长（按住 Shift 减 0.5 秒）"
+                              tabIndex={-1}
+                              onClick={(e) => stepDur(e.shiftKey ? -0.5 : -1)}
+                              disabled={(Number(shot.duration) || 0) <= 0}
+                            >
+                              −
+                            </button>
+                            <input
+                              className="duration-input"
+                              type="number"
+                              inputMode="decimal"
+                              step="any"
+                              min="0"
+                              value={shot.duration || ""}
+                              placeholder="0"
+                              onFocus={(e) => e.currentTarget.select()}
+                              onWheel={(e) => e.currentTarget.blur()}
+                              onChange={(e) => {
+                                const raw = e.target.value;
+                                if (raw === "") {
+                                  updateShot(shot.id, { duration: 0 });
+                                  return;
+                                }
+                                const parsed = parseFloat(raw);
+                                if (!Number.isNaN(parsed)) {
+                                  updateShot(shot.id, { duration: Math.max(0, parsed) });
+                                }
+                              }}
+                            />
+                            <button
+                              type="button"
+                              className="duration-step-btn"
+                              title="增加时长（按住 Shift 加 0.5 秒）"
+                              tabIndex={-1}
+                              onClick={(e) => stepDur(e.shiftKey ? 0.5 : 1)}
+                            >
+                              +
+                            </button>
+                          </div>
                         </div>
                       );
                     }
@@ -6593,7 +6635,56 @@ export default function Home() {
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => dropImage(e, shot.id)}
         ><img src={imageFor(shot)} alt="" /><label className="add-image"><Plus /><input type="file" accept="image/*" onChange={(e) => uploadImage(e, shot.id)} /></label><span className="modal-paste-hint">拖入或 Ctrl+V 粘贴图片</span></div></label>
-        <div className="form-grid"><label>景别<select value={shot.shotSize} onChange={(e) => updateShot(shot.id, { shotSize: e.target.value })}>{shotSizes.map((x) => <option key={x}>{x}</option>)}</select></label><label>时长（秒）<input type="number" min="1" value={shot.duration} onChange={(e) => updateShot(shot.id, { duration: Number(e.target.value) })} /></label></div>
+        <div className="form-grid">
+          <label>景别<select value={shot.shotSize} onChange={(e) => updateShot(shot.id, { shotSize: e.target.value })}><option value="">请选择</option>{shotSizes.map((x) => <option key={x}>{x}</option>)}{shot.shotSize && !shotSizes.includes(shot.shotSize) && <option value={shot.shotSize}>{shot.shotSize}</option>}</select></label>
+          <div className="modal-duration-field">
+            <span>时长（秒）</span>
+            <div className="duration-modal-row">
+              <button
+                type="button"
+                className="duration-modal-step"
+                onClick={() => updateShot(shot.id, { duration: Math.max(0, Math.round(((Number(shot.duration) || 0) - 1) * 10) / 10) })}
+              >
+                −
+              </button>
+              <input
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0"
+                value={shot.duration || ""}
+                placeholder="0"
+                onFocus={(e) => e.currentTarget.select()}
+                onWheel={(e) => e.currentTarget.blur()}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (raw === "") { updateShot(shot.id, { duration: 0 }); return; }
+                  const parsed = parseFloat(raw);
+                  if (!Number.isNaN(parsed)) updateShot(shot.id, { duration: Math.max(0, parsed) });
+                }}
+              />
+              <button
+                type="button"
+                className="duration-modal-step"
+                onClick={() => updateShot(shot.id, { duration: Math.round(((Number(shot.duration) || 0) + 1) * 10) / 10 })}
+              >
+                +
+              </button>
+            </div>
+            <div className="duration-presets">
+              {[1, 2, 3, 5, 8].map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  className={Number(shot.duration) === sec ? "active" : ""}
+                  onClick={() => updateShot(shot.id, { duration: sec })}
+                >
+                  {sec}s
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
         <div className="form-grid"><label>卖点<input value={shot.sellingPoint || shot.customFields?.["卖点"] || ""} onChange={(e) => updateShot(shot.id, { sellingPoint: e.target.value, customFields: { ...(shot.customFields || {}), 卖点: e.target.value } })} placeholder="输入卖点（如：外观展示）" /></label><label>道具<input value={shot.props || shot.customFields?.["道具"] || ""} onChange={(e) => updateShot(shot.id, { props: e.target.value, customFields: { ...(shot.customFields || {}), 道具: e.target.value } })} placeholder="输入道具（如：橙色表带手表）" /></label></div>
         <label>内容<textarea value={shot.description} onChange={(e) => updateShot(shot.id, { description: e.target.value })} /></label><label>声音<input value={shot.dialogue} onChange={(e) => updateShot(shot.id, { dialogue: e.target.value })} placeholder="输入对白、旁白或环境声" /></label>
         <div className="modal-actions"><button className="yellow-btn" onClick={() => setEditingShot(null)}>确认</button><button className="pill-button" onClick={() => setEditingShot(null)}>取消</button></div></>; })()}</section></div>}
