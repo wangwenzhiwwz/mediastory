@@ -5191,11 +5191,12 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   min-height: auto !important;
 }
 .plan-column.is-col-dragging {
-  border-color: #ffbe18 !important;
+  position: relative;
+  border-color: #f59e0b !important;
   background: #fffef9 !important;
-  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14), 0 0 0 3px rgba(255, 190, 24, 0.22) !important;
-  transform: translateY(-4px) scale(1.01);
-  z-index: 10;
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.16), 0 0 0 2px rgba(245, 158, 11, 0.28) !important;
+  will-change: transform;
+  z-index: 20 !important;
 }
 .plan-column.is-col-drop-target {
   border-color: #ffbe18 !important;

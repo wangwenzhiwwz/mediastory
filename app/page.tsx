@@ -8,7 +8,7 @@ import {
   Nut, PaperPlaneTilt, Pause, PencilSimple, Play, Plus, Prohibit, Repeat, Rows, ShareNetwork, SkipBack, SkipForward, SlidersHorizontal,
   SquaresFour, TextT, Trash, UploadSimple, UserPlus, UsersThree, X,
 } from "@phosphor-icons/react";
-import { ChangeEvent, DragEvent, ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ChangeEvent, DragEvent, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 type Shot = {
   id: string; no: number; scene: string; title: string; description: string;
@@ -1460,6 +1460,8 @@ export default function Home() {
   const [showPlanAddToMenu, setShowPlanAddToMenu] = useState(false);
   const [draggingPlanScene, setDraggingPlanScene] = useState<string | null>(null);
   const [livePlanOrder, setLivePlanOrder] = useState<string[] | null>(null);
+  const planColSnapshotRef = useRef<Map<string, number>>(new Map());
+  const planDragSyncRef = useRef<(() => void) | null>(null);
   const [dropPlanScene, setDropPlanScene] = useState<string | null>(null);
   const [openPlanMenuScene, setOpenPlanMenuScene] = useState<string | null>(null);
   const [showPlanDisplayMenu, setShowPlanDisplayMenu] = useState(false);
@@ -2315,45 +2317,99 @@ export default function Home() {
     updateProject({ shootPlans: normalizedPlans });
   }
 
+  useLayoutEffect(() => {
+    const prevMap = planColSnapshotRef.current;
+    if (prevMap.size > 0) {
+      const cols = Array.from(document.querySelectorAll<HTMLElement>(".plan-column[data-plan-scene]"));
+      cols.forEach((col) => {
+        const sc = col.dataset.planScene;
+        if (!sc || sc === draggingPlanScene) return;
+        const oldLeft = prevMap.get(sc);
+        if (oldLeft === undefined) return;
+        const newLeft = col.offsetLeft;
+        const dx = oldLeft - newLeft;
+        if (Math.abs(dx) > 1) {
+          col.style.transition = "none";
+          col.style.transform = `translate3d(${dx}px, 0, 0)`;
+          void col.offsetWidth;
+          col.style.transition = "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)";
+          col.style.transform = "translate3d(0, 0, 0)";
+        }
+      });
+      planColSnapshotRef.current = new Map();
+    }
+    planDragSyncRef.current?.();
+  }, [livePlanOrder, draggingPlanScene]);
+
   function startPlanColumnPointerDrag(scene: string, e: React.PointerEvent) {
     if (e.button !== 0 || scene === "未规划镜头") return;
     const startX = e.clientX;
     const startY = e.clientY;
+    let curClientX = e.clientX;
+    let curClientY = e.clientY;
     const initialOrder = sceneGroups
       .map(([s]) => s)
       .filter((s) => s !== "未规划镜头");
     let currentOrder = [...initialOrder];
     let active = false;
+    let rafId = 0;
 
-    const onMove = (ev: PointerEvent) => {
-      if (!active) {
-        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
-        active = true;
-        setDraggingPlanScene(scene);
-        setLivePlanOrder([...currentOrder]);
-        document.body.classList.add("is-dragging-plan-col");
-      }
-      const board = document.querySelector(".plan-board") as HTMLElement | null;
-      if (board) {
-        const bRect = board.getBoundingClientRect();
-        if (ev.clientX < bRect.left + 64) board.scrollLeft -= 18;
-        else if (ev.clientX > bRect.right - 64) board.scrollLeft += 18;
-      }
+    const headerEl = e.currentTarget as HTMLElement;
+    const dragColEl = headerEl.closest(".plan-column") as HTMLElement | null;
+    const board = document.querySelector(".plan-board") as HTMLElement | null;
+    const initialScrollLeft = board?.scrollLeft || 0;
+    const initialOffsetLeft = dragColEl?.offsetLeft || 0;
+    const initialVisualX = initialOffsetLeft - initialScrollLeft;
+
+    const applyDragTransform = () => {
+      if (!active || !dragColEl) return;
+      const scrollLeft = board?.scrollLeft || 0;
+      const targetVisualX = initialVisualX + (curClientX - startX);
+      const currentBaseVisualX = dragColEl.offsetLeft - scrollLeft;
+      const tx = targetVisualX - currentBaseVisualX;
+      const ty = Math.max(-14, Math.min(14, (curClientY - startY) * 0.25)) - 6;
+      dragColEl.style.transition = "box-shadow 0.18s ease";
+      dragColEl.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(1.015) rotate(0.5deg)`;
+    };
+
+    planDragSyncRef.current = applyDragTransform;
+
+    const checkSwap = () => {
+      if (!active || !dragColEl || !board) return;
+      const bRect = board.getBoundingClientRect();
+      const targetVisualX = initialVisualX + (curClientX - startX);
+      const dragCenterX = bRect.left + targetVisualX + dragColEl.offsetWidth / 2;
+
       const cols = Array.from(document.querySelectorAll<HTMLElement>(".plan-column[data-plan-scene]"));
-      let found: string | null = null;
+      const fromIdx = currentOrder.indexOf(scene);
+      if (fromIdx === -1) return;
+
+      let targetScene: string | null = null;
       for (const col of cols) {
         const colScene = col.dataset.planScene;
-        if (!colScene || colScene === "未规划镜头") continue;
+        if (!colScene || colScene === "未规划镜头" || colScene === scene) continue;
         const rect = col.getBoundingClientRect();
-        if (ev.clientX >= rect.left + 8 && ev.clientX <= rect.right - 8) {
-          found = colScene;
+        const colCenter = rect.left + rect.width / 2;
+        const colIdx = currentOrder.indexOf(colScene);
+        if (colIdx < fromIdx && dragCenterX < colCenter + 10) {
+          targetScene = colScene;
           break;
         }
+        if (colIdx > fromIdx && dragCenterX > colCenter - 10) {
+          targetScene = colScene;
+        }
       }
-      if (found && found !== scene) {
-        const fromIdx = currentOrder.indexOf(scene);
-        const toIdx = currentOrder.indexOf(found);
-        if (fromIdx !== -1 && toIdx !== -1 && fromIdx !== toIdx) {
+
+      if (targetScene && targetScene !== scene) {
+        const toIdx = currentOrder.indexOf(targetScene);
+        if (toIdx !== -1 && fromIdx !== toIdx) {
+          const snap = new Map<string, number>();
+          cols.forEach((col) => {
+            const sc = col.dataset.planScene;
+            if (sc) snap.set(sc, col.offsetLeft);
+          });
+          planColSnapshotRef.current = snap;
+
           const next = [...currentOrder];
           const [moved] = next.splice(fromIdx, 1);
           next.splice(toIdx, 0, moved);
@@ -2363,11 +2419,59 @@ export default function Home() {
       }
     };
 
+    const tick = () => {
+      if (!active) return;
+      if (board) {
+        const bRect = board.getBoundingClientRect();
+        const edge = 84;
+        if (curClientX < bRect.left + edge) {
+          const strength = Math.max(0.2, (bRect.left + edge - curClientX) / edge);
+          board.scrollLeft -= Math.round(14 * strength);
+        } else if (curClientX > bRect.right - edge) {
+          const strength = Math.max(0.2, (curClientX - (bRect.right - edge)) / edge);
+          board.scrollLeft += Math.round(14 * strength);
+        }
+      }
+      applyDragTransform();
+      checkSwap();
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      curClientX = ev.clientX;
+      curClientY = ev.clientY;
+      if (!active) {
+        if (Math.hypot(curClientX - startX, curClientY - startY) < 6) return;
+        active = true;
+        setDraggingPlanScene(scene);
+        setLivePlanOrder([...currentOrder]);
+        document.body.classList.add("is-dragging-plan-col");
+        applyDragTransform();
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        applyDragTransform();
+        checkSwap();
+      }
+    };
+
     const onUp = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      planDragSyncRef.current = null;
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
       document.body.classList.remove("is-dragging-plan-col");
+
+      if (dragColEl) {
+        dragColEl.style.transition = "transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease";
+        dragColEl.style.transform = "";
+        window.setTimeout(() => {
+          if (dragColEl) {
+            dragColEl.style.transition = "";
+          }
+        }, 200);
+      }
+
       const changed =
         active &&
         currentOrder.length === initialOrder.length &&
