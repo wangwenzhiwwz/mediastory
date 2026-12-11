@@ -4055,7 +4055,7 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
    Unified In-App Confirm / Alert Dialog
    ========================================================= */
 .app-confirm-backdrop {
-  z-index: 140 !important;
+  z-index: 100300 !important;
   background: rgba(15, 23, 42, 0.34) !important;
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -4210,7 +4210,7 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 
 .apple-select-menu {
   position: fixed;
-  z-index: 260;
+  z-index: 100200;
   max-height: 264px;
   overflow-y: auto;
   padding: 5px;
@@ -4454,7 +4454,7 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 .apple-date-menu,
 .apple-time-menu {
   position: fixed;
-  z-index: 270;
+  z-index: 100210;
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
