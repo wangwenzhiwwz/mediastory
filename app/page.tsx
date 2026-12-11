@@ -3905,12 +3905,21 @@ export default function Home() {
     </>
   );
 
-  if (loading) return <main className="loading-page"><div className="flash-logo"><MediaStoryLogo /></div><p>正在打开 MediaStory…</p></main>;
+  if (loading) return (
+    <main className="loading-page">
+      <div className="loading-logo-wrap">
+        <span className="loading-logo-ring" />
+        <MediaStoryLogo size={84} className="loading-logo-svg" />
+      </div>
+      <p className="loading-text">正在打开 MediaStory…</p>
+      <div className="loading-progress-track"><span className="loading-progress-bar" /></div>
+    </main>
+  );
 
   if (!accessKey) return (
     <main className="login-page">
       <section className="login-card">
-        <div className="flash-logo"><MediaStoryLogo /></div>
+        <div className="flash-logo"><MediaStoryLogo size={54} /></div>
         <p className="brand-kicker">MEDIASTORY</p><h1>让创意落到每一个镜头</h1>
         <p className="muted">短视频与广告团队的前期制作工作台</p>
         <form onSubmit={(e) => { e.preventDefault(); void loadWorkspace(keyInput.trim() || "wangwenzhi"); }}>

@@ -7213,3 +7213,87 @@ select option {
   color: #111827;
   font-weight: 700;
 }
+
+/* =========================================================
+   Animated Loading Screen & Larger Yellow Logo
+   ========================================================= */
+.flash-logo {
+  background: transparent !important;
+  width: auto !important;
+  height: auto !important;
+}
+.loading-page {
+  gap: 18px !important;
+  background: radial-gradient(circle at 50% 42%, #fffdf5 0%, #f7f8fa 70%) !important;
+}
+.loading-logo-wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  display: grid;
+  place-items: center;
+}
+.loading-logo-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 190, 24, 0.35);
+  animation: msLogoRingPulse 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.loading-logo-svg {
+  animation: msLogoFloat 1.8s ease-in-out infinite;
+  filter: drop-shadow(0 10px 22px rgba(245, 158, 11, 0.25));
+}
+.loading-text {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0.2px;
+}
+.loading-progress-track {
+  width: 148px;
+  height: 4px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+.loading-progress-bar {
+  display: block;
+  width: 48%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffd469, #ffbe18, #f59e0b);
+  animation: msLoadingSlide 1.25s ease-in-out infinite;
+}
+
+@keyframes msLogoFloat {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-5px) scale(1.035);
+  }
+}
+@keyframes msLogoRingPulse {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.26);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.26);
+    opacity: 0;
+  }
+}
+@keyframes msLoadingSlide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
