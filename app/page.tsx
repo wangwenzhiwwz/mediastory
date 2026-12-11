@@ -5110,8 +5110,12 @@ export default function Home() {
           <div className="page-toolbar">
             <div>
               <h1>制作分镜</h1>
-              <div className="menu-anchor">
-                <button className="yellow-btn" onClick={() => setNewMenu(!newMenu)}>
+              <div
+                className="menu-anchor"
+                onMouseEnter={() => setNewMenu(true)}
+                onMouseLeave={() => setNewMenu(false)}
+              >
+                <button className="yellow-btn" onClick={() => setNewMenu(true)}>
                   <Plus weight="bold" /> 新建 <CaretDown />
                 </button>
                 {newMenu && (
@@ -5129,8 +5133,12 @@ export default function Home() {
             </div>
             <div>
               <span className="save-indicator"><Check weight="bold" /> {saveState}</span>
-              <div className="menu-anchor">
-                  <button className="pill-button" onClick={() => setSelectionMenu(!selectionMenu)}>
+              <div
+                className="menu-anchor"
+                onMouseEnter={() => setSelectionMenu(true)}
+                onMouseLeave={() => setSelectionMenu(false)}
+              >
+                  <button className="pill-button" onClick={() => setSelectionMenu(true)}>
                     <Check /> 选择 <CaretDown />
                   </button>
                   {selectionMenu && (
@@ -7346,7 +7354,16 @@ export default function Home() {
             已选中{selectedShotIds.length}个项目
           </span>
           <div className="dock-separator" />
-          <div className="menu-anchor" style={{ position: "relative" }}>
+          <div
+            className="menu-anchor"
+            style={{ position: "relative" }}
+            onMouseEnter={() => {
+              setShowCopyMenu(false);
+              setShowCopyTargetList(false);
+              setShowMoveMenu(true);
+            }}
+            onMouseLeave={() => setShowMoveMenu(false)}
+          >
             <button
               type="button"
               className={`batch-dock-btn ${showMoveMenu ? "active" : ""}`}
@@ -7354,7 +7371,11 @@ export default function Home() {
                 e.stopPropagation();
                 setShowCopyMenu(false);
                 setShowCopyTargetList(false);
-                setShowMoveMenu(!showMoveMenu);
+                if (typeof window !== "undefined" && window.matchMedia?.("(hover: hover)").matches) {
+                  setShowMoveMenu(true);
+                } else {
+                  setShowMoveMenu((v) => !v);
+                }
               }}
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
@@ -7390,18 +7411,33 @@ export default function Home() {
               </div>
             )}
           </div>
-          <div className="menu-anchor" style={{ position: "relative" }}>
+          <div
+            className="menu-anchor"
+            style={{ position: "relative" }}
+            onMouseEnter={() => {
+              setShowMoveMenu(false);
+              setShowCopyMenu(true);
+            }}
+            onMouseLeave={() => {
+              setShowCopyMenu(false);
+              setShowCopyTargetList(false);
+            }}
+          >
             <button
               type="button"
               className={`batch-dock-btn ${showCopyMenu ? "active" : ""}`}
               onClick={(e) => {
                 e.stopPropagation();
                 setShowMoveMenu(false);
-                setShowCopyMenu((prev) => {
-                  const next = !prev;
-                  if (!next) setShowCopyTargetList(false);
-                  return next;
-                });
+                if (typeof window !== "undefined" && window.matchMedia?.("(hover: hover)").matches) {
+                  setShowCopyMenu(true);
+                } else {
+                  setShowCopyMenu((prev) => {
+                    const next = !prev;
+                    if (!next) setShowCopyTargetList(false);
+                    return next;
+                  });
+                }
               }}
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
