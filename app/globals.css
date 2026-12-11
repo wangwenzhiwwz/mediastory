@@ -6449,3 +6449,87 @@ body.is-dragging-plan-col * {
   box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.24), 0 10px 24px rgba(15, 23, 42, 0.08) !important;
   transform: translateY(-2px);
 }
+
+/* =========================================================
+   Divider-Aligned Checkbox, Circular Drag Handle & Insert +
+   ========================================================= */
+.sort-head-cell {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 1px dashed #e2e8f0;
+}
+.sort-head-cell > span {
+  border-right: 0 !important;
+  padding: 0 !important;
+}
+.sort-head-cell .head-select-all-btn {
+  position: absolute !important;
+  right: -11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px !important;
+  height: 22px !important;
+  z-index: 8;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.table-head:hover .sort-head-cell .head-select-all-btn,
+.sort-head-cell .head-select-all-btn:hover,
+.sort-head-cell .head-select-all-btn.has-selection,
+.shot-table:has(.row-select-btn.is-active) .sort-head-cell .head-select-all-btn {
+  opacity: 1 !important;
+}
+
+.drag-col-cell {
+  position: relative !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.drag-col-cell .drag-button {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 50% !important;
+  background: #ffffff !important;
+  border: 1px solid #eef2f6 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+  color: #1e293b !important;
+}
+.drag-col-cell .drag-button:hover {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12) !important;
+}
+.drag-col-cell .row-select-btn {
+  position: absolute !important;
+  right: -11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px !important;
+  height: 22px !important;
+  z-index: 8;
+}
+.shot-row:hover .drag-col-cell .row-select-btn,
+.drag-col-cell .row-select-btn.is-active,
+.shot-table:has(.row-select-btn.is-active) .drag-col-cell .row-select-btn {
+  opacity: 1 !important;
+}
+
+.insert-shot,
+.table-top-insert-line .insert-shot-top {
+  left: 60px !important;
+  transform: translateX(-50%) !important;
+  width: 26px !important;
+  height: 26px !important;
+  border: 1px solid #eef2f6 !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12) !important;
+  color: #1e293b !important;
+  z-index: 9 !important;
+}
+.insert-shot:hover,
+.table-top-insert-line .insert-shot-top:hover {
+  transform: translateX(-50%) scale(1.12) !important;
+}

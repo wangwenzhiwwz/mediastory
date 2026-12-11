@@ -1657,7 +1657,7 @@ export default function Home() {
 
   const tableTemplate = useMemo(() => {
     const colWidths = visibleColumnSettings.map((column) => `${Math.max(56, column.width || 140)}px`);
-    return ["44px", "36px", "48px", ...colWidths, "44px"].join(" ");
+    return ["60px", "56px", ...colWidths, "44px"].join(" ");
   }, [visibleColumnSettings]);
 
   function syncRouteState(
@@ -5193,23 +5193,25 @@ export default function Home() {
             </div>
           <div className={`shot-table ${aspectOrientationClass}`} style={sbTableVars}>
             <div className="table-head" style={{ gridTemplateColumns: tableTemplate }}>
-              <span>排序</span>
-              <button
-                type="button"
-                className="head-select-all-btn"
-                onClick={() => {
-                  if (selectedShotIds.length === project.shots.length) {
-                    setSelectedShotIds([]);
-                  } else {
-                    setSelectedShotIds(project.shots.map((s) => s.id));
-                  }
-                }}
-                title={selectedShotIds.length === project.shots.length ? "取消全选" : "全选镜头"}
-              >
-                <span className={`circle-checkbox ${selectedShotIds.length === project.shots.length && project.shots.length > 0 ? "checked" : ""}`}>
-                  {selectedShotIds.length === project.shots.length && project.shots.length > 0 && <Check weight="bold" />}
-                </span>
-              </button>
+              <div className="sort-head-cell">
+                <span>排序</span>
+                <button
+                  type="button"
+                  className={`head-select-all-btn ${selectedShotIds.length > 0 ? "has-selection" : ""}`}
+                  onClick={() => {
+                    if (selectedShotIds.length === project.shots.length) {
+                      setSelectedShotIds([]);
+                    } else {
+                      setSelectedShotIds(project.shots.map((s) => s.id));
+                    }
+                  }}
+                  title={selectedShotIds.length === project.shots.length ? "取消全选" : "全选镜头"}
+                >
+                  <span className={`circle-checkbox ${selectedShotIds.length === project.shots.length && project.shots.length > 0 ? "checked" : ""}`}>
+                    {selectedShotIds.length === project.shots.length && project.shots.length > 0 && <Check weight="bold" />}
+                  </span>
+                </button>
+              </div>
               <span>镜号</span>
               {visibleColumnSettings.map((column) => (
                 <div className="col-head-cell" key={column.key}>
@@ -5406,8 +5408,6 @@ export default function Home() {
                     >
                       <List weight="bold" />
                     </button>
-                  </div>
-                  <div className="check-col-cell">
                     <button
                       type="button"
                       className={`row-select-btn ${selectedShotIds.includes(shot.id) ? "is-active" : ""}`}
