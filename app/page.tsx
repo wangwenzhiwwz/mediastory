@@ -1184,11 +1184,35 @@ export const builtinTemplates: ColumnTemplate[] = [
   },
 ];
 
-const defaultColumns: ColumnSetting[] = standard7Columns;
+export const presetCatalogColumns: ColumnSetting[] = [
+  { key: "image", label: "画面", width: 320, visible: true },
+  { key: "shotSize", label: "景别", width: 96, visible: true },
+  { key: "reference", label: "参考", width: 150, visible: false },
+  { key: "duration", label: "时长 (秒)", width: 112, visible: true },
+  { key: "content", label: "内容", width: 320, visible: true },
+  { key: "note", label: "备注", width: 190, visible: true },
+  { key: "scene", label: "场景预期", width: 140, visible: false },
+  { key: "sound", label: "声音", width: 160, visible: false },
+  { key: "cameraAngle", label: "摄影机角度", width: 130, visible: false },
+  { key: "movement", label: "运镜", width: 120, visible: false },
+  { key: "cameraGear", label: "摄影机装备", width: 140, visible: false },
+  { key: "focalLength", label: "镜头焦段", width: 120, visible: false },
+  { key: "subtitle", label: "字幕", width: 180, visible: false },
+  { key: "sfx", label: "音效", width: 150, visible: false },
+  { key: "sellingPoint", label: "卖点", width: 150, visible: false },
+  { key: "props", label: "道具", width: 140, visible: false },
+];
+
+const defaultColumns: ColumnSetting[] = presetCatalogColumns;
 
 function normalizeColumns(cols?: ColumnSetting[]): ColumnSetting[] {
-  const target = cols?.length ? cols : defaultColumns;
-  return target.map((c) => (c.key === "image" && (c.width || 0) < 220 ? { ...c, width: 240 } : c));
+  if (!cols?.length) return defaultColumns.map((c) => ({ ...c }));
+  const normalized = cols.map((c) => (c.key === "image" && (c.width || 0) < 220 ? { ...c, width: 240 } : c));
+  const existingKeys = new Set(normalized.map((c) => c.key));
+  const missing = presetCatalogColumns
+    .filter((c) => !existingKeys.has(c.key))
+    .map((c) => ({ ...c, visible: false }));
+  return [...normalized, ...missing];
 }
 
 const blankImage = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(
