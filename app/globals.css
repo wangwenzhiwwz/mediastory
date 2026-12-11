@@ -4014,6 +4014,19 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 .story-grid {
   padding: 16px 20px 40px !important;
 }
+.story-card[draggable="true"] {
+  cursor: grab;
+}
+.story-card[draggable="true"]:active {
+  cursor: grabbing;
+}
+.story-card.is-dragging {
+  opacity: 0.42 !important;
+  border: 2px dashed #f59e0b !important;
+  background: #fffbeb !important;
+  transform: scale(0.98) !important;
+  box-shadow: none !important;
+}
 
 /* =========================================================
    Unified In-App Confirm / Alert Dialog

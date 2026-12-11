@@ -1535,6 +1535,7 @@ export default function Home() {
   const planColSnapshotRef = useRef<Map<string, number>>(new Map());
   const planDragSyncRef = useRef<(() => void) | null>(null);
   const shotFlipSnapshotRef = useRef<Map<string, { left: number; top: number }>>(new Map());
+  const lastLiveSwapAtRef = useRef<number>(0);
   const [dropPlanScene, setDropPlanScene] = useState<string | null>(null);
   const [openPlanMenuScene, setOpenPlanMenuScene] = useState<string | null>(null);
   const [showPlanDisplayMenu, setShowPlanDisplayMenu] = useState(false);
@@ -3226,6 +3227,21 @@ export default function Home() {
     if (typeof document !== "undefined") {
       document.body.classList.add("is-dragging-shot");
     }
+  }
+
+  function reorderLive(sourceId: string, targetId: string) {
+    if (!project || !sourceId || !targetId || sourceId === targetId) return;
+    const now = Date.now();
+    if (now - lastLiveSwapAtRef.current < 90) return;
+    const shots = [...project.shots];
+    const from = shots.findIndex((s) => s.id === sourceId);
+    const to = shots.findIndex((s) => s.id === targetId);
+    if (from < 0 || to < 0 || from === to) return;
+    lastLiveSwapAtRef.current = now;
+    const [moved] = shots.splice(from, 1);
+    shots.splice(to, 0, moved);
+    captureShotFlipSnapshot();
+    updateProject({ shots: shots.map((s, idx) => ({ ...s, no: idx + 1 })) });
   }
 
   function reorder(targetId?: string, targetScene?: string, position?: "before" | "after", explicitSourceId?: string) {
@@ -6271,49 +6287,33 @@ export default function Home() {
 
       {tab === "故事板" && (
         <section className="flow-page soft-bg">
-          <div className="page-toolbar"><div><h1>预览故事版 <button className="help-dot">?</button></h1><button className="yellow-btn" onClick={() => addShot()}><Plus /> 新建镜头</button><span className="quick-hint">拖动卡片右上角抓手调整顺序</span></div><div><button className="pill-button" onClick={() => { setTab("分镜制作"); setStoryboardSettingsMenu(true); syncRouteState("project", project.id, "分镜制作", "replace"); }}><CirclesFour /> 显示设置</button><button className="pill-button" onClick={() => setShowScreeningModal(true)}><Play weight="fill" /> 放映模式</button></div></div>
+          <div className="page-toolbar"><div><h1>预览故事版 <button className="help-dot">?</button></h1><button className="yellow-btn" onClick={() => addShot()}><Plus /> 新建镜头</button><span className="quick-hint">直接拖动卡片调整顺序</span></div><div><button className="pill-button" onClick={() => { setTab("分镜制作"); setStoryboardSettingsMenu(true); syncRouteState("project", project.id, "分镜制作", "replace"); }}><CirclesFour /> 显示设置</button><button className="pill-button" onClick={() => setShowScreeningModal(true)}><Play weight="fill" /> 放映模式</button></div></div>
           <div className={`story-grid ${aspectOrientationClass}`} style={sbTableVars}>{project.shots.map((shot) => <article
             data-shot-id={shot.id}
             draggable
-            onDragStart={(e) => startShotDrag(e, shot.id)}
+            onDragStart={(e) => {
+              if ((e.target as HTMLElement)?.closest?.("button")) {
+                e.preventDefault();
+                return;
+              }
+              lastLiveSwapAtRef.current = 0;
+              startShotDrag(e, shot.id);
+            }}
             onDragEnd={endShotDrag}
-            className={`story-card ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`}
+            className={`story-card ${dragId === shot.id ? "is-dragging" : ""}`}
             key={shot.id}
             onDragOver={(e) => {
               e.preventDefault();
               e.dataTransfer.dropEffect = "move";
-              if (dragId && dragId !== shot.id && dropTargetId !== shot.id) {
-                setDropTargetId(shot.id);
-              }
-            }}
-            onDragLeave={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              if (
-                e.clientX < rect.left ||
-                e.clientX >= rect.right ||
-                e.clientY < rect.top ||
-                e.clientY >= rect.bottom
-              ) {
-                if (dropTargetId === shot.id) setDropTargetId("");
+              if (dragId && dragId !== shot.id) {
+                reorderLive(dragId, shot.id);
               }
             }}
             onDrop={(e) => {
               e.preventDefault();
-              const activeDragId = dragId || e.dataTransfer.getData("text/plain");
-              if (activeDragId && activeDragId !== shot.id) {
-                reorder(shot.id);
-              } else {
-                endShotDrag();
-              }
+              endShotDrag();
             }}
-          ><button
-              type="button"
-              className="card-drag-handle"
-              draggable
-              onDragStart={(e) => startShotDrag(e, shot.id)}
-              onDragEnd={endShotDrag}
-              title="拖动调整镜头顺序"
-            ><DotsSixVertical /></button><img src={imageFor(shot)} alt="" draggable={false} /><div className="story-tags"><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h3>{shot.description || "暂无内容"}</h3><footer><span>镜头 {shot.no}</span><button title="编辑镜头" onClick={() => setEditingShot(shot.id)}><PencilSimple /></button></footer></article>)}</div>
+          ><img src={imageFor(shot)} alt="" draggable={false} /><div className="story-tags"><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h3>{shot.description || "暂无内容"}</h3><footer><span>镜头 {shot.no}</span><button type="button" draggable={false} title="编辑镜头" onClick={(e) => { e.stopPropagation(); setEditingShot(shot.id); }}><PencilSimple /></button></footer></article>)}</div>
         </section>
       )}
 
