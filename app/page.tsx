@@ -2728,6 +2728,20 @@ export default function Home() {
     updateProject({ shots: project.shots.filter((s) => s.id !== id).map((s, i) => ({ ...s, no: i + 1 })) });
   }
 
+  function duplicateShot(shot: Shot) {
+    if (!project) return;
+    const shots = [...project.shots];
+    const idx = shots.findIndex((s) => s.id === shot.id);
+    const copy: Shot = {
+      ...shot,
+      id: uid("shot"),
+      customFields: shot.customFields ? { ...shot.customFields } : {},
+    };
+    shots.splice(idx >= 0 ? idx + 1 : shots.length, 0, copy);
+    updateProject({ shots: shots.map((s, i) => ({ ...s, no: i + 1 })) });
+    setToast(`已复制镜头 ${shot.no}`);
+  }
+
   function deleteSelectedShots() {
     if (!project || !selectedShotIds.length || !confirm(`删除选中的 ${selectedShotIds.length} 个镜头？`)) return;
     updateProject({ shots: project.shots.filter((s) => !selectedShotIds.includes(s.id)).map((s, i) => ({ ...s, no: i + 1 })) });
@@ -5307,7 +5321,9 @@ export default function Home() {
                       return (
                         <div key={column.key}>
                           <input
-                            placeholder="输入场景"
+                            className="cell-input"
+                            list="project-scene-options"
+                            placeholder="输入或选择场景"
                             value={shot.scene}
                             onChange={(e) => updateShot(shot.id, { scene: e.target.value })}
                           />
@@ -5328,6 +5344,7 @@ export default function Home() {
                   })}
                   <div className="row-actions">
                     <button title="编辑镜头详情" onClick={() => setEditingShot(shot.id)}><PencilSimple /></button>
+                    <button title="复制镜头" onClick={() => duplicateShot(shot)}><Copy /></button>
                     <button className="danger-btn" title="删除镜头" onClick={() => deleteShot(shot.id)}><Trash /></button>
                   </div>
                 </article>
@@ -5335,8 +5352,23 @@ export default function Home() {
               </div>
             ))}
             {!project.shots.length && <button className="empty-table" onClick={() => addShot()}><Plus weight="bold" /> 添加第一个镜头</button>}
+            <datalist id="project-scene-options">
+              {sceneGroups
+                .map(([s]) => s)
+                .filter((s) => s !== "未规划镜头")
+                .map((s) => (
+                  <option key={s} value={s} />
+                ))}
+            </datalist>
           </div>
-          <div className="table-summary">镜头总数 {project.shots.length}　 总时长 {totalDuration} 秒</div>
+          <div className="table-summary">
+            <span>镜头总数 <b>{project.shots.length}</b></span>
+            <span className="summary-sep">·</span>
+            <span>总时长 <b>{totalDuration}</b> 秒</span>
+            <button type="button" className="summary-add-btn" onClick={() => addShots(1)} title="快捷键 Alt+N">
+              <Plus weight="bold" /> 添加镜头
+            </button>
+          </div>
         </section>
       )}
 
@@ -6144,7 +6176,7 @@ export default function Home() {
         <footer><button className="pill-button" disabled={noticeStep === 1} onClick={() => setNoticeStep(Math.max(1, noticeStep - 1))}>上一步</button><button className="pill-button" onClick={() => saveNotice(true)}>存储并退出</button><button className="pill-button" onClick={() => { saveNotice(true); setScreen("export"); setExportType("拍摄通告"); syncRouteState("export", project?.id, "拍摄通告", "push"); }}>预览和导出</button>{noticeStep < 3 ? <button className="yellow-btn" onClick={() => setNoticeStep(noticeStep + 1)}>下一步</button> : <button className="yellow-btn" onClick={() => saveNotice(true)}>完成</button>}</footer>
       </div>}
 
-      {editingShot && <div className="modal-overlay" onClick={() => setEditingShot(null)}><section className="edit-modal storyboard-edit" onClick={(e) => e.stopPropagation()}>{(() => { const shot = project.shots.find((s) => s.id === editingShot); if (!shot) return null; return <><header><div><h2>故事板编辑</h2><small>镜头 {shot.no}</small></div><button onClick={() => setEditingShot(null)}><X /></button></header>
+      {editingShot && <div className="modal-overlay" onClick={() => setEditingShot(null)}><section className="edit-modal storyboard-edit" onClick={(e) => e.stopPropagation()}>{(() => { const shotIdx = project.shots.findIndex((s) => s.id === editingShot); const shot = shotIdx >= 0 ? project.shots[shotIdx] : undefined; if (!shot) return null; const prevShot = shotIdx > 0 ? project.shots[shotIdx - 1] : null; const nextShot = shotIdx < project.shots.length - 1 ? project.shots[shotIdx + 1] : null; return <><header><div><h2>故事板编辑</h2><small>镜头 {formatShotNo(shot.no, sbShotNoMode)} / 共 {project.shots.length} 镜</small></div><div className="modal-shot-nav"><button type="button" className="pill-button" disabled={!prevShot} onClick={() => prevShot && setEditingShot(prevShot.id)}>上一镜</button><button type="button" className="pill-button" disabled={!nextShot} onClick={() => nextShot && setEditingShot(nextShot.id)}>下一镜</button><button type="button" className="modal-close-icon" onClick={() => setEditingShot(null)}><X /></button></div></header>
         <label>画面<div
           className={`modal-images ${selectedImageId === shot.id ? "paste-target" : ""}`}
           onMouseEnter={() => setHoveredImageId(shot.id)}
@@ -6152,11 +6184,13 @@ export default function Home() {
           onClick={() => setSelectedImageId(shot.id)}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => dropImage(e, shot.id)}
-        ><img src={imageFor(shot)} alt="" /><label className="add-image"><Plus /><input type="file" accept="image/*" onChange={(e) => uploadImage(e, shot.id)} /></label><span className="modal-paste-hint">拖入或 Ctrl+V 粘贴图片</span></div></label>
-        <div className="form-grid"><label>景别<select value={shot.shotSize} onChange={(e) => updateShot(shot.id, { shotSize: e.target.value })}>{shotSizes.map((x) => <option key={x}>{x}</option>)}</select></label><label>时长（秒）<input type="number" min="1" value={shot.duration} onChange={(e) => updateShot(shot.id, { duration: Number(e.target.value) })} /></label></div>
+        ><img src={imageFor(shot)} alt="" /><label className="add-image"><Plus /><input type="file" accept="image/*" onChange={(e) => uploadImage(e, shot.id)} /></label>{shot.image && shot.image !== blankImage && <button type="button" className="modal-clear-img-btn" onClick={(e) => { e.stopPropagation(); updateShot(shot.id, { image: "" }); setToast("已清除镜头图片"); }}><Trash /> 清除图片</button>}<span className="modal-paste-hint">拖入或 Ctrl+V 粘贴图片</span></div></label>
+        <div className="form-grid"><label>场次<input list="project-scene-options" value={shot.scene} onChange={(e) => updateShot(shot.id, { scene: e.target.value })} placeholder="选择或输入所属场次" /></label><label>景别<select value={shot.shotSize} onChange={(e) => updateShot(shot.id, { shotSize: e.target.value })}><option value="">未设置</option>{shotSizes.map((x) => <option key={x}>{x}</option>)}</select></label></div>
+        <div className="form-grid"><label>时长（秒）<input type="number" min="0" value={shot.duration || ""} placeholder="0" onChange={(e) => updateShot(shot.id, { duration: Number(e.target.value) })} /></label><label>声音<input value={shot.dialogue} onChange={(e) => updateShot(shot.id, { dialogue: e.target.value })} placeholder="输入对白、旁白或环境声" /></label></div>
         <div className="form-grid"><label>卖点<input value={shot.sellingPoint || shot.customFields?.["卖点"] || ""} onChange={(e) => updateShot(shot.id, { sellingPoint: e.target.value, customFields: { ...(shot.customFields || {}), 卖点: e.target.value } })} placeholder="输入卖点（如：外观展示）" /></label><label>道具<input value={shot.props || shot.customFields?.["道具"] || ""} onChange={(e) => updateShot(shot.id, { props: e.target.value, customFields: { ...(shot.customFields || {}), 道具: e.target.value } })} placeholder="输入道具（如：橙色表带手表）" /></label></div>
-        <label>内容<textarea value={shot.description} onChange={(e) => updateShot(shot.id, { description: e.target.value })} /></label><label>声音<input value={shot.dialogue} onChange={(e) => updateShot(shot.id, { dialogue: e.target.value })} placeholder="输入对白、旁白或环境声" /></label>
-        <div className="modal-actions"><button className="yellow-btn" onClick={() => setEditingShot(null)}>确认</button><button className="pill-button" onClick={() => setEditingShot(null)}>取消</button></div></>; })()}</section></div>}
+        <label>内容<textarea value={shot.description} onChange={(e) => updateShot(shot.id, { description: e.target.value })} placeholder="输入画面内容描述" /></label>
+        <label>备注<textarea value={shot.note || ""} onChange={(e) => updateShot(shot.id, { note: e.target.value })} placeholder="输入拍摄注意事项、机位或灯光备注" style={{ minHeight: 56 }} /></label>
+        <div className="modal-actions"><button className="yellow-btn" onClick={() => setEditingShot(null)}>完成</button></div></>; })()}</section></div>}
       {showColumnModal && (
         <div className="modal-overlay" onClick={() => setShowColumnModal(false)}>
           <section className="edit-modal column-settings-modal" onClick={(e) => e.stopPropagation()}>
