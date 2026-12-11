@@ -1908,12 +1908,21 @@ export default function Home() {
     "--sb-font-size": sbFontSize === "大" ? "14.5px" : sbFontSize === "中" ? "13px" : "12px",
   } as React.CSSProperties), [activeAspect.cssRatio, sbImageFit, sbTextAlign, sbFontSize]);
 
+  function getMinColWidth(col: { key: string; label?: string }): number {
+    if (col.key === "image") return 180;
+    if (col.key === "duration") return 112;
+    if (col.key === "shotSize" || col.key === "movement") return 96;
+    if (col.key === "content" || col.key === "description" || col.key === "note") return 120;
+    const labelLen = (col.label || "").trim().length;
+    return Math.max(92, labelLen * 14 + 46);
+  }
+
   const tableTemplate = useMemo(() => {
     const colWidths = visibleColumnSettings.map((column) => {
       const w = column.key === "image" && (!column.width || column.width === 240 || column.width === 260)
         ? 320
         : (column.width || 140);
-      return `${Math.max(56, w)}px`;
+      return `${Math.max(getMinColWidth(column), w)}px`;
     });
     return ["60px", "56px", ...colWidths, "44px"].join(" ");
   }, [visibleColumnSettings]);
@@ -2347,7 +2356,8 @@ export default function Home() {
     const onMouseMove = (moveEvent: MouseEvent) => {
       moveEvent.preventDefault();
       const deltaX = moveEvent.clientX - startX;
-      const minW = colKey === "image" ? 140 : 56;
+      const targetCol = columnSettings.find((c) => c.key === colKey) || { key: colKey };
+      const minW = getMinColWidth(targetCol);
       const nextW = Math.max(minW, Math.round(startW + deltaX));
       currentW = nextW;
       setColumnSettings((prev) =>
@@ -7520,13 +7530,13 @@ export default function Home() {
                   <div className="col-width-box">
                     <input
                       type="range"
-                      min="60"
+                      min={getMinColWidth(column)}
                       max="480"
                       step="5"
-                      value={column.width}
-                      onChange={(e) => updateColumn(column.key, { width: Number(e.target.value) })}
+                      value={Math.max(getMinColWidth(column), column.width)}
+                      onChange={(e) => updateColumn(column.key, { width: Math.max(getMinColWidth(column), Number(e.target.value)) })}
                     />
-                    <span className="col-width-num">{column.width}px</span>
+                    <span className="col-width-num">{Math.max(getMinColWidth(column), column.width)}px</span>
                   </div>
                   <div className="col-reorder-actions">
                     <button
