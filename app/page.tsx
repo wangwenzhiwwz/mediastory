@@ -5513,18 +5513,6 @@ export default function Home() {
                 )}
               </div>
             </div>
-            {project.shots.length > 0 && (
-              <div className="table-top-insert-line">
-                <button
-                  type="button"
-                  className="insert-shot insert-shot-top"
-                  title="在最前面插入新镜头"
-                  onClick={() => addShot("before-first")}
-                >
-                  <Plus weight="bold" />
-                </button>
-              </div>
-            )}
             <datalist id="project-scene-list">
               {Array.from(new Set([
                 ...(project.shootPlans || []).map((p) => p.scene),
@@ -5535,6 +5523,14 @@ export default function Home() {
             </datalist>
             {project.shots.map((shot, shotIdx) => (
               <div className="table-wrap" key={shot.id}>
+                <button
+                  type="button"
+                  className={`insert-shot insert-shot-before${shotIdx === 0 ? " is-first-row" : ""}`}
+                  title="在上方插入新镜头"
+                  onClick={() => addShot(shotIdx === 0 ? "before-first" : project.shots[shotIdx - 1].id)}
+                >
+                  <Plus weight="bold" />
+                </button>
                 <article
                   data-shot-id={shot.id}
                   className={`shot-row ${shotIdx % 2 === 0 ? "row-even" : "row-odd"} ${
@@ -5955,7 +5951,7 @@ export default function Home() {
                     <button className="danger-btn" title="删除镜头" onClick={() => deleteShot(shot.id)}><Trash /></button>
                   </div>
                 </article>
-                <button className="insert-shot" title="在此插入新镜头" onClick={() => addShot(shot.id)}><Plus weight="bold" /></button>
+                <button type="button" className="insert-shot insert-shot-after" title="在下方插入新镜头" onClick={() => addShot(shot.id)}><Plus weight="bold" /></button>
               </div>
             ))}
             {!project.shots.length && <button className="empty-table" onClick={() => addShot()}><Plus weight="bold" /> 添加第一个镜头</button>}

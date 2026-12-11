@@ -6567,6 +6567,20 @@ body.is-dragging-plan-col * {
   color: #1e293b !important;
   z-index: 9 !important;
 }
+.insert-shot.insert-shot-before {
+  top: -13px !important;
+  bottom: auto !important;
+}
+.insert-shot.insert-shot-before.is-first-row {
+  top: 4px !important;
+}
+.insert-shot.insert-shot-after {
+  bottom: -13px !important;
+  top: auto !important;
+}
+.table-wrap:last-of-type .insert-shot-after {
+  bottom: 4px !important;
+}
 .insert-shot:hover,
 .table-top-insert-line .insert-shot-top:hover {
   transform: translateX(-50%) scale(1.12) !important;
