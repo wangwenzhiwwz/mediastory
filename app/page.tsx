@@ -13,7 +13,7 @@ import { ChangeEvent, DragEvent, ReactNode, useEffect, useId, useLayoutEffect, u
 type Shot = {
   id: string; no: number; scene: string; title: string; description: string;
   shotSize: string; movement: string; duration: number; dialogue: string;
-  status: "待拍摄" | "已完成"; color: string; image?: string; note?: string;
+  status: "待拍摄" | "已完成"; color: string; image?: string; images?: string[]; note?: string;
   sellingPoint?: string; props?: string;
   customFields?: Record<string, string>;
 };
@@ -1445,6 +1445,8 @@ export default function Home() {
   const [newColName, setNewColName] = useState("");
   const [hoveredImageId, setHoveredImageId] = useState<string | null>(null);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
+  const [fullscreenImage, setFullscreenImage] = useState<{ shotId: string; index: number } | null>(null);
+  const [shotImageIndex, setShotImageIndex] = useState<Record<string, number>>({});
   const [orientation, setOrientation] = useState("横");
   const [fontSizeSetting, setFontSizeSetting] = useState<"小" | "中" | "大">("中");
   const [imageSizeSetting, setImageSizeSetting] = useState("小");
@@ -1770,6 +1772,7 @@ export default function Home() {
         setActiveColMenu(null); setShowAddColPopover(false); setTopMoreMenu(false); setStoryboardSettingsMenu(false); setEditingCol(null);
         setShowPlanAddToMenu(false); setOpenPlanMenuScene(null); setShowPlanDisplayMenu(false);
         setShowSortMenu(false); setGroupModal(null); setNewProjectDraft(null); setMoveProjectModal(null);
+        setFullscreenImage(null);
       }
       if (event.altKey && event.key.toLowerCase() === "n" && screen === "project" && tab === "分镜制作") {
         event.preventDefault(); addShot();
@@ -3020,21 +3023,89 @@ export default function Home() {
     }
   }
 
-  function applyImageFile(file: File, shotId: string, successText = "图片已添加") {
+  function getShotImages(shot: Shot): string[] {
+    if (shot.images && shot.images.length > 0) return shot.images.filter((img) => img && img !== blankImage);
+    if (shot.image !== undefined) return shot.image && shot.image !== blankImage ? [shot.image] : [];
+    const fallback = imageFor(shot);
+    return fallback && fallback !== blankImage ? [fallback] : [];
+  }
+
+  function applyImageFile(
+    file: File,
+    shotId: string,
+    successText = "图片已添加",
+    mode: "replace" | "append" = "replace",
+    targetIndex?: number
+  ) {
     if (!file.type.startsWith("image/")) return setToast("请选择图片文件");
     if (file.size > 5_000_000) return setToast("图片请控制在 5MB 以内");
     const reader = new FileReader();
     reader.onload = () => {
-      updateShot(shotId, { image: String(reader.result) });
+      const dataUrl = String(reader.result);
+      const targetShot = project?.shots.find((s) => s.id === shotId);
+      const existing = targetShot ? getShotImages(targetShot) : [];
+      let nextImages: string[];
+      let nextActiveIdx = 0;
+      if (mode === "append" && existing.length > 0) {
+        nextImages = [...existing, dataUrl];
+        nextActiveIdx = nextImages.length - 1;
+      } else if (existing.length > 1 && targetIndex !== undefined && targetIndex >= 0 && targetIndex < existing.length) {
+        nextImages = existing.map((img, i) => (i === targetIndex ? dataUrl : img));
+        nextActiveIdx = targetIndex;
+      } else {
+        nextImages = [dataUrl, ...existing.slice(1)];
+        nextActiveIdx = 0;
+      }
+      updateShot(shotId, { image: nextImages[0] || "", images: nextImages });
+      setShotImageIndex((prev) => ({ ...prev, [shotId]: nextActiveIdx }));
       setSelectedImageId(shotId);
       setToast(successText);
     };
     reader.readAsDataURL(file);
   }
 
-  function uploadImage(event: ChangeEvent<HTMLInputElement>, shotId: string) {
+  function appendShotImages(files: FileList | null, shotId: string) {
+    if (!files || files.length === 0) return;
+    const valid = Array.from(files).filter((f) => {
+      if (!f.type.startsWith("image/")) { setToast("请选择图片文件"); return false; }
+      if (f.size > 5_000_000) { setToast("单张图片请控制在 5MB 以内"); return false; }
+      return true;
+    });
+    if (!valid.length) return;
+    Promise.all(
+      valid.map(
+        (file) =>
+          new Promise<string>((resolve) => {
+            const r = new FileReader();
+            r.onload = () => resolve(String(r.result));
+            r.readAsDataURL(file);
+          })
+      )
+    ).then((urls) => {
+      const targetShot = project?.shots.find((s) => s.id === shotId);
+      const existing = targetShot ? getShotImages(targetShot) : [];
+      const nextImages = [...existing, ...urls];
+      updateShot(shotId, { image: nextImages[0] || "", images: nextImages });
+      setShotImageIndex((prev) => ({ ...prev, [shotId]: existing.length }));
+      setSelectedImageId(shotId);
+      setToast(`已添加 ${urls.length} 张图片`);
+    });
+  }
+
+  function deleteShotImageAt(shot: Shot, idx: number) {
+    const existing = getShotImages(shot);
+    const nextImages = existing.filter((_, i) => i !== idx);
+    updateShot(shot.id, { image: nextImages[0] || "", images: nextImages });
+    setShotImageIndex((prev) => ({
+      ...prev,
+      [shot.id]: Math.max(0, Math.min(idx, nextImages.length - 1)),
+    }));
+    setToast("已删除画面图片");
+  }
+
+  function uploadImage(event: ChangeEvent<HTMLInputElement>, shotId: string, mode: "replace" | "append" = "replace", targetIndex?: number) {
     const file = event.target.files?.[0]; if (!file) return;
-    applyImageFile(file, shotId);
+    applyImageFile(file, shotId, mode === "replace" ? "图片已替换" : "图片已添加", mode, targetIndex);
     event.target.value = "";
   }
 
@@ -5425,36 +5496,114 @@ export default function Home() {
                   <b className="shot-no-cell">{formatShotNo(shot.no, sbShotNoMode)}</b>
                   {visibleColumnSettings.map((column) => {
                     if (column.key === "image") {
+                      const shotImages = getShotImages(shot);
+                      const hasImg = shotImages.length > 0;
+                      const activeImgIdx = Math.min(shotImageIndex[shot.id] || 0, Math.max(0, shotImages.length - 1));
+                      const displaySrc = hasImg ? shotImages[activeImgIdx] : blankImage;
                       return (
                         <div key={column.key} className="table-img-cell">
-                          <label
-                            className={`row-image ${(hoveredImageId || selectedImageId) === shot.id ? "paste-target" : ""}`}
-                            onMouseEnter={() => setHoveredImageId(shot.id)}
-                            onMouseLeave={() => setHoveredImageId(null)}
-                            onClick={() => setSelectedImageId(shot.id)}
-                            onDragOver={(e) => { e.preventDefault(); setHoveredImageId(shot.id); }}
-                            onDrop={(e) => dropImage(e, shot.id)}
-                            title="点击上传；也可拖入图片或按 Ctrl+V 粘贴"
-                          >
-                            <img src={imageFor(shot)} alt={`镜头 ${shot.no}`} />
-                            <input type="file" accept="image/*" onChange={(e) => uploadImage(e, shot.id)} />
-                            <span><UploadSimple weight="bold" /> {shot.image === "" ? "添加图片" : "替换图片"}</span>
-                            {shot.image && shot.image !== blankImage && (
-                              <button
-                                type="button"
-                                className="row-img-clear"
-                                title="清除图片"
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  updateShot(shot.id, { image: "" });
-                                }}
-                              >
-                                <X weight="bold" />
-                              </button>
-                            )}
-                            <small>Ctrl+V</small>
-                          </label>
+                          {!hasImg ? (
+                            <label
+                              className={`row-image is-empty ${(hoveredImageId || selectedImageId) === shot.id ? "paste-target" : ""}`}
+                              onMouseEnter={() => setHoveredImageId(shot.id)}
+                              onMouseLeave={() => setHoveredImageId(null)}
+                              onClick={() => setSelectedImageId(shot.id)}
+                              onDragOver={(e) => { e.preventDefault(); setHoveredImageId(shot.id); }}
+                              onDrop={(e) => dropImage(e, shot.id)}
+                              title="点击上传；也可拖入图片或按 Ctrl+V 粘贴"
+                            >
+                              <img src={displaySrc} alt={`镜头 ${shot.no}`} />
+                              <input type="file" accept="image/*" onChange={(e) => uploadImage(e, shot.id)} />
+                              <span><UploadSimple weight="bold" /> 添加图片</span>
+                              <small>Ctrl+V</small>
+                            </label>
+                          ) : (
+                            <div
+                              className={`row-image has-image ${(hoveredImageId || selectedImageId) === shot.id ? "paste-target" : ""}`}
+                              onMouseEnter={() => setHoveredImageId(shot.id)}
+                              onMouseLeave={() => setHoveredImageId(null)}
+                              onClick={() => setSelectedImageId(shot.id)}
+                              onDragOver={(e) => { e.preventDefault(); setHoveredImageId(shot.id); }}
+                              onDrop={(e) => dropImage(e, shot.id)}
+                            >
+                              <img src={displaySrc} alt={`镜头 ${shot.no}`} />
+                              {shotImages.length > 1 && (
+                                <div className="row-img-pager" onClick={(e) => e.stopPropagation()}>
+                                  <button
+                                    type="button"
+                                    title="上一张"
+                                    onClick={() => setShotImageIndex((prev) => ({
+                                      ...prev,
+                                      [shot.id]: (activeImgIdx - 1 + shotImages.length) % shotImages.length,
+                                    }))}
+                                  >
+                                    ‹
+                                  </button>
+                                  <span>{activeImgIdx + 1}/{shotImages.length}</span>
+                                  <button
+                                    type="button"
+                                    title="下一张"
+                                    onClick={() => setShotImageIndex((prev) => ({
+                                      ...prev,
+                                      [shot.id]: (activeImgIdx + 1) % shotImages.length,
+                                    }))}
+                                  >
+                                    ›
+                                  </button>
+                                </div>
+                              )}
+                              <div className="row-image-overlay">
+                                <button
+                                  type="button"
+                                  className="row-img-op"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setFullscreenImage({ shotId: shot.id, index: activeImgIdx });
+                                  }}
+                                >
+                                  <ArrowsOut weight="bold" />
+                                  <span>全屏</span>
+                                </button>
+                                <label className="row-img-op" onClick={(e) => e.stopPropagation()}>
+                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M16 3l4 4-4 4" />
+                                    <path d="M20 7H4" />
+                                    <path d="M8 21l-4-4 4-4" />
+                                    <path d="M4 17h16" />
+                                  </svg>
+                                  <span>替换</span>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={(e) => uploadImage(e, shot.id, "replace", activeImgIdx)}
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  className="row-img-op is-delete"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    deleteShotImageAt(shot, activeImgIdx);
+                                  }}
+                                >
+                                  <Trash weight="bold" />
+                                  <span>删除</span>
+                                </button>
+                              </div>
+                              <label className="row-img-add-more" onClick={(e) => e.stopPropagation()}>
+                                <span>添加更多图片</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  multiple
+                                  onChange={(e) => {
+                                    appendShotImages(e.target.files, shot.id);
+                                    e.target.value = "";
+                                  }}
+                                />
+                              </label>
+                            </div>
+                          )}
                         </div>
                       );
                     }
@@ -6385,6 +6534,50 @@ export default function Home() {
         </div>
         <footer><button className="pill-button" disabled={noticeStep === 1} onClick={() => setNoticeStep(Math.max(1, noticeStep - 1))}>上一步</button><button className="pill-button" onClick={() => saveNotice(true)}>存储并退出</button><button className="pill-button" onClick={() => { saveNotice(true); setScreen("export"); setExportType("拍摄通告"); syncRouteState("export", project?.id, "拍摄通告", "push"); }}>预览和导出</button>{noticeStep < 3 ? <button className="yellow-btn" onClick={() => setNoticeStep(noticeStep + 1)}>下一步</button> : <button className="yellow-btn" onClick={() => saveNotice(true)}>完成</button>}</footer>
       </div>}
+
+      {fullscreenImage && (() => {
+        const fsShot = project.shots.find((s) => s.id === fullscreenImage.shotId);
+        const fsImages = fsShot ? getShotImages(fsShot) : [];
+        const fsSrc = fsImages[fullscreenImage.index] || fsImages[0];
+        if (!fsShot || !fsSrc) return null;
+        return (
+          <div className="modal-overlay fullscreen-img-overlay" onClick={() => setFullscreenImage(null)}>
+            <div className="fullscreen-img-dialog" onClick={(e) => e.stopPropagation()}>
+              <div className="fullscreen-img-topbar">
+                <span>镜头 {fsShot.no}{fsImages.length > 1 ? ` · 第 ${fullscreenImage.index + 1}/${fsImages.length} 张` : ""}{fsShot.description ? ` — ${fsShot.description}` : ""}</span>
+                <button type="button" onClick={() => setFullscreenImage(null)} title="关闭全屏"><X weight="bold" /></button>
+              </div>
+              <div className="fullscreen-img-stage">
+                {fsImages.length > 1 && (
+                  <button
+                    type="button"
+                    className="fullscreen-nav-btn prev"
+                    onClick={() => setFullscreenImage({
+                      shotId: fsShot.id,
+                      index: (fullscreenImage.index - 1 + fsImages.length) % fsImages.length,
+                    })}
+                  >
+                    ‹
+                  </button>
+                )}
+                <img src={fsSrc} alt={`镜头 ${fsShot.no}`} />
+                {fsImages.length > 1 && (
+                  <button
+                    type="button"
+                    className="fullscreen-nav-btn next"
+                    onClick={() => setFullscreenImage({
+                      shotId: fsShot.id,
+                      index: (fullscreenImage.index + 1) % fsImages.length,
+                    })}
+                  >
+                    ›
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {editingShot && <div className="modal-overlay" onClick={() => setEditingShot(null)}><section className="edit-modal storyboard-edit" onClick={(e) => e.stopPropagation()}>{(() => { const shot = project.shots.find((s) => s.id === editingShot); if (!shot) return null; return <><header><div><h2>故事板编辑</h2><small>镜头 {shot.no}</small></div><button onClick={() => setEditingShot(null)}><X /></button></header>
         <label>画面<div
