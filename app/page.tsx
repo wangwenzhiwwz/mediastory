@@ -5504,6 +5504,7 @@ export default function Home() {
             const coverTemplate = item.cover?.template === "cinematic" ? "typographic" : (item.cover?.template || "commercial");
             const isTypoCover = coverTemplate === "typographic" || coverTemplate === "classic";
             const coverImage = item.cover?.heroImage || item.shots.find((s) => s.image)?.image || "";
+            const isEditorialCover = coverTemplate === "editorial" && Boolean(coverImage);
             const coverTitle = item.cover?.title || item.name;
             const coverClient = (item.cover?.client || item.client || "").trim();
             return (
@@ -5522,7 +5523,7 @@ export default function Home() {
                 }}
               >
                 <button className="folder-open" onClick={() => openProject(item.id)}>
-                  <div className={`folder-visual ${isTypoCover ? "has-cover-typo" : coverImage ? "has-cover-photo" : ""}`}>
+                  <div className={`folder-visual ${isTypoCover ? "has-cover-typo" : isEditorialCover ? "has-cover-editorial" : coverImage ? "has-cover-photo" : ""}`}>
                     {isTypoCover ? (
                       <div className={`folder-cover-typo is-${coverTemplate}`}>
                         <div className="folder-cover-typo-top">
@@ -5535,15 +5536,50 @@ export default function Home() {
                         </div>
                         <span className="folder-cover-count">{item.shots.length} 镜</span>
                       </div>
+                    ) : isEditorialCover ? (
+                      <div className="folder-cover-editorial">
+                        <div className="folder-cover-editorial-media">
+                          <img src={thumbSrc(coverImage, 480)} alt="" loading="lazy" decoding="async" />
+                        </div>
+                        <div className="folder-cover-editorial-side">
+                          <div className="folder-cover-editorial-top">
+                            {(item.cover?.brandLogoImage || coverClient) ? (
+                              <span className="folder-cover-editorial-brand">
+                                <BrandLogoDisplay logo={coverClient} logoImage={item.cover?.brandLogoImage} height={11} />
+                              </span>
+                            ) : (
+                              <span className="folder-cover-editorial-kicker">STORYBOARD</span>
+                            )}
+                          </div>
+                          <div className="folder-cover-editorial-body">
+                            <i className="folder-cover-accent" />
+                            <strong>{coverTitle}</strong>
+                          </div>
+                          <div className="folder-cover-editorial-foot">
+                            <span className="folder-cover-editorial-count">{item.shots.length} 镜</span>
+                          </div>
+                        </div>
+                      </div>
                     ) : coverImage ? (
                       <div className="folder-cover-photo">
-                        <img src={thumbSrc(coverImage, 480)} alt="" loading="lazy" decoding="async" />
+                        <img
+                          src={thumbSrc(coverImage, 480)}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          onLoad={(e) => {
+                            const img = e.currentTarget;
+                            if (img.naturalWidth > 0 && img.naturalHeight / img.naturalWidth >= 0.88) {
+                              img.classList.add("is-portrait-fit");
+                            }
+                          }}
+                        />
                         {(item.cover?.brandLogoImage || coverClient) && (
                           <span className="folder-cover-badge">
                             {item.cover?.brandLogoImage ? (
                               <img src={thumbSrc(item.cover.brandLogoImage, 360)} alt={coverClient || "Brand"} className="folder-cover-badge-logo" loading="lazy" decoding="async" />
                             ) : (
-                              coverClient
+                              <BrandLogoDisplay logo={coverClient} height={11} />
                             )}
                           </span>
                         )}
