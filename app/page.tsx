@@ -5551,11 +5551,12 @@ export default function Home() {
           {projects.map((item) => {
             const itemGroup = search.trim() && item.groupId ? projectGroups.find((g) => g.id === item.groupId) : undefined;
             const coverTemplate = item.cover?.template === "cinematic" ? "typographic" : (item.cover?.template || "commercial");
-            const isTypoCover = coverTemplate === "typographic" || coverTemplate === "classic";
             const coverImage = item.cover?.heroImage || item.shots.find((s) => s.image)?.image || "";
-            const isEditorialCover = coverTemplate === "editorial" && Boolean(coverImage);
             const coverTitle = item.cover?.title || item.name;
+            const coverSubtitle = item.cover?.subtitle || "商业广告与短视频创意分镜脚本";
             const coverClient = (item.cover?.client || item.client || "").trim();
+            const coverDirector = (item.cover?.director || "王文志").trim();
+            const coverVersion = item.cover?.version || "V1.0";
             return (
               <article
                 className={`folder-card ${draggingProjectId === item.id ? "is-dragging" : ""}`}
@@ -5572,23 +5573,50 @@ export default function Home() {
                 }}
               >
                 <button className="folder-open" onClick={() => openProject(item.id)}>
-                  <div className={`folder-visual ${isTypoCover ? "has-cover-typo" : isEditorialCover ? "has-cover-editorial" : coverImage ? "has-cover-photo" : ""}`}>
-                    {isTypoCover ? (
-                      <div className={`folder-cover-typo is-${coverTemplate}`}>
-                        <div className="folder-cover-typo-top">
-                          <span className="folder-cover-client">{coverClient || "STORYBOARD"}</span>
-                          <span className="folder-cover-ver">{item.cover?.version || "V1.0"}</span>
+                  <div className={`folder-visual has-cover-card is-tpl-${coverTemplate}`}>
+                    {coverTemplate === "typographic" ? (
+                      <div className="folder-cover-centered">
+                        <div className="folder-cover-mini-top">
+                          <span className="folder-cover-mini-brand">
+                            <BrandLogoDisplay logo={coverClient || "STORYBOARD"} logoImage={item.cover?.brandLogoImage} height={10} />
+                          </span>
+                          <span className="folder-cover-mini-tag">{coverVersion}</span>
                         </div>
-                        <div className="folder-cover-typo-body">
+                        <div className="folder-cover-centered-body">
+                          <span className="folder-cover-centered-pill">CREATIVE SCRIPT</span>
+                          <strong>{coverTitle}</strong>
+                          <i className="folder-cover-accent is-center" />
+                        </div>
+                        <div className="folder-cover-centered-foot">
+                          <span>{item.format || "16:9"} · {item.shots.length} 镜</span>
+                        </div>
+                      </div>
+                    ) : coverTemplate === "classic" ? (
+                      <div className="folder-cover-classic">
+                        <div className="folder-cover-classic-top">
+                          <span className="folder-cover-mini-brand">
+                            <BrandLogoDisplay logo={coverClient || "STORYBOARD"} logoImage={item.cover?.brandLogoImage} height={10} />
+                          </span>
+                          <span className="folder-cover-mini-tag">{coverVersion}</span>
+                        </div>
+                        <div className="folder-cover-classic-body">
                           <i className="folder-cover-accent" />
                           <strong>{coverTitle}</strong>
+                          <small>{coverSubtitle}</small>
                         </div>
-                        <span className="folder-cover-count">{item.shots.length} 镜</span>
+                        <div className="folder-cover-classic-foot">
+                          <span>{coverDirector}</span>
+                          <span>{item.shots.length} 镜</span>
+                        </div>
                       </div>
-                    ) : isEditorialCover ? (
+                    ) : coverTemplate === "editorial" ? (
                       <div className="folder-cover-editorial">
                         <div className="folder-cover-editorial-media">
-                          <img src={thumbSrc(coverImage, 480)} alt="" loading="lazy" decoding="async" />
+                          {coverImage ? (
+                            <img src={thumbSrc(coverImage, 480)} alt="" loading="lazy" decoding="async" />
+                          ) : (
+                            <div className="folder-cover-hero-empty"><FilmSlate weight="fill" /></div>
+                          )}
                         </div>
                         <div className="folder-cover-editorial-side">
                           <div className="folder-cover-editorial-top">
@@ -5609,35 +5637,37 @@ export default function Home() {
                           </div>
                         </div>
                       </div>
-                    ) : coverImage ? (
-                      <div className="folder-cover-photo">
-                        <img
-                          src={thumbSrc(coverImage, 480)}
-                          alt=""
-                          loading="lazy"
-                          decoding="async"
-                          onLoad={(e) => {
-                            const img = e.currentTarget;
-                            if (img.naturalWidth > 0 && img.naturalHeight / img.naturalWidth >= 0.88) {
-                              img.classList.add("is-portrait-fit");
-                            }
-                          }}
-                        />
-                        {(item.cover?.brandLogoImage || coverClient) && (
-                          <span className="folder-cover-badge">
-                            {item.cover?.brandLogoImage ? (
-                              <img src={thumbSrc(item.cover.brandLogoImage, 360)} alt={coverClient || "Brand"} className="folder-cover-badge-logo" loading="lazy" decoding="async" />
-                            ) : (
-                              <BrandLogoDisplay logo={coverClient} height={11} />
-                            )}
-                          </span>
-                        )}
-                      </div>
                     ) : (
-                      <>
-                        <FilmSlate weight="fill" />
-                        <span>{item.shots.length}</span>
-                      </>
+                      <div className="folder-cover-commercial">
+                        <div className="folder-cover-comm-top">
+                          <span className="folder-cover-mini-brand">
+                            <BrandLogoDisplay logo={coverClient || "STORYBOARD"} logoImage={item.cover?.brandLogoImage} height={10} />
+                          </span>
+                          <span className="folder-cover-mini-pill">TVC</span>
+                        </div>
+                        <div className="folder-cover-comm-hero">
+                          {coverImage ? (
+                            <img
+                              src={thumbSrc(coverImage, 480)}
+                              alt=""
+                              loading="lazy"
+                              decoding="async"
+                              onLoad={(e) => {
+                                const img = e.currentTarget;
+                                if (img.naturalWidth > 0 && img.naturalHeight / img.naturalWidth >= 0.88) {
+                                  img.classList.add("is-portrait-fit");
+                                }
+                              }}
+                            />
+                          ) : (
+                            <div className="folder-cover-hero-empty"><FilmSlate weight="fill" /></div>
+                          )}
+                        </div>
+                        <div className="folder-cover-comm-foot">
+                          <strong>{coverTitle}</strong>
+                          <span className="folder-cover-comm-count">{item.shots.length} 镜</span>
+                        </div>
+                      </div>
                     )}
                   </div>
                   <h3>{item.name}</h3>
