@@ -8391,6 +8391,15 @@ body.is-dragging-plan-col * {
   gap: 10px;
   flex-shrink: 0;
 }
+.fullscreen-key-hint {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(248, 250, 252, 0.72);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
 .fullscreen-img-topbar button {
   width: 34px;
   height: 34px;

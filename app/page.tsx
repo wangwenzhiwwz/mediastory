@@ -2675,6 +2675,43 @@ export default function Home() {
     };
   }, []);
 
+  function getAllFullscreenItems(targetProj?: Project) {
+    const activeProj = targetProj
+      || latestWorkspaceRef.current.projects.find((p) => p.id === latestWorkspaceRef.current.activeProjectId)
+      || latestWorkspaceRef.current.projects[0];
+    if (!activeProj) return [];
+    return activeProj.shots.flatMap((s) =>
+      getShotImages(s).map((src, idx) => ({ shotId: s.id, index: idx, url: stripMediaQuery(src) })),
+    );
+  }
+
+  function stepFullscreenImage(dir: -1 | 1) {
+    const allItems = getAllFullscreenItems();
+    if (allItems.length <= 1) return;
+    setFullscreenImage((cur) => {
+      if (!cur) return cur;
+      const pos = allItems.findIndex((item) => item.shotId === cur.shotId && item.index === cur.index);
+      const safePos = pos >= 0 ? pos : 0;
+      const target = allItems[(safePos + dir + allItems.length) % allItems.length];
+      return { shotId: target.shotId, index: target.index };
+    });
+  }
+
+  useEffect(() => {
+    if (!fullscreenImage || typeof window === "undefined") return;
+    const allItems = getAllFullscreenItems();
+    if (allItems.length <= 1) return;
+    const pos = allItems.findIndex((item) => item.shotId === fullscreenImage.shotId && item.index === fullscreenImage.index);
+    if (pos < 0) return;
+    [-1, 1].forEach((offset) => {
+      const target = allItems[(pos + offset + allItems.length) % allItems.length];
+      if (target?.url) {
+        const img = new window.Image();
+        img.src = target.url;
+      }
+    });
+  }, [fullscreenImage]);
+
   useEffect(() => {
     const pasteTarget = hoveredImageId || selectedImageId;
     const handlePaste = (event: ClipboardEvent) => {
@@ -2692,6 +2729,18 @@ export default function Home() {
         setShowPlanAddToMenu(false); setOpenPlanMenuScene(null); setShowPlanDisplayMenu(false);
         setShowSortMenu(false); setGroupModal(null); setNewProjectDraft(null); setMoveProjectModal(null);
         setFullscreenImage(null);
+      }
+      if (fullscreenImage && !showScreeningModal) {
+        if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          stepFullscreenImage(-1);
+          return;
+        }
+        if (event.key === "ArrowRight") {
+          event.preventDefault();
+          stepFullscreenImage(1);
+          return;
+        }
       }
       if (event.altKey && event.key.toLowerCase() === "n" && screen === "project" && tab === "分镜制作") {
         event.preventDefault(); addShot();
@@ -2734,7 +2783,7 @@ export default function Home() {
       window.removeEventListener("keydown", handleKey);
       window.removeEventListener("click", handleDocumentClick);
     };
-  }, [hoveredImageId, selectedImageId, screen, tab, project?.id, workspace, historyIndex, history.length]);
+  }, [hoveredImageId, selectedImageId, screen, tab, project?.id, workspace, historyIndex, history.length, fullscreenImage, showScreeningModal]);
 
   const workspaceVersionRef = useRef<string>("");
   const hasLocalEditsSinceBootRef = useRef(false);
@@ -8526,12 +8575,14 @@ export default function Home() {
         const rawFsSrc = fsImages[fullscreenImage.index] || fsImages[0];
         const fsSrc = stripMediaQuery(rawFsSrc);
         if (!fsShot || !fsSrc) return null;
+        const totalNavImages = project.shots.reduce((sum, s) => sum + getShotImages(s).length, 0);
         return (
           <div className="modal-overlay fullscreen-img-overlay" onClick={() => setFullscreenImage(null)}>
             <div className="fullscreen-img-dialog" onClick={(e) => e.stopPropagation()}>
               <div className="fullscreen-img-topbar">
                 <span>镜头 {fsShot.no}{fsImages.length > 1 ? ` · 第 ${fullscreenImage.index + 1}/${fsImages.length} 张` : ""}{fsShot.description ? ` — ${fsShot.description}` : ""}</span>
                 <div className="fullscreen-img-actions">
+                  {totalNavImages > 1 && <span className="fullscreen-key-hint">← / → 切换</span>}
                   <button
                     type="button"
                     title="下载原图"
@@ -8571,27 +8622,23 @@ export default function Home() {
                 </div>
               </div>
               <div className="fullscreen-img-stage">
-                {fsImages.length > 1 && (
+                {totalNavImages > 1 && (
                   <button
                     type="button"
                     className="fullscreen-nav-btn prev"
-                    onClick={() => setFullscreenImage({
-                      shotId: fsShot.id,
-                      index: (fullscreenImage.index - 1 + fsImages.length) % fsImages.length,
-                    })}
+                    title="上一张 (←)"
+                    onClick={() => stepFullscreenImage(-1)}
                   >
                     ‹
                   </button>
                 )}
                 <img src={fsSrc} alt={`镜头 ${fsShot.no}`} />
-                {fsImages.length > 1 && (
+                {totalNavImages > 1 && (
                   <button
                     type="button"
                     className="fullscreen-nav-btn next"
-                    onClick={() => setFullscreenImage({
-                      shotId: fsShot.id,
-                      index: (fullscreenImage.index + 1) % fsImages.length,
-                    })}
+                    title="下一张 (→)"
+                    onClick={() => stepFullscreenImage(1)}
                   >
                     ›
                   </button>
