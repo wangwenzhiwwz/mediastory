@@ -229,6 +229,8 @@ function AppleSelect({
   value,
   options,
   placeholder = "请选择",
+  emptyText = "暂无可选项",
+  allowClear = false,
   variant = "field",
   className = "",
   onChange,
@@ -236,6 +238,8 @@ function AppleSelect({
   value: string;
   options: Array<{ value: string; label: string }>;
   placeholder?: string;
+  emptyText?: string;
+  allowClear?: boolean;
   variant?: "cell" | "field" | "compact";
   className?: string;
   onChange: (value: string) => void;
@@ -252,7 +256,8 @@ function AppleSelect({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const selectedOption = options.find((o) => o.value === value);
+  const visibleOptions = options.filter((o) => o.value !== "");
+  const selectedOption = visibleOptions.find((o) => o.value === value);
   const isEmpty = !value;
 
   const updatePosition = () => {
@@ -260,7 +265,7 @@ function AppleSelect({
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const minW = Math.max(rect.width, variant === "cell" ? 118 : variant === "compact" ? 104 : rect.width);
-    const estH = Math.min(400, options.length * 34 + 12);
+    const estH = Math.min(400, Math.max(1, visibleOptions.length) * 34 + 12);
     const openAbove = rect.bottom + estH + 10 > window.innerHeight && rect.top > estH + 10;
     const rawLeft = variant === "cell" ? rect.left + rect.width / 2 - minW / 2 : rect.left;
     const clampedLeft = Math.max(8, Math.min(window.innerWidth - minW - 8, rawLeft));
@@ -284,7 +289,7 @@ function AppleSelect({
   useEffect(() => {
     if (!open) return;
     updatePosition();
-    const idx = options.findIndex((o) => o.value === value);
+    const idx = visibleOptions.findIndex((o) => o.value === value);
     setActiveIdx(idx >= 0 ? idx : 0);
 
     const onDocDown = (e: MouseEvent) => {
@@ -303,13 +308,13 @@ function AppleSelect({
         triggerRef.current?.focus();
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
-        setActiveIdx((i) => Math.min(options.length - 1, i + 1));
+        setActiveIdx((i) => Math.min(visibleOptions.length - 1, i + 1));
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
         setActiveIdx((i) => Math.max(0, i - 1));
-      } else if (e.key === "Enter" && activeIdx >= 0 && options[activeIdx]) {
+      } else if (e.key === "Enter" && activeIdx >= 0 && visibleOptions[activeIdx]) {
         e.preventDefault();
-        onChange(options[activeIdx].value);
+        onChange(visibleOptions[activeIdx].value);
         setOpen(false);
         triggerRef.current?.focus();
       }
@@ -324,10 +329,12 @@ function AppleSelect({
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open, activeIdx, value, options.length]);
+  }, [open, activeIdx, value, visibleOptions.length]);
+
+  const showClear = allowClear && !isEmpty;
 
   return (
-    <>
+    <div className={`apple-select-wrap is-${variant} ${showClear ? "has-clear" : ""}`}>
       <button
         ref={triggerRef}
         type="button"
@@ -342,6 +349,21 @@ function AppleSelect({
         <span className="apple-select-value">{selectedOption?.label || value || placeholder}</span>
         <CaretDown className="apple-select-caret" size={12} weight="bold" />
       </button>
+      {showClear && (
+        <button
+          type="button"
+          className="apple-select-clear"
+          title="清空"
+          tabIndex={-1}
+          onClick={(e) => {
+            e.stopPropagation();
+            onChange("");
+            setOpen(false);
+          }}
+        >
+          <X size={10} weight="bold" />
+        </button>
+      )}
       {open &&
         menuPos &&
         typeof document !== "undefined" &&
@@ -358,32 +380,40 @@ function AppleSelect({
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            {options.map((opt, idx) => {
-              const isSelected = opt.value === value;
-              return (
-                <button
-                  key={`${opt.value}-${idx}`}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  className={`apple-select-option ${isSelected ? "is-selected" : ""} ${idx === activeIdx ? "is-active" : ""} ${opt.value === "" ? "is-clear-opt" : ""}`}
-                  onMouseEnter={() => setActiveIdx(idx)}
-                  onClick={() => {
-                    onChange(opt.value);
-                    setOpen(false);
-                  }}
-                >
-                  <span className="apple-select-check">
-                    {isSelected && <Check size={12} weight="bold" />}
-                  </span>
-                  <span className="apple-select-opt-label">{opt.label}</span>
-                </button>
-              );
-            })}
+            {visibleOptions.length > 0 ? (
+              visibleOptions.map((opt, idx) => {
+                const isSelected = opt.value === value;
+                return (
+                  <button
+                    key={`${opt.value}-${idx}`}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    className={`apple-select-option ${isSelected ? "is-selected" : ""} ${idx === activeIdx ? "is-active" : ""}`}
+                    onMouseEnter={() => setActiveIdx(idx)}
+                    onClick={() => {
+                      if (isSelected && allowClear) {
+                        onChange("");
+                      } else {
+                        onChange(opt.value);
+                      }
+                      setOpen(false);
+                    }}
+                  >
+                    <span className="apple-select-check">
+                      {isSelected && <Check size={12} weight="bold" />}
+                    </span>
+                    <span className="apple-select-opt-label">{opt.label}</span>
+                  </button>
+                );
+              })
+            ) : (
+              <div className="apple-select-empty">{emptyText}</div>
+            )}
           </div>,
           document.body
         )}
-    </>
+    </div>
   );
 }
 
@@ -485,7 +515,7 @@ function AppleDatePicker({
   };
 
   return (
-    <>
+    <div className={`apple-select-wrap is-${variant} ${value ? "has-clear" : ""}`}>
       <button
         ref={triggerRef}
         type="button"
@@ -498,6 +528,21 @@ function AppleDatePicker({
         <span className="apple-select-value">{value || placeholder}</span>
         <CaretDown className="apple-select-caret" size={12} weight="bold" />
       </button>
+      {value && (
+        <button
+          type="button"
+          className="apple-select-clear"
+          title="清空日期"
+          tabIndex={-1}
+          onClick={(e) => {
+            e.stopPropagation();
+            onChange("");
+            setOpen(false);
+          }}
+        >
+          <X size={10} weight="bold" />
+        </button>
+      )}
       {open &&
         menuPos &&
         typeof document !== "undefined" &&
@@ -562,7 +607,7 @@ function AppleDatePicker({
           </div>,
           document.body
         )}
-    </>
+    </div>
   );
 }
 
@@ -635,7 +680,7 @@ function AppleTimePicker({
   const minutes = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"));
 
   return (
-    <>
+    <div className={`apple-select-wrap is-${variant} ${value ? "has-clear" : ""}`}>
       <button
         ref={triggerRef}
         type="button"
@@ -648,6 +693,21 @@ function AppleTimePicker({
         <span className="apple-select-value">{value || placeholder}</span>
         <CaretDown className="apple-select-caret" size={12} weight="bold" />
       </button>
+      {value && (
+        <button
+          type="button"
+          className="apple-select-clear"
+          title="清空时间"
+          tabIndex={-1}
+          onClick={(e) => {
+            e.stopPropagation();
+            onChange("");
+            setOpen(false);
+          }}
+        >
+          <X size={10} weight="bold" />
+        </button>
+      )}
       {open &&
         menuPos &&
         typeof document !== "undefined" &&
@@ -724,7 +784,7 @@ function AppleTimePicker({
           </div>,
           document.body
         )}
-    </>
+    </div>
   );
 }
 
@@ -4269,13 +4329,14 @@ export default function Home() {
                   <span className="plan-field-label">时段</span>
                   <AppleSelect
                     variant="field"
+                    allowClear
                     value={planModalDraft.plan.timeOfDay || ""}
                     placeholder="请选择"
                     options={(() => {
                       const base = ["白天", "夜晚", "日出", "清晨", "中午", "下午", "傍晚", "黄昏"];
                       const cur = planModalDraft.plan.timeOfDay || "";
                       const list = cur && !base.includes(cur) ? [cur, ...base] : base;
-                      return [{ value: "", label: "请选择" }, ...list.map((x) => ({ value: x, label: x }))];
+                      return list.map((x) => ({ value: x, label: x }));
                     })()}
                     onChange={(val) =>
                       setPlanModalDraft({
@@ -4290,13 +4351,14 @@ export default function Home() {
                   <span className="plan-field-label">内/外景</span>
                   <AppleSelect
                     variant="field"
+                    allowClear
                     value={planModalDraft.plan.interior || ""}
                     placeholder="请选择"
                     options={(() => {
                       const base = ["内景", "外景"];
                       const cur = planModalDraft.plan.interior || "";
                       const list = cur && !base.includes(cur) ? [cur, ...base] : base;
-                      return [{ value: "", label: "请选择" }, ...list.map((x) => ({ value: x, label: x }))];
+                      return list.map((x) => ({ value: x, label: x }));
                     })()}
                     onChange={(val) =>
                       setPlanModalDraft({
@@ -5137,12 +5199,11 @@ export default function Home() {
               <span className="form-field-label">所属文件夹</span>
               <AppleSelect
                 variant="field"
+                allowClear
                 value={newProjectDraft.groupId}
                 placeholder="不放入文件夹"
-                options={[
-                  { value: "", label: "不放入文件夹" },
-                  ...projectGroups.map((g) => ({ value: g.id, label: g.name })),
-                ]}
+                emptyText="暂无文件夹"
+                options={projectGroups.map((g) => ({ value: g.id, label: g.name }))}
                 onChange={(val) => setNewProjectDraft({ ...newProjectDraft, groupId: val })}
               />
             </div>
@@ -5236,12 +5297,11 @@ export default function Home() {
               <span className="form-field-label">所属文件夹</span>
               <AppleSelect
                 variant="field"
+                allowClear
                 value={editingProject.groupId || ""}
                 placeholder="不放入文件夹"
-                options={[
-                  { value: "", label: "不放入文件夹" },
-                  ...projectGroups.map((g) => ({ value: g.id, label: g.name })),
-                ]}
+                emptyText="暂无文件夹"
+                options={projectGroups.map((g) => ({ value: g.id, label: g.name }))}
                 onChange={(val) => setEditingProject({ ...editingProject, groupId: val || undefined })}
               />
             </div>
@@ -6845,7 +6905,6 @@ export default function Home() {
                     }
                     if (column.key === "shotSize") {
                       const sizeOptions = [
-                        { value: "", label: "清空 / 输入内容" },
                         ...shotSizes.map((x) => ({ value: x, label: x })),
                         ...(shot.shotSize && !shotSizes.includes(shot.shotSize)
                           ? [{ value: shot.shotSize, label: shot.shotSize }]
@@ -6855,8 +6914,9 @@ export default function Home() {
                         <div key={column.key}>
                           <AppleSelect
                             variant="cell"
+                            allowClear
                             value={shot.shotSize}
-                            placeholder="输入内容"
+                            placeholder="选择景别"
                             options={sizeOptions}
                             onChange={(val) => updateShot(shot.id, { shotSize: val })}
                           />
@@ -7707,12 +7767,11 @@ export default function Home() {
                         <div className="notice-sch-row" key={ps.id}>
                           <AppleSelect
                             variant="compact"
+                            allowClear
                             value={ps.scene}
                             placeholder="请选择场景"
-                            options={[
-                              { value: "", label: "请选择场景" },
-                              ...sceneOptions.map((s) => ({ value: s, label: s })),
-                            ]}
+                            emptyText="暂无场次"
+                            options={sceneOptions.map((s) => ({ value: s, label: s }))}
                             onChange={(picked) => {
                               const meta = project?.shootPlans?.find((p) => p.scene === picked);
                               const next = [...planSchedules];
@@ -7964,10 +8023,10 @@ export default function Home() {
           <label>景别
             <AppleSelect
               variant="field"
+              allowClear
               value={shot.shotSize}
               placeholder="请选择"
               options={[
-                { value: "", label: "请选择" },
                 ...shotSizes.map((x) => ({ value: x, label: x })),
                 ...(shot.shotSize && !shotSizes.includes(shot.shotSize)
                   ? [{ value: shot.shotSize, label: shot.shotSize }]
@@ -8704,12 +8763,10 @@ export default function Home() {
                 统一景别
                 <AppleSelect
                   variant="field"
+                  allowClear
                   value={batchFillShotSize}
                   placeholder="保持原样（不修改）"
-                  options={[
-                    { value: "", label: "保持原样（不修改）" },
-                    ...shotSizes.map((s) => ({ value: s, label: s })),
-                  ]}
+                  options={shotSizes.map((s) => ({ value: s, label: s }))}
                   onChange={(val) => setBatchFillShotSize(val)}
                 />
               </label>
