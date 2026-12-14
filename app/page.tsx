@@ -1109,7 +1109,7 @@ function CoverView({
   const dop = (cover?.dop ?? "").trim();
   const hasDop = Boolean(dop && dop !== "待定");
   const producer = cover?.producer ?? "MediaStory Studio";
-  const date = cover?.date ?? (project.createdAt ? formatProjectDate(project.createdAt).replace("创建 ", "") : "2026/12/03");
+  const date = formatCoverDate(cover?.date, project.dueDate, project.createdAt);
   const version = cover?.version ?? "V1.0";
   const heroImage = cover?.heroImage || (project.shots.find((s) => s.image)?.image || fallbackImages[0]);
   const format = project.format || "16:9";
@@ -1260,49 +1260,51 @@ function CoverView({
       <div className="cover-card-view cover-view-editorial">
         {renderInteractiveHero("cover-edit-left")}
         <div className="cover-edit-right">
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span className="cover-edit-tag">STORYBOARD</span>
-              <BrandLogoDisplay logo={client} logoImage={cover?.brandLogoImage} height={22} />
-            </div>
+          <div className="cover-edit-top">
+            <span className="cover-edit-tag">STORYBOARD</span>
+            <BrandLogoDisplay logo={client} logoImage={cover?.brandLogoImage} height={22} />
+          </div>
+          <div className="cover-edit-body">
+            <div className="cover-edit-accent" />
             <h1 className="cover-edit-title">
               <InlineCoverField value={title} placeholder="输入项目主标题" editable={editable} onChange={(v) => onChange?.({ title: v })} />
             </h1>
-            <p className="cover-edit-desc">
+            <p className="cover-edit-subtitle">
               <InlineCoverField value={subtitle} placeholder="输入副标题 / 创意标语" editable={editable} onChange={(v) => onChange?.({ subtitle: v })} />
             </p>
             {(description || editable) && (
-              <p className="cover-edit-desc" style={{ marginTop: 10 }}>
+              <p className="cover-edit-desc">
                 <InlineCoverField value={description} placeholder="点击添加项目简介或创意阐述（选填）" editable={editable} multiline onChange={(v) => onChange?.({ description: v })} />
               </p>
             )}
+            <div className="cover-edit-specs">
+              <span>{format}</span>
+              <span>{project.shots.length} 镜</span>
+              <span>{totalSec} 秒</span>
+            </div>
           </div>
           <div className="cover-edit-meta">
-            <div>
-              <div style={{ color: "#94a3b8", fontSize: 10 }}>
-                {editable || hasDop ? "DIRECTOR / D.O.P." : "DIRECTOR"}
-              </div>
-              <div>
-                <InlineCoverField value={director} placeholder="导演" editable={editable} onChange={(v) => onChange?.({ director: v })} />
-                {(editable || hasDop) && (
-                  <>
-                    {" / "}
-                    <InlineCoverField value={hasDop ? dop : ""} placeholder="摄影指导（选填）" editable={editable} onChange={(v) => onChange?.({ dop: v })} />
-                  </>
-                )}
-              </div>
+            <div className="cover-edit-meta-item">
+              <label>导演</label>
+              <span><InlineCoverField value={director} placeholder="导演" editable={editable} onChange={(v) => onChange?.({ director: v })} /></span>
             </div>
-            <div>
-              <div style={{ color: "#94a3b8", fontSize: 10 }}>CLIENT</div>
-              <div><InlineCoverField value={client} placeholder="品牌" editable={editable} onChange={(v) => onChange?.({ client: v })} /></div>
+            {(editable || hasDop) && (
+              <div className="cover-edit-meta-item">
+                <label>摄影指导</label>
+                <span><InlineCoverField value={hasDop ? dop : ""} placeholder="选填" editable={editable} onChange={(v) => onChange?.({ dop: v })} /></span>
+              </div>
+            )}
+            <div className="cover-edit-meta-item">
+              <label>品牌</label>
+              <span><InlineCoverField value={client} placeholder="品牌" editable={editable} onChange={(v) => onChange?.({ client: v })} /></span>
             </div>
-            <div>
-              <div style={{ color: "#94a3b8", fontSize: 10 }}>DATE / VER</div>
-              <div>
+            <div className="cover-edit-meta-item">
+              <label>日期与版本</label>
+              <span>
                 <InlineCoverField value={date} placeholder="日期" editable={editable} onChange={(v) => onChange?.({ date: v })} />
-                {" "}
+                {" · "}
                 <InlineCoverField value={version} placeholder="V1.0" editable={editable} onChange={(v) => onChange?.({ version: v })} />
-              </div>
+              </span>
             </div>
           </div>
         </div>
@@ -1410,6 +1412,29 @@ function formatProjectDate(isoStr?: string) {
   } catch {
     return "刚刚";
   }
+}
+
+function formatCoverDate(rawDate?: string, fallbackDue?: string, fallbackIso?: string) {
+  const clean = (rawDate || "").trim();
+  const legacyMatch = clean.match(/^(\d{2}-\d{2})\s+\d{2}:\d{2}$/);
+  if (legacyMatch) {
+    const d = fallbackIso ? new Date(fallbackIso) : null;
+    const baseYear = d && !isNaN(d.getTime()) ? d.getFullYear() : new Date().getFullYear();
+    return `${baseYear}-${legacyMatch[1]}`;
+  }
+  if (clean) return clean;
+  if (fallbackDue && /^\d{4}[-/]\d{2}[-/]\d{2}$/.test(fallbackDue.trim())) return fallbackDue.trim();
+  if (fallbackIso) {
+    const d = new Date(fallbackIso);
+    if (!isNaN(d.getTime())) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+  }
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
 export const standard7Columns: ColumnSetting[] = [
@@ -1543,7 +1568,7 @@ function CoverSettingsModal({
     director: "王文志",
     dop: "待定",
     producer: "MediaStory Studio",
-    date: project.createdAt ? formatProjectDate(project.createdAt).replace("创建 ", "") : "2026/12/03",
+    date: formatCoverDate(undefined, project.dueDate, project.createdAt),
     version: "V1.0",
     heroImage: project.shots.find((s) => s.image)?.image || fallbackImages[0],
   });
@@ -1614,78 +1639,85 @@ function CoverSettingsModal({
         </header>
 
         <div className="cover-simple-toolbar">
-          <div className="cover-simple-tpls">
-            {templates.map((tpl) => (
-              <button
-                key={tpl.key}
-                type="button"
-                className={`cover-simple-tpl-pill ${coverData.template === tpl.key ? "active" : ""}`}
-                onClick={() => setCoverData((p) => ({ ...p, template: tpl.key }))}
-              >
-                <span>{tpl.name}</span>
-                <em className={tpl.tag === "带图" ? "with-img" : "text-only"}>{tpl.tag}</em>
-              </button>
-            ))}
+          <div className="cover-toolbar-row">
+            <span className="cover-toolbar-label">版式</span>
+            <div className="cover-simple-tpls">
+              {templates.map((tpl) => (
+                <button
+                  key={tpl.key}
+                  type="button"
+                  className={`cover-simple-tpl-pill ${coverData.template === tpl.key ? "active" : ""}`}
+                  onClick={() => setCoverData((p) => ({ ...p, template: tpl.key }))}
+                >
+                  <span>{tpl.name}</span>
+                  <em className={tpl.tag === "带图" ? "with-img" : "text-only"}>{tpl.tag}</em>
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="cover-simple-brands">
-            <input
-              ref={brandLogoInputRef}
-              type="file"
-              accept="image/*"
-              style={{ display: "none" }}
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) handleBrandLogoFile(f);
-                e.target.value = "";
-              }}
-            />
-            <button
-              type="button"
-              className={`cover-brand-chip ${!coverData.brandLogoImage && (coverData.client || "").toLowerCase() === "ulefone" ? "selected" : ""}`}
-              onClick={() => setCoverData((p) => ({ ...p, client: "ulefone", brandLogoImage: undefined }))}
-            >
-              <img src="/brands/ulefone.png" alt="ulefone" style={{ height: 14 }} />
-            </button>
-            <button
-              type="button"
-              className={`cover-brand-chip ${!coverData.brandLogoImage && (coverData.client || "").toLowerCase() === "rugone" ? "selected" : ""}`}
-              onClick={() => setCoverData((p) => ({ ...p, client: "RugOne", brandLogoImage: undefined }))}
-            >
-              <img src="/brands/rugone.png" alt="RugOne" style={{ height: 14 }} />
-            </button>
-            <button
-              type="button"
-              className={`cover-brand-chip ${!coverData.brandLogoImage && (coverData.client || "").toLowerCase() === "mediastory" ? "selected" : ""}`}
-              onClick={() => setCoverData((p) => ({ ...p, client: "MediaStory", brandLogoImage: undefined }))}
-            >
-              MediaStory
-            </button>
-            <input
-              type="text"
-              className="cover-brand-name-input"
-              placeholder="输入品牌名称…"
-              value={coverData.client || ""}
-              onChange={(e) => setCoverData((p) => ({ ...p, client: e.target.value }))}
-            />
-            <button
-              type="button"
-              className={`cover-brand-chip upload-logo-chip ${coverData.brandLogoImage ? "selected" : ""}`}
-              onClick={() => brandLogoInputRef.current?.click()}
-              title="上传自定义品牌 LOGO 图片"
-            >
-              <UploadSimple size={13} weight="bold" />
-              <span>{coverData.brandLogoImage ? "更换LOGO" : "上传LOGO"}</span>
-            </button>
-            {coverData.brandLogoImage && (
+          <div className="cover-toolbar-row">
+            <span className="cover-toolbar-label">品牌</span>
+            <div className="cover-simple-brands">
+              <input
+                ref={brandLogoInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: "none" }}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleBrandLogoFile(f);
+                  e.target.value = "";
+                }}
+              />
               <button
                 type="button"
-                className="cover-brand-clear"
-                onClick={() => setCoverData((p) => ({ ...p, brandLogoImage: undefined }))}
-                title="清除已上传LOGO"
+                className={`cover-brand-chip ${!coverData.brandLogoImage && (coverData.client || "").toLowerCase() === "ulefone" ? "selected" : ""}`}
+                onClick={() => setCoverData((p) => ({ ...p, client: "ulefone", brandLogoImage: undefined }))}
               >
-                <X size={12} weight="bold" />
+                <img src="/brands/ulefone.png" alt="ulefone" style={{ height: 14 }} />
               </button>
-            )}
+              <button
+                type="button"
+                className={`cover-brand-chip ${!coverData.brandLogoImage && (coverData.client || "").toLowerCase() === "rugone" ? "selected" : ""}`}
+                onClick={() => setCoverData((p) => ({ ...p, client: "RugOne", brandLogoImage: undefined }))}
+              >
+                <img src="/brands/rugone.png" alt="RugOne" style={{ height: 14 }} />
+              </button>
+              <button
+                type="button"
+                className={`cover-brand-chip ${!coverData.brandLogoImage && (coverData.client || "").toLowerCase() === "mediastory" ? "selected" : ""}`}
+                onClick={() => setCoverData((p) => ({ ...p, client: "MediaStory", brandLogoImage: undefined }))}
+              >
+                MediaStory
+              </button>
+              <span className="cover-toolbar-divider" />
+              <input
+                type="text"
+                className="cover-brand-name-input"
+                placeholder="输入品牌名称…"
+                value={coverData.client || ""}
+                onChange={(e) => setCoverData((p) => ({ ...p, client: e.target.value }))}
+              />
+              <button
+                type="button"
+                className={`cover-brand-chip upload-logo-chip ${coverData.brandLogoImage ? "selected" : ""}`}
+                onClick={() => brandLogoInputRef.current?.click()}
+                title="上传自定义品牌 LOGO 图片"
+              >
+                <UploadSimple size={13} weight="bold" />
+                <span>{coverData.brandLogoImage ? "更换LOGO" : "上传LOGO"}</span>
+              </button>
+              {coverData.brandLogoImage && (
+                <button
+                  type="button"
+                  className="cover-brand-clear"
+                  onClick={() => setCoverData((p) => ({ ...p, brandLogoImage: undefined }))}
+                  title="清除已上传LOGO"
+                >
+                  <X size={12} weight="bold" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
 

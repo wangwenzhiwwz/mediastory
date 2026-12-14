@@ -26,7 +26,7 @@ type ExportShot = {
 
 type ExportCover = {
   enabled: boolean;
-  template?: "commercial" | "cinematic" | "classic" | "editorial";
+  template?: "commercial" | "cinematic" | "typographic" | "classic" | "editorial";
   title?: string;
   subtitle?: string;
   client?: string;
@@ -36,6 +36,7 @@ type ExportCover = {
   date?: string;
   version?: string;
   heroImage?: string;
+  brandLogoImage?: string;
   description?: string;
 };
 
@@ -134,6 +135,31 @@ function buildOrderedPlanGroups(
     if (selectedSet) return selectedSet.has(scene);
     return items.length > 0 || scene !== "未规划镜头";
   });
+}
+
+async function rawImageBuffer(source?: string): Promise<Buffer | null> {
+  if (!source) return null;
+  try {
+    let original: Buffer | null = null;
+    if (source.startsWith("data:")) {
+      if (source.startsWith("data:image/svg")) return null;
+      const comma = source.indexOf(",");
+      original = comma >= 0 ? Buffer.from(source.slice(comma + 1), "base64") : null;
+    } else if (source.startsWith("/api/media/")) {
+      original = await readMediaFileBuffer(source);
+    } else {
+      const response = await fetch(source, { signal: AbortSignal.timeout(10_000) });
+      if (!response.ok) return null;
+      const type = response.headers.get("content-type") || "";
+      if (!type.startsWith("image/")) return null;
+      const bytes = await response.arrayBuffer();
+      original = bytes.byteLength <= 8_000_000 ? Buffer.from(bytes) : null;
+    }
+    if (!original) return null;
+    return await sharp(original).rotate().png().toBuffer();
+  } catch {
+    return null;
+  }
 }
 
 async function imageBuffer(source?: string, ratio = 16 / 9, fitMode: "cover" | "contain" = "cover") {
@@ -326,30 +352,46 @@ async function makePdf(project: ExportProject, exportType = "分镜", options?: 
   const headers = resolvedCols.map((c) => c.label);
 
   
+function formatExportCoverDate(rawDate?: string, fallbackDue?: string) {
+  const clean = (rawDate || "").trim();
+  const legacyMatch = clean.match(/^(\d{2}-\d{2})\s+\d{2}:\d{2}$/);
+  if (legacyMatch) return `${new Date().getFullYear()}-${legacyMatch[1]}`;
+  if (clean) return clean;
+  if (fallbackDue && fallbackDue.trim()) return fallbackDue.trim();
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, heroBuffer: Buffer | null) {
   doc.addPage();
   const cover = project.cover;
   const t = cover?.template || "commercial";
   const title = cover?.title || project.name || "未命名脚本";
   const subtitle = cover?.subtitle || "短视频与广告创意脚本 · 分镜故事板";
+  const description = (cover?.description || "").trim();
   const client = cover?.client || project.client || "ulefone";
   const director = cover?.director || "王文志";
   const dop = (cover?.dop || "").trim();
   const hasDop = Boolean(dop && dop !== "待定");
   const producer = cover?.producer || "MediaStory Studio";
-  const date = cover?.date || (project.dueDate || "2026/11/28");
+  const date = formatExportCoverDate(cover?.date, project.dueDate);
   const version = cover?.version || "V1.0";
+  const totalSec = project.shots.reduce((sum, s) => sum + Number(s.duration || 0), 0);
   const ulefonePath = path.join(process.cwd(), "public", "brands", "ulefone.png");
   const rugonePath = path.join(process.cwd(), "public", "brands", "rugone.png");
+  const customBrandBuf = cover?.brandLogoImage ? await rawImageBuffer(cover.brandLogoImage) : null;
 
-  const drawBrand = (x: number, y: number, w: number, h: number) => {
+  const drawBrand = (x: number, y: number, w: number, h: number, align: "left" | "right" = "left") => {
     const norm = (client || "").toLowerCase().trim();
-    if (norm === "ulefone" && fs.existsSync(ulefonePath)) {
-      doc.image(ulefonePath, x, y, { fit: [w, h] });
+    const imgOpts = align === "right" ? { fit: [w, h] as [number, number], align: "right" as const } : { fit: [w, h] as [number, number] };
+    if (customBrandBuf) {
+      doc.image(customBrandBuf, x, y, imgOpts);
+    } else if (norm === "ulefone" && fs.existsSync(ulefonePath)) {
+      doc.image(ulefonePath, x, y, imgOpts);
     } else if (norm === "rugone" && fs.existsSync(rugonePath)) {
-      doc.image(rugonePath, x, y, { fit: [w, h] });
+      doc.image(rugonePath, x, y, imgOpts);
     } else {
-      doc.font(fontPath).fillColor("#F3A600").fontSize(Math.round(h * 0.8)).text(client, x, y);
+      doc.font(fontPath).fillColor("#F3A600").fontSize(Math.round(h * 0.8)).text(client, x, y, { width: w, align });
     }
   };
 
@@ -399,23 +441,51 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
 
   if (t === "editorial") {
     doc.rect(0, 0, pageWidth, pageHeight).fill("#FFFFFF");
-    drawBrand(44, 36, 120, 26);
-    doc.font(fontPath).fillColor("#64748B").fontSize(9.5).text("EDITORIAL SCRIPT COVER", pageWidth - 240, 42, { width: 196, align: "right" });
-    doc.rect(44, 78, pageWidth - 88, 1.5).fill("#0F172A");
-    doc.font(fontPath).fillColor("#0F172A").fontSize(32).text(title, 44, pageHeight * 0.34, { width: pageWidth - 88 });
-    doc.fillColor("#64748B").fontSize(14).text(subtitle, 44, pageHeight * 0.34 + 50, { width: pageWidth - 88 });
-    doc.rect(44, pageHeight - 115, pageWidth - 88, 1).fill("#E2E8F0");
+    const padX = 40;
+    const padY = 36;
+    const gap = 36;
+    const leftW = Math.round((pageWidth - padX * 2 - gap) * 0.44);
+    const leftH = pageHeight - padY * 2;
+    const rightX = padX + leftW + gap;
+    const rightW = pageWidth - padX - rightX;
+
+    doc.roundedRect(padX, padY, leftW, leftH, 10).fillAndStroke("#F8FAFC", "#E2E8F0");
+    if (heroBuffer) {
+      doc.save();
+      doc.roundedRect(padX, padY, leftW, leftH, 10).clip();
+      doc.image(heroBuffer, padX, padY, { width: leftW, height: leftH, fit: [leftW, leftH], align: "center", valign: "center" });
+      doc.restore();
+    }
+
+    doc.roundedRect(rightX, padY + 2, 74, 18, 9).fill("#FEF3C7");
+    doc.font(fontPath).fillColor("#B45309").fontSize(8.5).text("STORYBOARD", rightX, padY + 6, { width: 74, align: "center" });
+    drawBrand(rightX + rightW - 110, padY, 110, 22, "right");
+    doc.rect(rightX, padY + 34, rightW, 0.75).fill("#F1F5F9");
+
+    const centerY = Math.round(pageHeight * 0.36);
+    doc.roundedRect(rightX, centerY - 16, 36, 3.5, 1.75).fill("#FFBE18");
+    doc.font(fontPath).fillColor("#0F172A").fontSize(28).text(title, rightX, centerY, { width: rightW });
+    const titleH = doc.heightOfString(title, { width: rightW });
+    doc.fillColor("#475569").fontSize(13).text(subtitle, rightX, centerY + titleH + 10, { width: rightW });
+    let afterY = centerY + titleH + 10 + doc.heightOfString(subtitle, { width: rightW });
+    if (description) {
+      doc.fillColor("#94A3B8").fontSize(11).text(description, rightX, afterY + 10, { width: rightW });
+      afterY += 10 + doc.heightOfString(description, { width: rightW });
+    }
+    doc.fillColor("#64748B").fontSize(10).text(`${project.format || "16:9"}   ·   ${project.shots.length} 镜   ·   ${totalSec} 秒`, rightX, afterY + 16, { width: rightW });
+
+    doc.rect(rightX, pageHeight - padY - 50, rightW, 1).fill("#E2E8F0");
     const eMeta = [
-      { label: "客户 / 品牌", val: client },
       { label: "导演", val: director },
       ...(hasDop ? [{ label: "摄影指导", val: dop }] : []),
+      { label: "品牌", val: client },
       { label: "日期与版本", val: `${date} · ${version}` },
     ];
-    const colW = (pageWidth - 88) / eMeta.length;
+    const colW = rightW / eMeta.length;
     eMeta.forEach((m, idx) => {
-      const x = 44 + idx * colW;
-      doc.font(fontPath).fillColor("#94A3B8").fontSize(9).text(m.label, x, pageHeight - 96);
-      doc.fillColor("#1E293B").fontSize(12).text(m.val, x, pageHeight - 78);
+      const x = rightX + idx * colW;
+      doc.font(fontPath).fillColor("#94A3B8").fontSize(8.5).text(m.label, x, pageHeight - padY - 38);
+      doc.fillColor("#0F172A").fontSize(10.5).text(m.val, x, pageHeight - padY - 22, { width: colW - 8 });
     });
     return;
   }
@@ -613,7 +683,10 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
 
   if (project.cover?.enabled) {
     let heroImgBuf = images[0] || null;
-    if (project.cover.heroImage && project.cover.heroImage !== project.shots[0]?.image) {
+    if (project.cover.template === "editorial") {
+      const editorialSrc = project.cover.heroImage || project.shots[0]?.image;
+      heroImgBuf = (editorialSrc ? await rawImageBuffer(editorialSrc) : null) || heroImgBuf;
+    } else if (project.cover.heroImage && project.cover.heroImage !== project.shots[0]?.image) {
       heroImgBuf = (await imageBuffer(project.cover.heroImage)) || heroImgBuf;
     }
     await drawCoverPage(doc, project, heroImgBuf);
