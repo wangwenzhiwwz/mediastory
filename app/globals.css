@@ -4205,22 +4205,6 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   color: #ef4444;
   box-shadow: 0 0 0 5px rgba(239, 68, 68, 0.18), 0 12px 28px rgba(239, 68, 68, 0.22);
 }
-.floating-trash-badge {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: #ef4444;
-  color: #ffffff;
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 18px;
-  text-align: center;
-  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.35);
-}
 .floating-trash-label {
   font-size: 12px;
   font-weight: 500;

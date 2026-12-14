@@ -5840,9 +5840,6 @@ export default function Home() {
       >
         <span className="floating-trash-circle">
           <Trash size={22} weight="regular" />
-          {(workspace.trash?.length || 0) > 0 && (
-            <span className="floating-trash-badge">{workspace.trash!.length}</span>
-          )}
         </span>
         <span className="floating-trash-label">回收站</span>
       </button>
@@ -6416,36 +6413,6 @@ export default function Home() {
         </div>
       )}
       {renderTemplateModals()}
-      <button
-        type="button"
-        className={`floating-trash-btn ${trashDropActive ? "is-drop-target" : ""}`}
-        onClick={() => setShowTrashModal(true)}
-        onDragOver={(e) => {
-          if (draggingProjectId || e.dataTransfer.types.includes("application/x-project-id")) {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = "move";
-            setTrashDropActive(true);
-          }
-        }}
-        onDragLeave={() => setTrashDropActive(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setTrashDropActive(false);
-          const droppedId = draggingProjectId || e.dataTransfer.getData("application/x-project-id");
-          setDraggingProjectId(null);
-          setDropGroupId(null);
-          if (droppedId) deleteProject(droppedId);
-        }}
-        title="回收站"
-      >
-        <span className="floating-trash-circle">
-          <Trash size={22} weight="regular" />
-          {(workspace.trash?.length || 0) > 0 && (
-            <span className="floating-trash-badge">{workspace.trash!.length}</span>
-          )}
-        </span>
-        <span className="floating-trash-label">回收站</span>
-      </button>
     </main>
   );
 
