@@ -4158,6 +4158,278 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 }
 
 /* =========================================================
+   Floating Bottom-Right Recycle Bin & Modal
+   ========================================================= */
+.floating-trash-btn {
+  position: fixed;
+  right: 28px;
+  bottom: 24px;
+  z-index: 40;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.floating-trash-circle {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
+  color: #1e293b;
+  display: grid;
+  place-items: center;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+.floating-trash-btn:hover .floating-trash-circle {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16), 0 3px 8px rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+.floating-trash-btn:active .floating-trash-circle {
+  transform: scale(0.95);
+}
+.floating-trash-btn.is-drop-target .floating-trash-circle {
+  transform: scale(1.1);
+  background: #fef2f2;
+  border-color: #ef4444;
+  color: #ef4444;
+  box-shadow: 0 0 0 5px rgba(239, 68, 68, 0.18), 0 12px 28px rgba(239, 68, 68, 0.22);
+}
+.floating-trash-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.35);
+}
+.floating-trash-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #475569;
+  line-height: 1.2;
+  user-select: none;
+}
+.floating-trash-btn.is-drop-target .floating-trash-label {
+  color: #dc2626;
+  font-weight: 600;
+}
+
+.trash-modal-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(640px, 84vh);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: 18px;
+  box-shadow: 0 28px 64px rgba(15, 23, 42, 0.22), 0 4px 16px rgba(15, 23, 42, 0.08);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: modalScaleUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.trash-modal-header {
+  padding: 18px 20px;
+  border-bottom: 1px solid #eef2f6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.trash-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.trash-modal-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.trash-modal-title-wrap h2 {
+  margin: 0 0 2px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.trash-modal-title-wrap p {
+  margin: 0;
+  font-size: 12px;
+  color: #64748b;
+}
+.trash-modal-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.trash-empty-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(239, 68, 68, 0.24);
+  background: rgba(239, 68, 68, 0.08);
+  color: #dc2626;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.trash-empty-btn:hover {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.4);
+}
+.trash-modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px 20px;
+}
+.trash-empty-state {
+  padding: 46px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  color: #94a3b8;
+}
+.trash-empty-state b {
+  margin-top: 4px;
+  font-size: 14.5px;
+  color: #475569;
+}
+.trash-empty-state span {
+  font-size: 12.5px;
+  max-width: 320px;
+  line-height: 1.5;
+}
+.trash-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.trash-item-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #eef2f6;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.trash-item-row:hover {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+}
+.trash-item-thumb {
+  width: 64px;
+  height: 44px;
+  border-radius: 8px;
+  background: #fef3c7;
+  color: #d97706;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.trash-item-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.trash-item-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.trash-item-info strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trash-item-info small {
+  font-size: 11.5px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trash-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.trash-restore-btn {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.trash-restore-btn:hover {
+  background: #fef3c7;
+  border-color: #fbbf24;
+  color: #92400e;
+}
+.trash-delete-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.trash-delete-btn:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
+}
+
+/* =========================================================
    Apple-style Frosted Glass Dropdown (AppleSelect)
    ========================================================= */
 .apple-select-wrap {
@@ -7156,6 +7428,10 @@ body.is-dragging-plan-col * {
   }
 
   /* Homepage Main, Breadcrumb & 2-Column Grid */
+  .floating-trash-btn {
+    right: 16px !important;
+    bottom: calc(74px + env(safe-area-inset-bottom)) !important;
+  }
   .projects-main {
     padding: 18px 14px calc(86px + env(safe-area-inset-bottom)) !important;
   }
@@ -9517,6 +9793,67 @@ select option {
   }
   .sb-aspect-card.active,
   .sb-submenu-card button.active {
+    background: rgba(245, 158, 11, 0.2) !important;
+    border-color: #f59e0b !important;
+    color: #fcd34d !important;
+  }
+  .floating-trash-circle {
+    background: rgba(24, 30, 40, 0.92) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #e2e8f0 !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+  }
+  .floating-trash-btn:hover .floating-trash-circle {
+    background: #1f2735 !important;
+    border-color: rgba(255, 255, 255, 0.2) !important;
+  }
+  .floating-trash-label {
+    color: #94a3b8 !important;
+  }
+  .floating-trash-btn.is-drop-target .floating-trash-circle {
+    background: rgba(239, 68, 68, 0.18) !important;
+    border-color: #f87171 !important;
+    color: #f87171 !important;
+  }
+  .trash-modal-dialog {
+    background: rgba(21, 27, 35, 0.94) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #f1f5f9 !important;
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65) !important;
+  }
+  .trash-modal-header {
+    border-bottom-color: #26303f !important;
+  }
+  .trash-modal-title-wrap h2,
+  .trash-item-info strong {
+    color: #f8fafc !important;
+  }
+  .trash-modal-title-wrap p,
+  .trash-item-info small,
+  .trash-empty-state {
+    color: #94a3b8 !important;
+  }
+  .trash-empty-state b {
+    color: #cbd5e1 !important;
+  }
+  .trash-item-row {
+    background: #1c232d !important;
+    border-color: #2a3444 !important;
+  }
+  .trash-item-row:hover {
+    background: #232c38 !important;
+    border-color: #364256 !important;
+  }
+  .trash-item-thumb {
+    background: #3d3118 !important;
+    color: #f59e0b !important;
+  }
+  .trash-restore-btn {
+    background: #151b23 !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+  }
+  .trash-restore-btn:hover {
     background: rgba(245, 158, 11, 0.2) !important;
     border-color: #f59e0b !important;
     color: #fcd34d !important;

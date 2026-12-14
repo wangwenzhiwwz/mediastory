@@ -102,12 +102,14 @@ type Notice = {
   planSchedules?: NoticePlanSchedule[];
   otherSchedules?: NoticeOtherSchedule[];
 };
+type TrashedProject = Project & { deletedAt?: string };
 type Workspace = {
   projects: Project[];
   activeProjectId: string;
   updatedAt?: string;
   columnTemplates?: ColumnTemplate[];
   groups?: ProjectGroup[];
+  trash?: TrashedProject[];
 };
 
 const emptyWorkspace: Workspace = { projects: [], activeProjectId: "" };
@@ -2373,6 +2375,8 @@ export default function Home() {
   const [showCopyMenu, setShowCopyMenu] = useState(false);
   const [showCopyTargetList, setShowCopyTargetList] = useState(false);
   const [showMovePositionModal, setShowMovePositionModal] = useState(false);
+  const [showTrashModal, setShowTrashModal] = useState(false);
+  const [trashDropActive, setTrashDropActive] = useState(false);
   const [moveTargetPosition, setMoveTargetPosition] = useState("1");
   const [showBatchShotsFillModal, setShowBatchShotsFillModal] = useState(false);
   const [batchFillShotSize, setBatchFillShotSize] = useState("");
@@ -4033,19 +4037,65 @@ export default function Home() {
   }
 
   function deleteProject(id: string) {
+    const target = workspace.projects.find((p) => p.id === id);
+    if (!target) return;
     setConfirmDialog({
       title: "移入回收站",
-      message: "确定将这个项目移入回收站吗？",
+      message: `确定将项目“${target.name}”移入回收站吗？`,
       confirmLabel: "移入回收站",
       danger: true,
       onConfirm: () => {
         const projectsLeft = workspace.projects.filter((p) => p.id !== id);
-        void persist({ ...workspace, projects: projectsLeft, activeProjectId: projectsLeft[0]?.id || "" });
+        const trashedItem: TrashedProject = { ...target, deletedAt: new Date().toISOString() };
+        const nextTrash = [trashedItem, ...(workspace.trash || []).filter((t) => t.id !== id)];
+        void persist({ ...workspace, projects: projectsLeft, trash: nextTrash, activeProjectId: projectsLeft[0]?.id || "" });
         setProjectMenu(null);
+        setToast(`已将“${target.name}”移入回收站`);
         if (project?.id === id) {
           setScreen("projects");
           syncRouteState("projects", undefined, undefined, "replace");
         }
+      },
+    });
+  }
+
+  function restoreTrashedProject(id: string) {
+    const target = (workspace.trash || []).find((p) => p.id === id);
+    if (!target) return;
+    const { deletedAt: _deletedAt, ...restoredBase } = target;
+    void _deletedAt;
+    const groupStillExists = Boolean(restoredBase.groupId && (workspace.groups || []).some((g) => g.id === restoredBase.groupId));
+    const restored: Project = { ...restoredBase, groupId: groupStillExists ? restoredBase.groupId : undefined };
+    const nextTrash = (workspace.trash || []).filter((p) => p.id !== id);
+    void persist({ ...workspace, projects: [restored, ...workspace.projects], trash: nextTrash });
+    setToast(`已恢复项目“${target.name}”`);
+  }
+
+  function permanentlyDeleteTrashedProject(item: TrashedProject) {
+    setConfirmDialog({
+      title: "彻底删除项目",
+      message: `确定彻底删除项目“${item.name}”吗？删除后将无法恢复。`,
+      confirmLabel: "彻底删除",
+      danger: true,
+      onConfirm: () => {
+        const nextTrash = (workspace.trash || []).filter((p) => p.id !== item.id);
+        void persist({ ...workspace, trash: nextTrash });
+        setToast(`已彻底删除“${item.name}”`);
+      },
+    });
+  }
+
+  function emptyTrash() {
+    const list = workspace.trash || [];
+    if (!list.length) return;
+    setConfirmDialog({
+      title: "清空回收站",
+      message: `确定彻底删除回收站中的全部 ${list.length} 个项目吗？此操作不可撤销。`,
+      confirmLabel: "清空回收站",
+      danger: true,
+      onConfirm: () => {
+        void persist({ ...workspace, trash: [] });
+        setToast("已清空回收站");
       },
     });
   }
@@ -5038,6 +5088,129 @@ export default function Home() {
           </section>
         </div>
       )}
+
+      {showTrashModal && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setShowTrashModal(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setShowTrashModal(false);
+          }}
+        >
+          <section className="trash-modal-dialog" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <header className="trash-modal-header">
+              <div className="trash-modal-title-wrap">
+                <div className="trash-modal-icon">
+                  <Trash size={18} weight="bold" />
+                </div>
+                <div>
+                  <h2>回收站</h2>
+                  <p>{(workspace.trash?.length || 0) > 0 ? `共 ${workspace.trash!.length} 个已删除项目` : "删除的项目将暂时保存在这里"}</p>
+                </div>
+              </div>
+              <div className="trash-modal-head-actions">
+                {(workspace.trash?.length || 0) > 0 && (
+                  <button type="button" className="trash-empty-btn" onClick={emptyTrash}>
+                    清空回收站
+                  </button>
+                )}
+                <button type="button" className="modal-close-btn" onClick={() => setShowTrashModal(false)} title="关闭">
+                  <X size={18} />
+                </button>
+              </div>
+            </header>
+            <div className="trash-modal-body">
+              {!(workspace.trash && workspace.trash.length > 0) ? (
+                <div className="trash-empty-state">
+                  <Trash size={34} weight="regular" />
+                  <b>回收站为空</b>
+                  <span>点击项目菜单“移入回收站”或将项目拖到右下角回收站图标即可暂存</span>
+                </div>
+              ) : (
+                <div className="trash-list">
+                  {workspace.trash.map((item) => {
+                    const thumb = item.cover?.heroImage || item.shots?.find((s) => s.image)?.image || "";
+                    return (
+                      <div className="trash-item-row" key={item.id}>
+                        <div className="trash-item-thumb">
+                          {thumb ? (
+                            <img src={thumbSrc(thumb, 360)} alt="" loading="lazy" decoding="async" />
+                          ) : (
+                            <FilmSlate size={20} weight="fill" />
+                          )}
+                        </div>
+                        <div className="trash-item-info">
+                          <strong>{item.name}</strong>
+                          <small>
+                            {(item.shots || []).length} 个镜头
+                            {item.format ? ` · ${item.format}` : ""}
+                            {item.deletedAt ? ` · 删除于 ${formatProjectDate(item.deletedAt)}` : ""}
+                          </small>
+                        </div>
+                        <div className="trash-item-actions">
+                          <button type="button" className="trash-restore-btn" onClick={() => restoreTrashedProject(item.id)}>
+                            <ArrowCounterClockwise size={14} weight="bold" /> 恢复
+                          </button>
+                          <button
+                            type="button"
+                            className="trash-delete-btn"
+                            title="彻底删除"
+                            onClick={() => permanentlyDeleteTrashedProject(item)}
+                          >
+                            <Trash size={15} weight="bold" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {confirmDialog && (
+        <div
+          className="modal-backdrop app-confirm-backdrop"
+          onClick={() => setConfirmDialog(null)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setConfirmDialog(null);
+          }}
+        >
+          <section className="modal-card app-confirm-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <div className="app-confirm-head">
+              <div className={`app-confirm-icon ${confirmDialog.danger ? "is-danger" : ""}`}>
+                {confirmDialog.danger ? <Trash size={18} weight="bold" /> : <Bell size={18} weight="bold" />}
+              </div>
+              <div className="app-confirm-text">
+                <h3>{confirmDialog.title}</h3>
+                <p>{confirmDialog.message}</p>
+              </div>
+            </div>
+            <div className="app-confirm-actions">
+              {!confirmDialog.alertOnly && (
+                <button type="button" className="pill-button" onClick={() => setConfirmDialog(null)}>
+                  {confirmDialog.cancelLabel || "取消"}
+                </button>
+              )}
+              <button
+                type="button"
+                autoFocus
+                className={confirmDialog.danger ? "app-confirm-danger-btn" : "yellow-btn"}
+                onClick={() => {
+                  const action = confirmDialog.onConfirm;
+                  setConfirmDialog(null);
+                  action?.();
+                }}
+              >
+                {confirmDialog.confirmLabel || "确定"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+      {toast && <div className="toast"><Check /> {toast}</div>}
     </>
   );
 
@@ -5643,6 +5816,36 @@ export default function Home() {
         }}
       />
       {renderTemplateModals()}
+      <button
+        type="button"
+        className={`floating-trash-btn ${trashDropActive ? "is-drop-target" : ""}`}
+        onClick={() => setShowTrashModal(true)}
+        onDragOver={(e) => {
+          if (draggingProjectId || e.dataTransfer.types.includes("application/x-project-id")) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+            setTrashDropActive(true);
+          }
+        }}
+        onDragLeave={() => setTrashDropActive(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setTrashDropActive(false);
+          const droppedId = draggingProjectId || e.dataTransfer.getData("application/x-project-id");
+          setDraggingProjectId(null);
+          setDropGroupId(null);
+          if (droppedId) deleteProject(droppedId);
+        }}
+        title="回收站"
+      >
+        <span className="floating-trash-circle">
+          <Trash size={22} weight="regular" />
+          {(workspace.trash?.length || 0) > 0 && (
+            <span className="floating-trash-badge">{workspace.trash!.length}</span>
+          )}
+        </span>
+        <span className="floating-trash-label">回收站</span>
+      </button>
     </main>
   );
 
@@ -6213,6 +6416,36 @@ export default function Home() {
         </div>
       )}
       {renderTemplateModals()}
+      <button
+        type="button"
+        className={`floating-trash-btn ${trashDropActive ? "is-drop-target" : ""}`}
+        onClick={() => setShowTrashModal(true)}
+        onDragOver={(e) => {
+          if (draggingProjectId || e.dataTransfer.types.includes("application/x-project-id")) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+            setTrashDropActive(true);
+          }
+        }}
+        onDragLeave={() => setTrashDropActive(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setTrashDropActive(false);
+          const droppedId = draggingProjectId || e.dataTransfer.getData("application/x-project-id");
+          setDraggingProjectId(null);
+          setDropGroupId(null);
+          if (droppedId) deleteProject(droppedId);
+        }}
+        title="回收站"
+      >
+        <span className="floating-trash-circle">
+          <Trash size={22} weight="regular" />
+          {(workspace.trash?.length || 0) > 0 && (
+            <span className="floating-trash-badge">{workspace.trash!.length}</span>
+          )}
+        </span>
+        <span className="floating-trash-label">回收站</span>
+      </button>
     </main>
   );
 
@@ -9153,47 +9386,6 @@ export default function Home() {
           if (files?.length) void handleFileImport(files, "current");
         }}
       />
-      {confirmDialog && (
-        <div
-          className="modal-backdrop app-confirm-backdrop"
-          onClick={() => setConfirmDialog(null)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setConfirmDialog(null);
-          }}
-        >
-          <section className="modal-card app-confirm-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-            <div className="app-confirm-head">
-              <div className={`app-confirm-icon ${confirmDialog.danger ? "is-danger" : ""}`}>
-                {confirmDialog.danger ? <Trash size={18} weight="bold" /> : <Bell size={18} weight="bold" />}
-              </div>
-              <div className="app-confirm-text">
-                <h3>{confirmDialog.title}</h3>
-                <p>{confirmDialog.message}</p>
-              </div>
-            </div>
-            <div className="app-confirm-actions">
-              {!confirmDialog.alertOnly && (
-                <button type="button" className="pill-button" onClick={() => setConfirmDialog(null)}>
-                  {confirmDialog.cancelLabel || "取消"}
-                </button>
-              )}
-              <button
-                type="button"
-                autoFocus
-                className={confirmDialog.danger ? "app-confirm-danger-btn" : "yellow-btn"}
-                onClick={() => {
-                  const action = confirmDialog.onConfirm;
-                  setConfirmDialog(null);
-                  action?.();
-                }}
-              >
-                {confirmDialog.confirmLabel || "确定"}
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
-      {toast && <div className="toast"><Check /> {toast}</div>}
     </main>
   );
 }

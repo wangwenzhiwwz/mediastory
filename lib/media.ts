@@ -123,54 +123,57 @@ export async function externalizeWorkspaceMedia(payload: any): Promise<{
   }
 
   let changed = false;
-  for (const project of payload.projects) {
-    if (!project || typeof project !== "object") continue;
-    const projectId = String(project.id || "");
+  const projectLists = [payload.projects, Array.isArray(payload.trash) ? payload.trash : []];
+  for (const list of projectLists) {
+    for (const project of list) {
+      if (!project || typeof project !== "object") continue;
+      const projectId = String(project.id || "");
 
-    if (project.cover && typeof project.cover === "object") {
-      if (typeof project.cover.heroImage === "string" && project.cover.heroImage.startsWith("data:image/")) {
-        const origLen = project.cover.heroImage.length;
-        const url = await persistDataUrlToMedia(project.cover.heroImage);
-        if (url) {
-          project.cover.heroImage = url;
-          changed = true;
-          replaced.push({ projectId, field: "cover.heroImage", len: origLen, url });
-        }
-      }
-      if (typeof project.cover.brandLogoImage === "string" && project.cover.brandLogoImage.startsWith("data:image/")) {
-        const origLen = project.cover.brandLogoImage.length;
-        const url = await persistDataUrlToMedia(project.cover.brandLogoImage);
-        if (url) {
-          project.cover.brandLogoImage = url;
-          changed = true;
-          replaced.push({ projectId, field: "cover.brandLogoImage", len: origLen, url });
-        }
-      }
-    }
-
-    if (Array.isArray(project.shots)) {
-      for (const shot of project.shots) {
-        if (!shot || typeof shot !== "object") continue;
-        const shotId = String(shot.id || "");
-        if (typeof shot.image === "string" && shot.image.startsWith("data:image/")) {
-          const origLen = shot.image.length;
-          const url = await persistDataUrlToMedia(shot.image);
+      if (project.cover && typeof project.cover === "object") {
+        if (typeof project.cover.heroImage === "string" && project.cover.heroImage.startsWith("data:image/")) {
+          const origLen = project.cover.heroImage.length;
+          const url = await persistDataUrlToMedia(project.cover.heroImage);
           if (url) {
-            shot.image = url;
+            project.cover.heroImage = url;
             changed = true;
-            replaced.push({ projectId, shotId, field: "shot.image", len: origLen, url });
+            replaced.push({ projectId, field: "cover.heroImage", len: origLen, url });
           }
         }
-        if (Array.isArray(shot.images)) {
-          for (let i = 0; i < shot.images.length; i++) {
-            const img = shot.images[i];
-            if (typeof img === "string" && img.startsWith("data:image/")) {
-              const origLen = img.length;
-              const url = await persistDataUrlToMedia(img);
-              if (url) {
-                shot.images[i] = url;
-                changed = true;
-                replaced.push({ projectId, shotId, field: "shot.images", index: i, len: origLen, url });
+        if (typeof project.cover.brandLogoImage === "string" && project.cover.brandLogoImage.startsWith("data:image/")) {
+          const origLen = project.cover.brandLogoImage.length;
+          const url = await persistDataUrlToMedia(project.cover.brandLogoImage);
+          if (url) {
+            project.cover.brandLogoImage = url;
+            changed = true;
+            replaced.push({ projectId, field: "cover.brandLogoImage", len: origLen, url });
+          }
+        }
+      }
+
+      if (Array.isArray(project.shots)) {
+        for (const shot of project.shots) {
+          if (!shot || typeof shot !== "object") continue;
+          const shotId = String(shot.id || "");
+          if (typeof shot.image === "string" && shot.image.startsWith("data:image/")) {
+            const origLen = shot.image.length;
+            const url = await persistDataUrlToMedia(shot.image);
+            if (url) {
+              shot.image = url;
+              changed = true;
+              replaced.push({ projectId, shotId, field: "shot.image", len: origLen, url });
+            }
+          }
+          if (Array.isArray(shot.images)) {
+            for (let i = 0; i < shot.images.length; i++) {
+              const img = shot.images[i];
+              if (typeof img === "string" && img.startsWith("data:image/")) {
+                const origLen = img.length;
+                const url = await persistDataUrlToMedia(img);
+                if (url) {
+                  shot.images[i] = url;
+                  changed = true;
+                  replaced.push({ projectId, shotId, field: "shot.images", index: i, len: origLen, url });
+                }
               }
             }
           }
