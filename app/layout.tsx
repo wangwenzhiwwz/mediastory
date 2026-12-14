@@ -27,6 +27,15 @@ export const metadata: Metadata = {
   },
 };
 
+const bootPrefetchScript = `(function(){try{var k=localStorage.getItem("mediastory-key")||sessionStorage.getItem("mediastory-key")||"";if(!k&&document.cookie){var m=document.cookie.match(/(?:^|;\\s*)mediastory-key=([^;]+)/);if(m)k=decodeURIComponent(m[1]);}if(!k)return;var v=localStorage.getItem("mediastory-ws-version")||"";var h={"x-access-key":k};if(v)h["x-workspace-version"]=v;window.__MS_BOOT_KEY__=k;window.__MS_BOOT_VER__=v;window.__MS_BOOT_FETCH__=fetch("/api/workspace",{headers:h}).then(function(r){if(!r.ok)return{ok:false,status:r.status,version:""};var ver=r.headers.get("x-workspace-version")||r.headers.get("etag")||"";return r.json().then(function(data){return{ok:true,status:r.status,version:ver,data:data};});}).catch(function(){return null;});}catch(e){}})();`;
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="zh-CN"><body>{children}</body></html>;
+  return (
+    <html lang="zh-CN">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: bootPrefetchScript }} />
+      </head>
+      <body>{children}</body>
+    </html>
+  );
 }

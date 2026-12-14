@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { externalizeWorkspaceMedia, getAccessKey, getDataDir } from "@/lib/media";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const dataDir = process.env.DATA_DIR || path.join(process.cwd(), "data");
+const dataDir = getDataDir();
 const dataFile = path.join(dataDir, "workspace.json");
-const allowedShotSizes = new Set(["", "大全景", "全景", "中全景", "中景", "近景", "特写"]);
+const preMediaBackupFile = path.join(dataDir, "workspace.pre-media.json");
+
+let writeChain: Promise<void> = Promise.resolve();
 
 const seed = {
   activeProjectId: "project-spark",
@@ -30,7 +33,7 @@ const seed = {
 };
 
 function authorized(request: NextRequest) {
-  const expected = process.env.ACCESS_KEY || "wangwenzhi";
+  const expected = getAccessKey();
   const given = request.headers.get("x-access-key") || "";
   const a = Buffer.from(expected);
   const b = Buffer.from(given);
@@ -40,9 +43,9 @@ function authorized(request: NextRequest) {
 async function ensureData() {
   await mkdir(dataDir, { recursive: true });
   try {
-    await readFile(dataFile, "utf8");
+    await access(dataFile);
   } catch {
-    await writeFile(dataFile, JSON.stringify(seed, null, 2), "utf8");
+    await writeFile(dataFile, JSON.stringify(seed), "utf8");
   }
 }
 
@@ -54,16 +57,100 @@ function normalizeWorkspace(payload: any) {
       ...project,
       shots: Array.isArray(project.shots) ? project.shots.map((shot: any) => ({
         ...shot,
-        shotSize: allowedShotSizes.has(String(shot.shotSize || "")) ? String(shot.shotSize || "") : "",
+        shotSize: String(shot.shotSize || ""),
       })) : [],
     })),
   };
 }
 
+function makeVersionTag(st: { mtimeMs: number; size: number }) {
+  return `"${Math.floor(st.mtimeMs)}-${st.size}"`;
+}
+
+function attachMediaCookieIfNeeded(request: NextRequest, response: NextResponse) {
+  const key = request.headers.get("x-access-key") || "";
+  if (key && request.cookies.get("mediastory-key")?.value !== key) {
+    response.cookies.set("mediastory-key", key, {
+      path: "/",
+      maxAge: 31536000,
+      sameSite: "lax",
+      httpOnly: false,
+    });
+  }
+  return response;
+}
+
+async function atomicWriteWorkspace(serialized: string) {
+  const op = writeChain.then(async () => {
+    const tmp = `${dataFile}.tmp-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+    await writeFile(tmp, serialized, "utf8");
+    await rename(tmp, dataFile);
+  });
+  writeChain = op.catch(() => {});
+  return op;
+}
+
 export async function GET(request: NextRequest) {
   if (!authorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   await ensureData();
-  return NextResponse.json(normalizeWorkspace(JSON.parse(await readFile(dataFile, "utf8"))));
+  const st = await stat(dataFile);
+  let version = makeVersionTag(st);
+
+  if (request.headers.get("x-workspace-version") === version) {
+    return attachMediaCookieIfNeeded(
+      request,
+      NextResponse.json(
+        { unchanged: true, version },
+        {
+          headers: {
+            "Cache-Control": "private, no-store",
+            "X-Workspace-Version": version,
+            Vary: "x-access-key",
+          },
+        },
+      ),
+    );
+  }
+
+  if (request.headers.get("if-none-match") === version) {
+    return attachMediaCookieIfNeeded(
+      request,
+      new NextResponse(null, {
+        status: 304,
+        headers: {
+          ETag: version,
+          "X-Workspace-Version": version,
+          "Cache-Control": "private, no-cache",
+          Vary: "x-access-key",
+        },
+      }),
+    );
+  }
+
+  const rawText = await readFile(dataFile, "utf8");
+  const normalized = normalizeWorkspace(JSON.parse(rawText));
+  const { changed } = await externalizeWorkspaceMedia(normalized);
+  if (changed) {
+    try {
+      await access(preMediaBackupFile);
+    } catch {
+      await writeFile(preMediaBackupFile, rawText, "utf8").catch(() => {});
+    }
+    await atomicWriteWorkspace(JSON.stringify(normalized));
+    version = makeVersionTag(await stat(dataFile));
+  }
+
+  return attachMediaCookieIfNeeded(
+    request,
+    NextResponse.json(normalized, {
+      headers: {
+        ETag: version,
+        "X-Workspace-Version": version,
+        "Cache-Control": "private, no-cache",
+        Vary: "x-access-key, Accept-Encoding",
+      },
+    }),
+  );
 }
 
 export async function PUT(request: NextRequest) {
@@ -71,9 +158,15 @@ export async function PUT(request: NextRequest) {
   const payload = normalizeWorkspace(await request.json());
   if (!payload || !Array.isArray(payload.projects)) return NextResponse.json({ error: "Invalid workspace" }, { status: 400 });
   await ensureData();
-  const tmp = `${dataFile}.tmp`;
+  const { replaced } = await externalizeWorkspaceMedia(payload);
   payload.updatedAt = new Date().toISOString();
-  await writeFile(tmp, JSON.stringify(payload, null, 2), "utf8");
-  await rename(tmp, dataFile);
-  return NextResponse.json({ ok: true, updatedAt: payload.updatedAt });
+  await atomicWriteWorkspace(JSON.stringify(payload));
+  const version = makeVersionTag(await stat(dataFile));
+  return attachMediaCookieIfNeeded(
+    request,
+    NextResponse.json(
+      { ok: true, updatedAt: payload.updatedAt, version, replacedMedia: replaced },
+      { headers: { "X-Workspace-Version": version } },
+    ),
+  );
 }

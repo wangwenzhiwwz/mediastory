@@ -5,6 +5,7 @@ import fs from "node:fs";
 import PDFDocument from "pdfkit";
 import ExcelJS from "exceljs";
 import sharp from "sharp";
+import { readMediaFileBuffer } from "@/lib/media";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -143,6 +144,8 @@ async function imageBuffer(source?: string, ratio = 16 / 9, fitMode: "cover" | "
       if (source.startsWith("data:image/svg")) return null;
       const comma = source.indexOf(",");
       original = comma >= 0 ? Buffer.from(source.slice(comma + 1), "base64") : null;
+    } else if (source.startsWith("/api/media/")) {
+      original = await readMediaFileBuffer(source);
     } else {
       const response = await fetch(source, { signal: AbortSignal.timeout(10_000) });
       if (!response.ok) return null;

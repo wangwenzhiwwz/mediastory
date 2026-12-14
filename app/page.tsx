@@ -139,6 +139,232 @@ function formatShotNo(no: number, mode?: "数字" | "补零" | "S前缀") {
   return String(no);
 }
 
+function stripMediaQuery(src?: string) {
+  if (!src || !src.startsWith("/api/media/")) return src || "";
+  const qIndex = src.indexOf("?");
+  return qIndex >= 0 ? src.slice(0, qIndex) : src;
+}
+
+function thumbSrc(src?: string, width = 480) {
+  if (!src) return "";
+  if (!src.startsWith("/api/media/")) return src;
+  const base = stripMediaQuery(src);
+  if (base.toLowerCase().endsWith(".gif")) return base;
+  return `${base}?w=${width}`;
+}
+
+type BootFetchResult = {
+  ok: boolean;
+  status: number;
+  version: string;
+  data?: Workspace & { unchanged?: boolean; version?: string };
+} | null;
+
+type ReplacedMediaItem = {
+  projectId: string;
+  shotId?: string;
+  field: "cover.heroImage" | "cover.brandLogoImage" | "shot.image" | "shot.images";
+  index?: number;
+  len: number;
+  url: string;
+};
+
+declare global {
+  interface Window {
+    __MS_BOOT_KEY__?: string;
+    __MS_BOOT_VER__?: string;
+    __MS_BOOT_FETCH__?: Promise<BootFetchResult>;
+  }
+}
+
+type CachedWorkspaceRecord = {
+  key: string;
+  version: string;
+  workspace: Workspace;
+  savedAt: number;
+};
+
+const IDB_NAME = "mediastory-cache";
+const IDB_STORE = "workspaces";
+
+function openWorkspaceIdb(): Promise<IDBDatabase | null> {
+  if (typeof window === "undefined" || !("indexedDB" in window)) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    try {
+      const req = window.indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE, { keyPath: "key" });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbGetWorkspace(key: string): Promise<CachedWorkspaceRecord | null> {
+  const db = await openWorkspaceIdb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, "readonly");
+      const req = tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => {
+        const rec = req.result as CachedWorkspaceRecord | undefined;
+        resolve(rec && rec.workspace && Array.isArray(rec.workspace.projects) ? rec : null);
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function idbSetWorkspace(key: string, version: string, ws: Workspace): Promise<void> {
+  const db = await openWorkspaceIdb();
+  if (!db || !key) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).put({ key, version, workspace: ws, savedAt: Date.now() } satisfies CachedWorkspaceRecord);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function idbDeleteWorkspace(key: string): Promise<void> {
+  const db = await openWorkspaceIdb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      if (key) {
+        tx.objectStore(IDB_STORE).delete(key);
+      } else {
+        tx.objectStore(IDB_STORE).clear();
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+function applyReplacedMediaToWorkspace(ws: Workspace, replaced: ReplacedMediaItem[]): { next: Workspace; changed: boolean } {
+  if (!replaced.length) return { next: ws, changed: false };
+  const byProject = new Map<string, ReplacedMediaItem[]>();
+  for (const item of replaced) {
+    const list = byProject.get(item.projectId);
+    if (list) list.push(item);
+    else byProject.set(item.projectId, [item]);
+  }
+  let anyChanged = false;
+  const nextProjects = ws.projects.map((p) => {
+    const entries = byProject.get(p.id);
+    if (!entries) return p;
+    let nextP = p;
+    let pCloned = false;
+    const ensureP = () => {
+      if (!pCloned) {
+        nextP = { ...p };
+        pCloned = true;
+      }
+    };
+    for (const item of entries) {
+      if (item.field === "cover.heroImage" && p.cover?.heroImage && p.cover.heroImage.startsWith("data:") && p.cover.heroImage.length === item.len) {
+        ensureP();
+        nextP.cover = { ...nextP.cover!, heroImage: item.url };
+        anyChanged = true;
+      } else if (item.field === "cover.brandLogoImage" && p.cover?.brandLogoImage && p.cover.brandLogoImage.startsWith("data:") && p.cover.brandLogoImage.length === item.len) {
+        ensureP();
+        nextP.cover = { ...nextP.cover!, brandLogoImage: item.url };
+        anyChanged = true;
+      } else if (item.shotId && Array.isArray(nextP.shots)) {
+        const sIdx = nextP.shots.findIndex((s) => s.id === item.shotId);
+        if (sIdx < 0) continue;
+        const shot = nextP.shots[sIdx];
+        if (item.field === "shot.image" && shot.image && shot.image.startsWith("data:") && shot.image.length === item.len) {
+          ensureP();
+          const nextShots = [...nextP.shots];
+          nextShots[sIdx] = { ...shot, image: item.url };
+          nextP.shots = nextShots;
+          anyChanged = true;
+        } else if (item.field === "shot.images" && item.index !== undefined && Array.isArray(shot.images)) {
+          const cur = shot.images[item.index];
+          if (cur && cur.startsWith("data:") && cur.length === item.len) {
+            ensureP();
+            const nextShots = [...nextP.shots];
+            const nextImgs = [...shot.images];
+            nextImgs[item.index] = item.url;
+            nextShots[sIdx] = { ...shot, images: nextImgs };
+            nextP.shots = nextShots;
+            anyChanged = true;
+          }
+        }
+      }
+    }
+    return nextP;
+  });
+  return anyChanged ? { next: { ...ws, projects: nextProjects }, changed: true } : { next: ws, changed: false };
+}
+
+function compressImageFile(
+  file: File,
+  options?: { maxDim?: number; quality?: number; preserveAlphaPng?: boolean; bypassBytes?: number },
+): Promise<string> {
+  const maxDim = options?.maxDim ?? 1440;
+  const quality = options?.quality ?? 0.82;
+  const bypassBytes = options?.bypassBytes ?? 120_000;
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("读取图片失败"));
+    reader.onload = () => {
+      const rawUrl = String(reader.result);
+      if (file.type === "image/gif" || file.type === "image/svg+xml" || (file.size <= bypassBytes && !options?.preserveAlphaPng)) {
+        resolve(rawUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        let { width, height } = img;
+        if (file.size <= bypassBytes && width <= maxDim && height <= maxDim) {
+          resolve(rawUrl);
+          return;
+        }
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.max(1, Math.round((height * maxDim) / width));
+            width = maxDim;
+          } else {
+            width = Math.max(1, Math.round((width * maxDim) / height));
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, width);
+        canvas.height = Math.max(1, height);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) { resolve(rawUrl); return; }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const outMime = options?.preserveAlphaPng && file.type === "image/png" ? "image/png" : "image/jpeg";
+        const compressed = outMime === "image/png" ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", quality);
+        resolve(compressed.length < rawUrl.length ? compressed : rawUrl);
+      };
+      img.onerror = () => resolve(rawUrl);
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 const ASPECT_RATIO_PRESETS = [
   "1:1", "16:9", "2:1", "1.85:1",
   "2.35:1", "2.39:1", "1.66:1", "4:3",
@@ -214,7 +440,7 @@ function BrandLogoDisplay({ logo, logoImage, className = "", height = 24, invert
   const filterStyle = invert ? "brightness(0) invert(1)" : "none";
   const imgSrc = logoImage || (logo && (/^(data:image\/|https?:\/\/|\/)/.test(logo.trim())) ? logo.trim() : "");
   if (imgSrc) {
-    return <img src={imgSrc} alt={logo || "Brand"} className={className} style={{ height: `${height}px`, width: "auto", maxWidth: `${Math.round(height * 4.5)}px`, objectFit: "contain", verticalAlign: "middle", display: "inline-block", filter: filterStyle }} />;
+    return <img src={thumbSrc(imgSrc, 360)} alt={logo || "Brand"} className={className} decoding="async" style={{ height: `${height}px`, width: "auto", maxWidth: `${Math.round(height * 4.5)}px`, objectFit: "contain", verticalAlign: "middle", display: "inline-block", filter: filterStyle }} />;
   }
   if (norm === "ulefone") {
     return <img src="/brands/ulefone.png" alt="ulefone" className={className} style={{ height: `${height}px`, width: "auto", objectFit: "contain", verticalAlign: "middle", display: "inline-block", filter: filterStyle }} />;
@@ -894,7 +1120,7 @@ function CoverView({
         if (editable && !showShotPicker) onUploadImage?.();
       }}
     >
-      <img src={heroImage} alt="" />
+      <img src={thumbSrc(heroImage, 900)} alt="" decoding="async" />
       {editable && (
         <div className="cover-hero-overlay" onClick={(e) => e.stopPropagation()}>
           <button type="button" className="cover-hero-action-btn" onClick={() => onUploadImage?.()}>
@@ -930,7 +1156,7 @@ function CoverView({
                     setShowShotPicker(false);
                   }}
                 >
-                  <img src={thumb} alt={`镜 ${shot.no}`} />
+                  <img src={thumbSrc(thumb, 360)} alt={`镜 ${shot.no}`} loading="lazy" decoding="async" />
                   <span>镜 {shot.no}</span>
                 </button>
               );
@@ -1337,53 +1563,17 @@ function CoverSettingsModal({
   ];
 
   const handleCoverImageFile = (file: File) => {
-    if (!file.type.startsWith("image/")) return;
-    if (file.size > 8_000_000) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxW = 1600;
-        const scale = img.width > maxW ? maxW / img.width : 1;
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          setCoverData((p) => ({ ...p, heroImage: canvas.toDataURL("image/jpeg", 0.88) }));
-        } else {
-          setCoverData((p) => ({ ...p, heroImage: String(reader.result) }));
-        }
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
+    if (!file.type.startsWith("image/") || file.size > 15_000_000) return;
+    void compressImageFile(file, { maxDim: 1600, quality: 0.86, bypassBytes: 150_000 }).then((url) => {
+      setCoverData((p) => ({ ...p, heroImage: url }));
+    });
   };
 
   const handleBrandLogoFile = (file: File) => {
-    if (!file.type.startsWith("image/")) return;
-    if (file.size > 4_000_000) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const maxW = 420;
-        const scale = img.width > maxW ? maxW / img.width : 1;
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          setCoverData((p) => ({ ...p, brandLogoImage: canvas.toDataURL("image/png") }));
-        } else {
-          setCoverData((p) => ({ ...p, brandLogoImage: String(reader.result) }));
-        }
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
+    if (!file.type.startsWith("image/") || file.size > 6_000_000) return;
+    void compressImageFile(file, { maxDim: 420, quality: 0.88, preserveAlphaPng: true, bypassBytes: 40_000 }).then((url) => {
+      setCoverData((p) => ({ ...p, brandLogoImage: url }));
+    });
   };
 
   return (
@@ -1955,7 +2145,7 @@ function ScreeningPlayerModal({
                   className={`screening-thumb ${idx === currentIndex ? "active" : ""}`}
                   onClick={() => goToShot(idx)}
                 >
-                  <img src={imageFor(shot)} alt={`镜 ${shot.no}`} />
+                  <img src={thumbSrc(imageFor(shot), 360)} alt={`镜 ${shot.no}`} loading="lazy" decoding="async" />
                   <div className="screening-thumb-meta">
                     <b>镜 {shot.no}</b>
                     <span>{getShotDuration(shot)}s</span>
@@ -2510,16 +2700,33 @@ export default function Home() {
     };
   }, [hoveredImageId, selectedImageId, screen, tab, project?.id, workspace, historyIndex, history.length]);
 
-  async function loadWorkspace(key: string) {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/workspace", { headers: { "x-access-key": key } });
-      if (!res.ok) throw new Error(res.status === 401 ? "访问口令不正确" : "无法读取项目数据");
-      const data = await res.json() as Workspace;
+  const workspaceVersionRef = useRef<string>("");
+  const hasLocalEditsSinceBootRef = useRef(false);
+  const lastSyncAtRef = useRef(0);
+  const syncInFlightRef = useRef(false);
 
+  async function loadWorkspace(key: string) {
+    if (typeof window !== "undefined") {
+      document.cookie = `mediastory-key=${encodeURIComponent(key)}; path=/; max-age=31536000; SameSite=Lax`;
+    }
+
+    const applyWorkspaceData = (data: Workspace, preserveCurrentView: boolean) => {
       let targetProjectId = "";
       let targetTab = "分镜制作";
       let targetScreen: "projects" | "project" | "export" = "projects";
+
+      if (preserveCurrentView) {
+        const curActiveId = latestWorkspaceRef.current.activeProjectId;
+        const active = data.projects.find((item) => item.id === curActiveId)
+          || data.projects.find((item) => item.id === data.activeProjectId)
+          || data.projects[0];
+        const loadedWs = { ...data, activeProjectId: active?.id || data.activeProjectId };
+        latestWorkspaceRef.current = loadedWs;
+        setWorkspace(loadedWs);
+        setAccessKey(key);
+        setLoginError("");
+        return;
+      }
 
       if (typeof window !== "undefined") {
         const params = new URLSearchParams(window.location.search);
@@ -2574,14 +2781,102 @@ export default function Home() {
         document.cookie = `mediastory-key=${encodeURIComponent(key)}; path=/; max-age=31536000; SameSite=Lax`;
       }
       setLoginError("");
-    } catch (error) {
-      setLoginError(error instanceof Error ? error.message : "登录失败");
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("mediastory-key");
-        sessionStorage.removeItem("mediastory-key");
-        document.cookie = "mediastory-key=; path=/; max-age=0";
+    };
+
+    const cachedPromise = idbGetWorkspace(key);
+    let bootPromise: Promise<BootFetchResult> | null = null;
+    if (typeof window !== "undefined" && window.__MS_BOOT_FETCH__ && window.__MS_BOOT_KEY__ === key) {
+      bootPromise = window.__MS_BOOT_FETCH__;
+      window.__MS_BOOT_FETCH__ = undefined;
+    }
+
+    let hydratedFromCache = false;
+    const cached = await cachedPromise;
+    if (cached) {
+      hydratedFromCache = true;
+      workspaceVersionRef.current = cached.version || "";
+      applyWorkspaceData(cached.workspace, false);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+
+    try {
+      let netRes: BootFetchResult = null;
+      if (bootPromise) {
+        netRes = await bootPromise;
+      } else {
+        const headers: Record<string, string> = { "x-access-key": key };
+        if (hydratedFromCache && workspaceVersionRef.current) {
+          headers["x-workspace-version"] = workspaceVersionRef.current;
+        }
+        const res = await fetch("/api/workspace", { headers });
+        if (!res.ok) {
+          netRes = { ok: false, status: res.status, version: "" };
+        } else {
+          const version = res.headers.get("x-workspace-version") || res.headers.get("etag") || "";
+          const data = await res.json() as Workspace & { unchanged?: boolean; version?: string };
+          netRes = { ok: true, status: res.status, version, data };
+        }
       }
-    } finally { setLoading(false); }
+
+      if (!netRes) {
+        throw new Error("无法读取项目数据");
+      }
+      if (!netRes.ok) {
+        throw new Error(netRes.status === 401 ? "访问口令不正确" : "无法读取项目数据");
+      }
+
+      // If boot prefetch sent a stale localStorage version while IndexedDB missed, fetch full workspace cleanly.
+      if (netRes.data?.unchanged && !hydratedFromCache) {
+        if (typeof window !== "undefined") localStorage.removeItem("mediastory-ws-version");
+        const fullRes = await fetch("/api/workspace", { headers: { "x-access-key": key } });
+        if (!fullRes.ok) throw new Error(fullRes.status === 401 ? "访问口令不正确" : "无法读取项目数据");
+        const version = fullRes.headers.get("x-workspace-version") || fullRes.headers.get("etag") || "";
+        const data = await fullRes.json() as Workspace & { unchanged?: boolean; version?: string };
+        netRes = { ok: true, status: fullRes.status, version, data };
+      }
+
+      if (netRes.data?.unchanged) {
+        const ver = netRes.version || netRes.data.version || workspaceVersionRef.current;
+        workspaceVersionRef.current = ver;
+        if (typeof window !== "undefined" && ver) {
+          localStorage.setItem("mediastory-ws-version", ver);
+        }
+        lastSyncAtRef.current = Date.now();
+        return;
+      }
+
+      if (netRes.data) {
+        const ver = netRes.version || "";
+        workspaceVersionRef.current = ver;
+        lastSyncAtRef.current = Date.now();
+        if (typeof window !== "undefined" && ver) {
+          localStorage.setItem("mediastory-ws-version", ver);
+        }
+        void idbSetWorkspace(key, ver, netRes.data);
+        if (!hydratedFromCache || (!hasLocalEditsSinceBootRef.current && !persistTimerRef.current && !isSavingRef.current)) {
+          applyWorkspaceData(netRes.data, hydratedFromCache);
+        }
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : "登录失败";
+      if (!hydratedFromCache || msg === "访问口令不正确") {
+        setLoginError(msg);
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("mediastory-key");
+          localStorage.removeItem("mediastory-ws-version");
+          sessionStorage.removeItem("mediastory-key");
+          document.cookie = "mediastory-key=; path=/; max-age=0";
+        }
+        if (msg === "访问口令不正确") {
+          void idbDeleteWorkspace(key);
+          setAccessKey("");
+        }
+      }
+    } finally {
+      setLoading(false);
+    }
   }
 
   // 防抖 + 串行保存 + 离开刷新 + 切回同步
@@ -2603,10 +2898,42 @@ export default function Home() {
         keepalive,
       });
       if (!res.ok) throw new Error(res.status === 413 ? "内容体积过大" : "保存失败");
-      const result = await res.json().catch(() => null) as { updatedAt?: string } | null;
-      if (result?.updatedAt && latestWorkspaceRef.current === targetWs) {
-        latestWorkspaceRef.current = { ...targetWs, updatedAt: result.updatedAt };
+      const result = await res.json().catch(() => null) as {
+        updatedAt?: string;
+        version?: string;
+        replacedMedia?: ReplacedMediaItem[];
+      } | null;
+
+      let wsForCache = targetWs;
+      if (result?.updatedAt) {
+        wsForCache = { ...targetWs, updatedAt: result.updatedAt };
       }
+      if (result?.replacedMedia?.length) {
+        const appliedCache = applyReplacedMediaToWorkspace(wsForCache, result.replacedMedia);
+        wsForCache = appliedCache.next;
+
+        const appliedLatest = applyReplacedMediaToWorkspace(latestWorkspaceRef.current, result.replacedMedia);
+        if (appliedLatest.changed) {
+          const withUpdatedAt = result.updatedAt && latestWorkspaceRef.current === targetWs
+            ? { ...appliedLatest.next, updatedAt: result.updatedAt }
+            : appliedLatest.next;
+          latestWorkspaceRef.current = withUpdatedAt;
+          setWorkspace((prev) => applyReplacedMediaToWorkspace(prev, result.replacedMedia!).next);
+        } else if (result.updatedAt && latestWorkspaceRef.current === targetWs) {
+          latestWorkspaceRef.current = wsForCache;
+        }
+      } else if (result?.updatedAt && latestWorkspaceRef.current === targetWs) {
+        latestWorkspaceRef.current = wsForCache;
+      }
+
+      if (result?.version) {
+        workspaceVersionRef.current = result.version;
+        if (typeof window !== "undefined") {
+          localStorage.setItem("mediastory-ws-version", result.version);
+        }
+      }
+      lastSyncAtRef.current = Date.now();
+      void idbSetWorkspace(key, workspaceVersionRef.current, wsForCache);
       setSaveState("已保存");
     } catch (err) {
       setSaveState("保存失败");
@@ -2628,6 +2955,7 @@ export default function Home() {
 
   function persist(next: Workspace) {
     if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
+    hasLocalEditsSinceBootRef.current = true;
     latestWorkspaceRef.current = next;
     setWorkspace(next);
     setSaveState("保存中…");
@@ -2645,21 +2973,44 @@ export default function Home() {
         return;
       }
       const key = accessKeyRef.current;
-      if (!key || persistTimerRef.current || isSavingRef.current) return;
+      if (!key || persistTimerRef.current || isSavingRef.current || syncInFlightRef.current) return;
+      const now = Date.now();
+      if (now - lastSyncAtRef.current < 3000) return;
+      lastSyncAtRef.current = now;
+      syncInFlightRef.current = true;
       void (async () => {
         try {
-          const res = await fetch("/api/workspace", { headers: { "x-access-key": key } });
+          const headers: Record<string, string> = { "x-access-key": key };
+          if (workspaceVersionRef.current) headers["x-workspace-version"] = workspaceVersionRef.current;
+          const res = await fetch("/api/workspace", { headers });
           if (!res.ok) return;
-          const remote = await res.json() as Workspace;
+          const ver = res.headers.get("x-workspace-version") || res.headers.get("etag") || "";
+          const remote = await res.json() as Workspace & { unchanged?: boolean; version?: string };
+          if (remote?.unchanged) {
+            if (ver) {
+              workspaceVersionRef.current = ver;
+              if (typeof window !== "undefined") localStorage.setItem("mediastory-ws-version", ver);
+            }
+            return;
+          }
+          const prevVer = workspaceVersionRef.current;
           if (persistTimerRef.current || isSavingRef.current) return;
-          if (remote?.updatedAt && remote.updatedAt !== latestWorkspaceRef.current.updatedAt) {
+          if (ver) {
+            workspaceVersionRef.current = ver;
+            if (typeof window !== "undefined") localStorage.setItem("mediastory-ws-version", ver);
+          }
+          if (remote?.projects && (ver !== prevVer || (remote.updatedAt && remote.updatedAt !== latestWorkspaceRef.current.updatedAt))) {
             const curActiveId = latestWorkspaceRef.current.activeProjectId;
             const mergedActive = remote.projects.some((p) => p.id === curActiveId) ? curActiveId : remote.activeProjectId;
             const nextWs = { ...remote, activeProjectId: mergedActive };
             latestWorkspaceRef.current = nextWs;
             setWorkspace(nextWs);
+            void idbSetWorkspace(key, workspaceVersionRef.current, remote);
           }
         } catch {}
+        finally {
+          syncInFlightRef.current = false;
+        }
       })();
     };
     window.addEventListener("pagehide", handlePageHide);
@@ -2724,17 +3075,23 @@ export default function Home() {
   }
 
     function handleLogout() {
+    const prevKey = accessKeyRef.current;
     setShowAccountMenu(false);
     setShowAccountModal(false);
+    workspaceVersionRef.current = "";
+    hasLocalEditsSinceBootRef.current = false;
     if (typeof window !== "undefined") {
       localStorage.removeItem("mediastory-key");
+      localStorage.removeItem("mediastory-ws-version");
       sessionStorage.removeItem("mediastory-key");
       document.cookie = "mediastory-key=; path=/; max-age=0";
       localStorage.removeItem("mediastory-last-screen");
       localStorage.removeItem("mediastory-last-project");
       localStorage.removeItem("mediastory-last-tab");
       window.history.replaceState(null, "", window.location.pathname);
+      window.__MS_BOOT_FETCH__ = undefined;
     }
+    void idbDeleteWorkspace(prevKey);
     setAccessKey("");
     setKeyInput("");
     setScreen("projects");
@@ -3896,42 +4253,7 @@ export default function Home() {
   }
 
   function readCompressedImageDataUrl(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error("读取图片失败"));
-      reader.onload = () => {
-        const rawUrl = String(reader.result);
-        if (file.size <= 320_000 || file.type === "image/gif" || file.type === "image/svg+xml") {
-          resolve(rawUrl);
-          return;
-        }
-        const img = new Image();
-        img.onload = () => {
-          const maxDim = 1600;
-          let { width, height } = img;
-          if (width > maxDim || height > maxDim) {
-            if (width >= height) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
-            } else {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
-            }
-          }
-          const canvas = document.createElement("canvas");
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) { resolve(rawUrl); return; }
-          ctx.drawImage(img, 0, 0, width, height);
-          const compressed = canvas.toDataURL("image/jpeg", 0.84);
-          resolve(compressed.length < rawUrl.length ? compressed : rawUrl);
-        };
-        img.onerror = () => resolve(rawUrl);
-        img.src = rawUrl;
-      };
-      reader.readAsDataURL(file);
-    });
+    return compressImageFile(file, { maxDim: 1440, quality: 0.82, bypassBytes: 120_000 });
   }
 
   function applyImageFile(
@@ -5010,11 +5332,11 @@ export default function Home() {
                       </div>
                     ) : coverImage ? (
                       <div className="folder-cover-photo">
-                        <img src={coverImage} alt="" />
+                        <img src={thumbSrc(coverImage, 480)} alt="" loading="lazy" decoding="async" />
                         {(item.cover?.brandLogoImage || coverClient) && (
                           <span className="folder-cover-badge">
                             {item.cover?.brandLogoImage ? (
-                              <img src={item.cover.brandLogoImage} alt={coverClient || "Brand"} className="folder-cover-badge-logo" />
+                              <img src={thumbSrc(item.cover.brandLogoImage, 360)} alt={coverClient || "Brand"} className="folder-cover-badge-logo" loading="lazy" decoding="async" />
                             ) : (
                               coverClient
                             )}
@@ -5529,17 +5851,15 @@ export default function Home() {
                     style={{ display: "none" }}
                     onChange={(e) => {
                       const f = e.target.files?.[0];
-                      if (!f || !f.type.startsWith("image/") || f.size > 4_000_000) return;
-                      const reader = new FileReader();
-                      reader.onload = () => {
+                      if (!f || !f.type.startsWith("image/") || f.size > 6_000_000) return;
+                      void compressImageFile(f, { maxDim: 420, quality: 0.88, preserveAlphaPng: true, bypassBytes: 40_000 }).then((url) => {
                         updateProject({
                           cover: {
                             ...(project.cover || { enabled: true, template: "commercial" }),
-                            brandLogoImage: String(reader.result),
+                            brandLogoImage: url,
                           },
                         });
-                      };
-                      reader.readAsDataURL(f);
+                      });
                       e.target.value = "";
                     }}
                   />
@@ -5605,8 +5925,10 @@ export default function Home() {
                       <div className="print-img-cell" key={col.key}>
                         {shot.image ? (
                           <img
-                            src={imageFor(shot)}
+                            src={thumbSrc(imageFor(shot), 480)}
                             alt=""
+                            loading="lazy"
+                            decoding="async"
                             style={{
                               aspectRatio: `${activeAspect.ratio}`,
                               objectFit: sbSettings.imageFit === "适应" ? "contain" : "cover",
@@ -5629,7 +5951,7 @@ export default function Home() {
               </div>
             ))}
           </div>, project.cover?.enabled ? pageIndex + 2 : pageIndex + 1, project.cover?.enabled ? storyboardPages.length + 1 : storyboardPages.length, pageIndex === 0))}
-        {exportType === "故事板" && storyPages.map((shots, pageIndex) => previewPage(<div className={`print-grid ${orientation === "竖" ? "is-portrait" : ""}`}>{shots.map((shot) => <div key={shot.id} className={`print-shot ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`} draggable onDragStart={(e) => startShotDrag(e, shot.id)} onDragEnd={endShotDrag} onDragOver={(e) => { e.preventDefault(); if (dragId && dragId !== shot.id) setDropTargetId(shot.id); }} onDrop={(e) => { e.preventDefault(); reorder(shot.id); }}><img src={imageFor(shot)} alt="" draggable={false} style={{ aspectRatio: `${activeAspect.ratio}`, objectFit: sbSettings.imageFit === "适应" ? "contain" : "cover" }} /><div className="print-shot-meta"><span>镜头 {shot.no}</span><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h4>{shot.description || "暂无内容"}</h4></div>)}</div>, pageIndex + 1, storyPages.length))}
+        {exportType === "故事板" && storyPages.map((shots, pageIndex) => previewPage(<div className={`print-grid ${orientation === "竖" ? "is-portrait" : ""}`}>{shots.map((shot) => <div key={shot.id} className={`print-shot ${dragId === shot.id ? "is-dragging" : ""} ${dropTargetId === shot.id ? "is-drop-target" : ""}`} draggable onDragStart={(e) => startShotDrag(e, shot.id)} onDragEnd={endShotDrag} onDragOver={(e) => { e.preventDefault(); if (dragId && dragId !== shot.id) setDropTargetId(shot.id); }} onDrop={(e) => { e.preventDefault(); reorder(shot.id); }}><img src={thumbSrc(imageFor(shot), 480)} alt="" loading="lazy" decoding="async" draggable={false} style={{ aspectRatio: `${activeAspect.ratio}`, objectFit: sbSettings.imageFit === "适应" ? "contain" : "cover" }} /><div className="print-shot-meta"><span>镜头 {shot.no}</span><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h4>{shot.description || "暂无内容"}</h4></div>)}</div>, pageIndex + 1, storyPages.length))}
         {exportType === "拍摄计划" && (() => {
           const selectedEntries = sceneGroups.filter(([scene]) => effectiveSelectedExportScenes.includes(scene));
           if (!selectedEntries.length) {
@@ -6820,7 +7142,7 @@ export default function Home() {
                                       dropImage(e, shot.id);
                                     }}
                                   >
-                                    <img src={imgSrc} alt={`镜头 ${shot.no}-${imgIdx + 1}`} draggable={false} />
+                                    <img src={thumbSrc(imgSrc, 480)} alt={`镜头 ${shot.no}-${imgIdx + 1}`} loading="lazy" decoding="async" draggable={false} />
                                     <div className={`row-image-overlay ${canSort ? "has-sort" : ""}`}>
                                       {canSort && (
                                         <button
@@ -7099,7 +7421,7 @@ export default function Home() {
               e.preventDefault();
               endShotDrag();
             }}
-          ><img src={imageFor(shot)} alt="" draggable={false} /><div className="story-tags"><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h3>{shot.description || "暂无内容"}</h3><footer><span>镜头 {shot.no}</span><button type="button" draggable={false} title="编辑镜头" onClick={(e) => { e.stopPropagation(); setEditingShot(shot.id); }}><PencilSimple /></button></footer></article>)}</div>
+          ><img src={thumbSrc(imageFor(shot), 480)} alt="" loading="lazy" decoding="async" draggable={false} /><div className="story-tags"><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h3>{shot.description || "暂无内容"}</h3><footer><span>镜头 {shot.no}</span><button type="button" draggable={false} title="编辑镜头" onClick={(e) => { e.stopPropagation(); setEditingShot(shot.id); }}><PencilSimple /></button></footer></article>)}</div>
         </section>
       )}
 
@@ -7427,7 +7749,7 @@ export default function Home() {
                               onClick={() => setEditingShot(shot.id)}
                             >
                               {shot.image ? (
-                                <img src={imageFor(shot)} alt="" draggable={false} />
+                                <img src={thumbSrc(imageFor(shot), 360)} alt="" loading="lazy" decoding="async" draggable={false} />
                               ) : (
                                 <div className="plan-shot-empty-thumb">未添加图片</div>
                               )}
@@ -7933,7 +8255,8 @@ export default function Home() {
       {fullscreenImage && (() => {
         const fsShot = project.shots.find((s) => s.id === fullscreenImage.shotId);
         const fsImages = fsShot ? getShotImages(fsShot) : [];
-        const fsSrc = fsImages[fullscreenImage.index] || fsImages[0];
+        const rawFsSrc = fsImages[fullscreenImage.index] || fsImages[0];
+        const fsSrc = stripMediaQuery(rawFsSrc);
         if (!fsShot || !fsSrc) return null;
         return (
           <div className="modal-overlay fullscreen-img-overlay" onClick={() => setFullscreenImage(null)}>
@@ -7946,7 +8269,8 @@ export default function Home() {
                     title="下载原图"
                     onClick={async () => {
                       const extMatch = fsSrc.match(/^data:image\/([a-zA-Z0-9+.-]+);/);
-                      const rawExt = extMatch?.[1]?.toLowerCase() || "jpg";
+                      const urlExtMatch = !extMatch ? fsSrc.split("?")[0].match(/\.([a-zA-Z0-9]+)$/) : null;
+                      const rawExt = (extMatch?.[1] || urlExtMatch?.[1] || "jpg").toLowerCase();
                       const ext = rawExt === "jpeg" ? "jpg" : rawExt.replace("+xml", "");
                       const fileName = `${project.name || "storyboard"}-镜头${fsShot.no}${fsImages.length > 1 ? `-${fullscreenImage.index + 1}` : ""}.${ext}`;
                       try {
@@ -8018,7 +8342,7 @@ export default function Home() {
           onClick={() => setSelectedImageId(shot.id)}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => dropImage(e, shot.id)}
-        ><img src={imageFor(shot)} alt="" /><label className="add-image"><Plus /><input type="file" accept="image/*" onChange={(e) => uploadImage(e, shot.id)} /></label><span className="modal-paste-hint">拖入或 Ctrl+V 粘贴图片</span></div></label>
+        ><img src={thumbSrc(imageFor(shot), 480)} alt="" decoding="async" /><label className="add-image"><Plus /><input type="file" accept="image/*" onChange={(e) => uploadImage(e, shot.id)} /></label><span className="modal-paste-hint">拖入或 Ctrl+V 粘贴图片</span></div></label>
         <div className="form-grid">
           <label>景别
             <AppleSelect
