@@ -8480,7 +8480,7 @@ export default function Home() {
                 }}
               />
             </label>
-            <div style={{ background: "#f8fafc", padding: "10px 12px", borderRadius: "8px", margin: "14px 0", fontSize: "12px", color: "#64748b" }}>
+            <div className="import-modal-summary">
               <b>包含列：</b> {visibleColumnSettings.map((c) => c.label).join(" · ")}
             </div>
             <div className="modal-actions" style={{ display: "flex", justifyContent: "flex-end", gap: "8px" }}>
