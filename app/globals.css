@@ -4057,79 +4057,103 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 .app-confirm-backdrop {
   z-index: 100300 !important;
   background: rgba(15, 23, 42, 0.34) !important;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
 }
 .app-confirm-modal {
-  width: min(400px, calc(100vw - 32px)) !important;
-  padding: 20px 20px 16px !important;
-  border-radius: 14px !important;
-  border: 1px solid #eef2f6 !important;
-  box-shadow: 0 22px 50px rgba(15, 23, 42, 0.2) !important;
+  width: min(360px, calc(100vw - 32px)) !important;
+  padding: 24px 22px 20px !important;
+  border-radius: 18px !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(28px) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(185%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22), 0 4px 16px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+  animation: modalScaleUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .app-confirm-head {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 12px;
 }
 .app-confirm-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  background: #fef3c7;
+  background: rgba(245, 158, 11, 0.14);
   color: #d97706;
 }
 .app-confirm-icon.is-danger {
-  background: #fee2e2;
-  color: #dc2626;
+  background: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
 }
 .app-confirm-text {
   min-width: 0;
-  flex: 1;
+  width: 100%;
 }
 .app-confirm-text h3 {
-  margin: 1px 0 5px;
-  font-size: 15.5px;
+  margin: 0 0 6px;
+  font-size: 16px;
   font-weight: 700;
+  line-height: 1.35;
   color: #0f172a;
 }
 .app-confirm-text p {
   margin: 0;
   font-size: 13.5px;
-  line-height: 1.5;
-  color: #475569;
+  line-height: 1.55;
+  color: #64748b;
+  word-break: break-word;
 }
 .app-confirm-actions {
   display: flex;
-  justify-content: flex-end;
   align-items: center;
-  gap: 8px;
-  margin-top: 18px;
+  gap: 10px;
+  margin-top: 20px;
+  width: 100%;
+}
+.app-confirm-actions .pill-button,
+.app-confirm-actions .yellow-btn,
+.app-confirm-danger-btn {
+  flex: 1;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
 }
 .app-confirm-actions .pill-button {
-  height: 34px;
-  padding: 0 14px;
-  font-size: 13px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+}
+.app-confirm-actions .pill-button:hover {
+  background: #e2e8f0;
+  color: #0f172a;
 }
 .app-confirm-danger-btn {
-  height: 34px;
-  padding: 0 15px;
   border: 0;
-  border-radius: 999px;
   background: #ef4444;
   color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.15s, transform 0.12s;
+  box-shadow: 0 2px 10px rgba(239, 68, 68, 0.28);
 }
 .app-confirm-danger-btn:hover {
   background: #dc2626;
 }
-.app-confirm-danger-btn:active {
+.app-confirm-danger-btn:active,
+.app-confirm-actions .pill-button:active,
+.app-confirm-actions .yellow-btn:active {
   transform: scale(0.97);
 }
 
@@ -9230,12 +9254,37 @@ select option {
   .cover-modal-dialog,
   .modal-card,
   .account-modal-dialog,
-  .column-settings-modal,
-  .app-confirm-modal {
+  .column-settings-modal {
     background: #151b23 !important;
     border-color: #2a3444 !important;
     color: #f1f5f9 !important;
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6) !important;
+  }
+  .app-confirm-backdrop {
+    background: rgba(2, 6, 14, 0.56) !important;
+  }
+  .app-confirm-modal {
+    background: rgba(24, 30, 40, 0.92) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #f1f5f9 !important;
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  }
+  .app-confirm-icon {
+    background: rgba(245, 158, 11, 0.16) !important;
+    color: #fbbf24 !important;
+  }
+  .app-confirm-icon.is-danger {
+    background: rgba(239, 68, 68, 0.16) !important;
+    color: #f87171 !important;
+  }
+  .app-confirm-actions .pill-button {
+    background: #232c3a !important;
+    border-color: #334155 !important;
+    color: #e2e8f0 !important;
+  }
+  .app-confirm-actions .pill-button:hover {
+    background: #2d3848 !important;
+    color: #ffffff !important;
   }
   .cover-simple-stage {
     background: #0d1117 !important;
