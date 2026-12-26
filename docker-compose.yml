@@ -4,12 +4,25 @@ services:
     container_name: mediastory
     restart: unless-stopped
     ports:
-      - "676:676"
+      - "127.0.0.1:676:676"
     environment:
       PORT: "676"
       HOSTNAME: "0.0.0.0"
       DATA_DIR: "/app/data"
       ACCESS_KEY: "${ACCESS_KEY:-mediastory}"
+      NODE_OPTIONS: "--max-old-space-size=384"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:676/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     volumes:
       - mediastory_data:/app/data
 

@@ -6,3 +6,15 @@ data
 work
 outputs
 .env
+.env.*
+mediastory-*.tar.gz
+mediastory-*.zip
+README.md
+design-qa.md
+.openai
+examples
+tests
+worker
+drizzle
+pnpm-lock.yaml
+pnpm-workspace.yaml

@@ -1235,6 +1235,21 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   position: relative;
   width: 100%;
   margin-top: auto;
+  z-index: 50;
+}
+.bolt-brand {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.bolt-brand:hover {
+  transform: scale(1.04);
+}
+.project-rail {
+  z-index: 45;
+  overflow: visible;
 }
 .account-button {
   width: 100%;
@@ -1252,7 +1267,8 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   cursor: pointer;
   transition: all 0.15s ease;
 }
-.account-button:hover {
+.account-button:hover,
+.account-button.active {
   background: #f1f5f9;
   color: #0f172a;
 }
@@ -6580,15 +6596,28 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   justify-content: center;
 }
 @media (min-width: 1051px) {
+  .project-header .back-button,
+  .project-header .project-name,
+  .project-tools {
+    position: relative;
+    z-index: 6;
+  }
+  .project-tools {
+    grid-column: 4;
+    justify-self: end;
+  }
+  .flow-nav {
+    position: relative;
+    z-index: 2;
+  }
+}
+@media (min-width: 1280px) {
   .flow-nav {
     position: absolute;
     left: 50%;
     top: 0;
     transform: translateX(-50%);
-  }
-  .project-tools {
-    grid-column: 4;
-    justify-self: end;
+    z-index: 2;
   }
 }
 .flow-nav button {
@@ -7515,6 +7544,8 @@ body.is-dragging-plan-col * {
   }
   .project-rail .account-anchor {
     flex: 1;
+    width: auto !important;
+    margin-top: 0 !important;
     display: flex;
     justify-content: center;
   }
@@ -9486,55 +9517,941 @@ select option {
 }
 
 /* =========================================================================
+   Cover Editorial Polish & Smart Product Cutout Studio Framing
+   ========================================================================= */
+.cover-meta-nowrap {
+  white-space: nowrap;
+}
+.cover-edit-meta {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+}
+.cover-edit-meta-item.cover-meta-date {
+  flex: 0 0 auto;
+  text-align: right;
+}
+.cover-comm-footer {
+  gap: 18px !important;
+}
+.cover-comm-item.cover-meta-date {
+  flex: 0 0 auto;
+  text-align: right;
+}
+
+/* Remove redundant shadowed white frame on white cover page */
+.cover-view-editorial {
+  gap: 32px !important;
+  padding: 28px 32px !important;
+}
+.cover-edit-left {
+  background: radial-gradient(circle at 50% 42%, #f9f9fb 0%, #efeff2 100%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.06) !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+}
+.cover-edit-left img.is-portrait-fit,
+.cover-comm-hero-wrap img.is-portrait-fit {
+  object-fit: contain !important;
+  padding: 14px !important;
+}
+.cover-edit-left.has-cutout,
+.cover-comm-hero-wrap.has-cutout {
+  background: radial-gradient(circle at 50% 38%, #f8f8fa 0%, #ececef 100%) !important;
+  border: 1px solid rgba(0, 0, 0, 0.05) !important;
+  box-shadow: none !important;
+}
+.cover-edit-left img.is-cutout-fit,
+.cover-comm-hero-wrap img.is-cutout-fit {
+  object-fit: contain !important;
+  padding: 16px !important;
+  mix-blend-mode: multiply !important;
+}
+
+/* Refined vertical rhythm & editorial typography */
+.cover-edit-right {
+  padding: 6px 0 4px !important;
+}
+.cover-edit-top {
+  padding-bottom: 16px !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.07) !important;
+}
+.cover-edit-body {
+  margin: auto 0 !important;
+  padding: 22px 0 !important;
+}
+.cover-edit-accent {
+  width: 32px !important;
+  height: 3px !important;
+  margin-bottom: 16px !important;
+}
+.cover-edit-title {
+  font-size: clamp(25px, 2.7vw, 34px) !important;
+  letter-spacing: -0.025em !important;
+  line-height: 1.14 !important;
+}
+.cover-edit-subtitle {
+  font-size: 14px !important;
+  line-height: 1.55 !important;
+  color: #52525b !important;
+}
+.cover-edit-specs {
+  margin-top: 18px !important;
+  gap: 7px !important;
+}
+.cover-edit-specs span {
+  background: #f4f4f5 !important;
+  border-color: #e4e4e7 !important;
+  color: #52525b !important;
+  font-variant-numeric: tabular-nums;
+}
+.cover-inline-editable.is-placeholder {
+  font-style: normal !important;
+  color: #a1a1aa !important;
+  opacity: 0.72;
+}
+
+/* Home Project Cards — seamless studio pedestal for white-bg cutouts */
+.folder-cover-editorial-media img.is-portrait-fit,
+.folder-cover-comm-hero img.is-portrait-fit {
+  object-fit: contain !important;
+  padding: 6px !important;
+}
+.folder-cover-editorial-media.has-cutout,
+.folder-cover-comm-hero.has-cutout {
+  background: radial-gradient(circle at 50% 38%, #f7f7f9 0%, #e5e5ea 100%) !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+}
+.folder-cover-editorial-media img.is-cutout-fit,
+.folder-cover-comm-hero img.is-cutout-fit {
+  object-fit: contain !important;
+  padding: 7px !important;
+  mix-blend-mode: multiply !important;
+}
+.folder-cover-editorial {
+  padding: 10px !important;
+  gap: 11px !important;
+}
+.folder-cover-accent {
+  width: 22px !important;
+  height: 3px !important;
+}
+.folder-cover-editorial-count,
+.folder-cover-comm-count {
+  font-variant-numeric: tabular-nums;
+}
+.folder-open:hover .folder-visual.has-cover-card {
+  border-color: rgba(245, 158, 11, 0.42) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28) !important;
+}
+
+/* =========================================================================
+   Tablet, Mobile & Touch UX Optimizations (iPad / iPhone / Android)
+   (Layout/spacing/touch only — preserves both Light & Dark theme colors)
+   ========================================================================= */
+
+/* Eliminate 300ms tap delay & improve dynamic viewport height */
+button,
+[role="button"],
+a,
+input[type="checkbox"],
+input[type="radio"],
+select {
+  touch-action: manipulation;
+}
+.loading-page,
+.login-page,
+.projects-shell,
+.project-shell,
+.export-screen {
+  min-height: 100dvh;
+}
+.project-rail {
+  height: 100dvh;
+}
+
+/* Smooth touch-device interactions (no hover-only hidden controls) */
+@media (hover: none), (pointer: coarse) {
+  .row-actions,
+  .card-menu,
+  .plan-col-actions,
+  .plan-shot .plan-edit-button,
+  .plan-shot .plan-drag-handle,
+  .story-card footer button {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+  .row-select-btn {
+    opacity: 1 !important;
+  }
+  .insert-shot,
+  .table-top-insert-line .insert-shot-top {
+    opacity: 0.72 !important;
+    pointer-events: auto !important;
+  }
+  .cover-hero-editable .cover-hero-overlay {
+    opacity: 1 !important;
+    background: linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, 0.5) 100%) !important;
+    align-items: flex-end !important;
+    padding-bottom: 12px !important;
+  }
+  .shot-table,
+  .plan-board,
+  .print-stage,
+  .flow-nav,
+  .template-cards-row,
+  .cover-simple-stage,
+  .cover-simple-tpls,
+  .cover-simple-brands,
+  .notice-steps {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* ---- Tablet (iPad Portrait & Small Landscape: 769px - 1100px) ---- */
+@media (max-width: 1100px) and (min-width: 769px) {
+  .projects-shell {
+    grid-template-columns: 76px 1fr !important;
+  }
+  .projects-main {
+    padding: 24px 22px 84px !important;
+  }
+  .project-grid {
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)) !important;
+    gap: 24px 18px !important;
+  }
+  .folder-card,
+  .new-project {
+    max-width: none !important;
+    width: 100% !important;
+  }
+
+  /* Keep all project header tools reachable on iPad instead of hiding them */
+  .project-header {
+    grid-template-columns: 36px minmax(110px, 180px) 1fr auto !important;
+    padding: 0 14px !important;
+    gap: 8px !important;
+  }
+  .project-tools {
+    display: flex !important;
+    gap: 6px !important;
+  }
+  .project-tools .round-button,
+  .project-tools .pill-button {
+    display: inline-flex !important;
+    height: 36px !important;
+  }
+  .project-tools .round-button {
+    width: 36px !important;
+  }
+  .project-tools .pill-button {
+    padding: 0 12px !important;
+    font-size: 12.5px !important;
+  }
+  .project-tools .cover-btn span {
+    display: none;
+  }
+  .flow-nav {
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    justify-content: center !important;
+  }
+  .flow-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Comfortable iPad table, cards & kanban scrolling */
+  .shot-table {
+    max-height: calc(100dvh - 160px) !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .story-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    padding: 12px 16px !important;
+  }
+  .plan-board {
+    padding: 16px 18px 28px !important;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+  .plan-column {
+    flex: 0 0 296px !important;
+    width: 296px !important;
+    min-width: 296px !important;
+    max-width: 296px !important;
+    scroll-snap-align: start;
+  }
+
+  /* Export screen stacks on iPad portrait so preview uses full width */
+  .export-screen {
+    grid-template-columns: 1fr !important;
+  }
+  .export-sidebar {
+    position: static !important;
+    height: auto !important;
+  }
+  .print-stage {
+    padding: 18px !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Cover modal fits nicely on iPad */
+  .cover-modal-dialog {
+    width: calc(100vw - 32px) !important;
+    max-height: calc(100dvh - 32px) !important;
+  }
+  .cover-simple-stage {
+    padding: 16px !important;
+  }
+  .cover-view-editorial {
+    gap: 22px !important;
+    padding: 20px 22px !important;
+  }
+}
+
+/* ---- Extra iPad Compact Header Protection (769px - 920px) ---- */
+@media (max-width: 920px) and (min-width: 769px) {
+  .project-header {
+    height: auto !important;
+    grid-template-columns: 34px 1fr auto !important;
+    padding: 8px 14px 0 !important;
+    gap: 6px 8px !important;
+  }
+  .flow-nav {
+    grid-column: 1 / -1 !important;
+    height: 44px !important;
+    justify-content: flex-start !important;
+  }
+  .flow-nav button {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 96px !important;
+  }
+  .page-toolbar {
+    padding: 10px 14px !important;
+    gap: 8px !important;
+  }
+}
+
+/* ---- Mobile (<= 768px) Enhanced Polish ---- */
+@media (max-width: 768px) {
+  /* Fix shooting plan vertical scroll trap on mobile grid layout */
+  .plan-flow-page {
+    overflow-y: auto !important;
+    height: auto !important;
+    min-height: calc(100dvh - 104px) !important;
+  }
+  .plan-board {
+    overflow-x: hidden !important;
+    overflow-y: visible !important;
+    height: auto !important;
+    padding: 12px 12px calc(88px + env(safe-area-inset-bottom)) !important;
+  }
+  .plan-column {
+    flex: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  /* Storyboard table without cramped nested height box */
+  .shot-table {
+    margin: 10px 10px calc(78px + env(safe-area-inset-bottom)) !important;
+    max-height: calc(100dvh - 170px) !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .table-summary {
+    padding: 8px 12px calc(18px + env(safe-area-inset-bottom)) !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  /* Better mobile header tools (keep More menu visible, compact sizing) */
+  .project-tools .round-button {
+    display: inline-flex !important;
+    width: 34px !important;
+    height: 34px !important;
+  }
+  .project-tools .pill-button {
+    height: 34px !important;
+    padding: 0 10px !important;
+  }
+  .flow-nav {
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+  }
+  .flow-nav button {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 84px !important;
+    padding: 0 14px 0 18px !important;
+    scroll-snap-align: start;
+  }
+
+  /* Keep Settings cascading popover stacked vertically inside phone viewport */
+  .sb-settings-wrapper {
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    top: auto !important;
+    bottom: calc(12px + env(safe-area-inset-bottom)) !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    max-height: 72dvh !important;
+    overflow-y: auto !important;
+    z-index: 120 !important;
+  }
+  .sb-main-menu,
+  .sb-submenu-card {
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  /* Floating batch / plan docks scroll horizontally instead of overflowing phone */
+  .batch-actions-dock,
+  .plan-floating-dock {
+    max-width: calc(100vw - 20px) !important;
+    bottom: calc(14px + env(safe-area-inset-bottom)) !important;
+    padding: 6px 10px !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .batch-actions-dock::-webkit-scrollbar,
+  .plan-floating-dock::-webkit-scrollbar {
+    display: none;
+  }
+  .batch-actions-dock button,
+  .plan-floating-dock button,
+  .batch-selected-count,
+  .plan-dock-count {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* Toast & popovers clear bottom navigation & safe area */
+  .toast {
+    bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+    max-width: calc(100vw - 32px) !important;
+    white-space: normal !important;
+    text-align: center;
+  }
+  .account-popover {
+    width: min(260px, calc(100vw - 24px)) !important;
+    right: 12px !important;
+  }
+  .apple-select-menu,
+  .apple-date-menu,
+  .apple-time-menu,
+  .col-settings-popover,
+  .cover-hero-shot-popover {
+    max-width: calc(100vw - 24px) !important;
+  }
+
+  /* Cover Editor Modal stacks cleanly on phones */
+  .cover-modal-dialog {
+    width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 20px) !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  .cover-modal-header {
+    padding: 12px 14px !important;
+    flex-shrink: 0;
+  }
+  .cover-modal-header h2 {
+    font-size: 16px !important;
+  }
+  .cover-header-switch-wrap span:last-child {
+    font-size: 11px !important;
+  }
+  .cover-simple-toolbar {
+    padding: 10px 12px !important;
+    gap: 8px !important;
+    flex-shrink: 0;
+  }
+  .cover-toolbar-row {
+    align-items: flex-start !important;
+    gap: 8px !important;
+  }
+  .cover-simple-tpls,
+  .cover-simple-brands {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    max-width: 100%;
+  }
+  .cover-simple-tpls::-webkit-scrollbar,
+  .cover-simple-brands::-webkit-scrollbar {
+    display: none;
+  }
+  .cover-simple-tpl-pill,
+  .cover-brand-chip,
+  .cover-brand-name-input {
+    flex-shrink: 0 !important;
+  }
+  .cover-simple-stage {
+    padding: 12px !important;
+    align-items: flex-start !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .cover-simple-canvas {
+    aspect-ratio: auto !important;
+    min-height: 0 !important;
+  }
+  .cover-view-editorial {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+    padding: 16px !important;
+  }
+  .cover-edit-left {
+    aspect-ratio: 4 / 3 !important;
+    height: auto !important;
+  }
+  .cover-edit-body {
+    padding: 12px 0 !important;
+  }
+  .cover-edit-meta,
+  .cover-comm-footer {
+    flex-wrap: wrap !important;
+    gap: 10px 16px !important;
+  }
+  .cover-edit-meta-item.cover-meta-date,
+  .cover-comm-item.cover-meta-date {
+    text-align: left !important;
+  }
+  .cover-modal-footer {
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    justify-content: space-between !important;
+    flex-shrink: 0;
+  }
+  .cover-modal-footer > div {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+  .cover-modal-footer small,
+  .cover-modal-footer .cover-footer-hint {
+    display: none !important;
+  }
+
+  /* Template Library, Account & Trash Modals fit phones cleanly */
+  .template-lib-dialog {
+    width: calc(100vw - 20px) !important;
+    max-height: calc(100dvh - 28px) !important;
+    padding: 18px 16px 20px !important;
+    overflow-y: auto !important;
+  }
+  .template-cards-row {
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+  .template-card,
+  .tmpl-add-card {
+    scroll-snap-align: start;
+    flex-shrink: 0 !important;
+  }
+  .account-modal-dialog,
+  .trash-modal-dialog {
+    width: calc(100vw - 20px) !important;
+    max-height: calc(100dvh - 28px) !important;
+  }
+
+  /* Screening player safe-area & wrapping controls */
+  .screening-close-pinned {
+    top: calc(12px + env(safe-area-inset-top)) !important;
+    left: 12px !important;
+  }
+  .screening-topbar {
+    padding-top: env(safe-area-inset-top) !important;
+    height: calc(52px + env(safe-area-inset-top)) !important;
+  }
+  .screening-controls-bar {
+    padding: 8px 12px calc(12px + env(safe-area-inset-bottom)) !important;
+  }
+  .screening-side-arrow {
+    width: 34px !important;
+    height: 34px !important;
+  }
+  .screening-side-arrow.left {
+    left: 8px !important;
+  }
+  .screening-side-arrow.right {
+    right: 8px !important;
+  }
+
+  /* Comfortable tap targets on home controls */
+  .projects-sort-btn,
+  .win-up-btn,
+  .win-new-folder-btn {
+    min-height: 36px !important;
+  }
+  .search-box input,
+  .project-name,
+  .cover-brand-name-input {
+    font-size: 16px !important;
+  }
+  .projects-main {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* ---- Small Phones (<= 480px) ---- */
+@media (max-width: 480px) {
+  .login-card {
+    padding: 28px 22px !important;
+    border-radius: 16px !important;
+  }
+  .login-card h1 {
+    font-size: 24px !important;
+  }
+  .projects-main {
+    padding: 16px 12px calc(84px + env(safe-area-inset-bottom)) !important;
+  }
+  .project-grid {
+    gap: 18px 12px !important;
+  }
+  .projects-actions {
+    flex-wrap: nowrap !important;
+  }
+  .projects-actions .pill-button {
+    padding: 0 12px !important;
+    font-size: 12.5px !important;
+    white-space: nowrap;
+  }
+  .project-tools .pill-button {
+    width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    font-size: 0 !important;
+    position: relative;
+  }
+  .project-tools .pill-button svg {
+    width: 16px !important;
+    height: 16px !important;
+    flex-shrink: 0;
+  }
+  .project-tools .cover-btn span:not(.active-dot) {
+    display: none !important;
+  }
+  .project-tools .cover-btn .active-dot {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    margin: 0 !important;
+  }
+  .cover-modal-footer button {
+    flex: 1 1 auto !important;
+    justify-content: center !important;
+  }
+}
+
+/* =========================================================================
+   Mobile Home Visual Polish (Based on Real Device Screenshot)
+   ========================================================================= */
+@media (max-width: 768px) {
+  /* Symmetric 50/50 bottom tab bar with crisp icon/avatar sizing */
+  .project-rail {
+    height: calc(66px + env(safe-area-inset-bottom)) !important;
+    padding: 6px 14px env(safe-area-inset-bottom) !important;
+    gap: 8px !important;
+  }
+  .project-rail nav {
+    flex: 1 !important;
+    display: flex !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .project-rail nav button {
+    flex: 0 1 132px !important;
+    width: 100% !important;
+    height: 50px !important;
+    padding: 6px 12px !important;
+    border-radius: 14px !important;
+    border: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+    gap: 3px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    justify-content: center !important;
+    align-items: center !important;
+  }
+  .project-rail nav button:focus:not(:focus-visible) {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+  .project-rail nav button svg {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  .project-rail .account-anchor {
+    flex: 1 !important;
+    display: flex !important;
+    justify-content: center !important;
+    margin: 0 !important;
+  }
+  .project-rail .account-button {
+    flex: 0 1 132px !important;
+    width: 100% !important;
+    height: 50px !important;
+    padding: 6px 12px !important;
+    margin: 0 !important;
+    border-radius: 14px !important;
+    outline: none !important;
+    gap: 3px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    justify-content: center !important;
+    align-items: center !important;
+  }
+  .project-rail .account-button .user-w-avatar {
+    width: 26px !important;
+    height: 26px !important;
+  }
+  .project-rail .account-button span {
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+  }
+
+  /* Compact top bar: Title left, Sort right on one single row */
+  .projects-main {
+    padding: calc(18px + env(safe-area-inset-top)) 14px calc(94px + env(safe-area-inset-bottom)) !important;
+  }
+  .projects-top {
+    gap: 12px !important;
+  }
+  .projects-top > div:first-child {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+  }
+  .projects-top h1 {
+    font-size: 22px !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+  }
+  .projects-sort-wrap {
+    margin-top: 0 !important;
+    gap: 6px !important;
+    font-size: 12px !important;
+    flex-shrink: 0;
+  }
+  .projects-sort-btn {
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 10px !important;
+    border-radius: 9px !important;
+    font-size: 12px !important;
+  }
+  .projects-sort-menu {
+    left: auto !important;
+    right: 0 !important;
+  }
+  .search-box {
+    height: 40px !important;
+    border-radius: 11px !important;
+  }
+  .projects-actions .pill-button {
+    height: 40px !important;
+    border-radius: 11px !important;
+    padding: 0 14px !important;
+    font-size: 13px !important;
+  }
+
+  /* Pixel-aligned 2-column cards & cleaner folder visual */
+  .project-grid {
+    gap: 22px 12px !important;
+    margin-top: 16px !important;
+  }
+  .new-project div {
+    box-sizing: border-box !important;
+    border-width: 1.5px !important;
+  }
+  .folder-visual,
+  .win-folder-visual,
+  .new-project div {
+    border-radius: 14px !important;
+  }
+  .win-folder-visual .glass-folder-icon {
+    transform: scale(0.9);
+    transform-origin: center center;
+  }
+  .folder-open h3,
+  .new-project b {
+    margin-top: 8px !important;
+    font-size: 13.5px !important;
+    padding-right: 26px !important;
+  }
+  .folder-open small,
+  .new-project span {
+    font-size: 11.5px !important;
+  }
+  .folder-card .card-menu {
+    opacity: 0.72 !important;
+    bottom: 16px !important;
+    right: 0 !important;
+    width: 28px !important;
+    height: 28px !important;
+    display: grid !important;
+    place-items: center !important;
+    border-radius: 8px !important;
+    padding: 0 !important;
+  }
+
+  /* Sleeker floating Trash button clearing bottom bar */
+  .floating-trash-btn {
+    right: 16px !important;
+    bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+    gap: 4px !important;
+  }
+  .floating-trash-circle {
+    width: 44px !important;
+    height: 44px !important;
+  }
+  .floating-trash-circle svg {
+    width: 19px !important;
+    height: 19px !important;
+  }
+  .floating-trash-label {
+    font-size: 10px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Better breathing room inside narrow 2-column cover thumbnails */
+  .folder-cover-editorial {
+    grid-template-columns: 42% 1fr !important;
+    padding: 7px !important;
+    gap: 7px !important;
+  }
+  .folder-cover-editorial-media {
+    border-radius: 7px !important;
+  }
+  .folder-cover-editorial-media.has-cutout {
+    padding: 0 !important;
+  }
+  .folder-cover-editorial-media img.is-cutout-fit {
+    padding: 4px !important;
+  }
+  .folder-cover-editorial-brand img {
+    height: 8.5px !important;
+  }
+  .folder-cover-editorial-kicker {
+    font-size: 7.5px !important;
+    padding: 1px 5px !important;
+  }
+  .folder-cover-editorial-body {
+    gap: 4px !important;
+  }
+  .folder-cover-accent {
+    width: 18px !important;
+    height: 2.5px !important;
+  }
+  .folder-cover-editorial-body strong {
+    font-size: 10.5px !important;
+    line-height: 1.24 !important;
+  }
+  .folder-cover-editorial-count,
+  .folder-cover-comm-count {
+    font-size: 8.5px !important;
+    padding: 2px 5px !important;
+  }
+}
+
+/* =========================================================================
    Automatic Dark Mode (@media (prefers-color-scheme: dark))
    ========================================================================= */
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --ink: #f1f5f9;
-    --muted: #94a3b8;
-    --line: #283241;
-    --soft: #0d1117;
-    --white: #151b23;
+    --ink: #f5f5f5;
+    --muted: #a1a1aa;
+    --line: #222222;
+    --soft: #000000;
+    --white: #0a0a0a;
     --danger: #f87171;
   }
 
   html,
   body {
-    background: #0d1117 !important;
-    color: #f1f5f9 !important;
+    background: #000000 !important;
+    color: #f5f5f5 !important;
   }
 
   /* Loading & Login */
   .loading-page,
   .login-page {
-    background: radial-gradient(circle at 50% 42%, #181f29 0%, #0d1117 72%) !important;
-    color: #94a3b8 !important;
+    background: #000000 !important;
+    color: #a1a1aa !important;
   }
   .loading-text {
-    color: #94a3b8 !important;
+    color: #a1a1aa !important;
   }
   .loading-progress-track {
-    background: #232c3a !important;
+    background: #1f1f1f !important;
   }
   .login-card {
-    background: #151b23 !important;
-    border-color: #283241 !important;
+    background: #0a0a0a !important;
+    border-color: #222222 !important;
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55) !important;
   }
   .login-card input,
   .search-box,
-  .project-sort-select {
-    background: #10151d !important;
-    border-color: #2c3747 !important;
-    color: #f1f5f9 !important;
+  .project-sort-select,
+  .projects-sort-btn {
+    background: #0d0d0d !important;
+    border-color: #262626 !important;
+    color: #f5f5f5 !important;
+  }
+  .projects-sort-btn:hover {
+    background: #1a1a1a !important;
+    border-color: #404040 !important;
+    color: #ffffff !important;
+  }
+  .projects-sort-btn svg {
+    color: #a1a1aa !important;
+  }
+  .projects-sort-menu button.is-active {
+    background: rgba(245, 158, 11, 0.18) !important;
+    color: #fcd34d !important;
+  }
+  .projects-breadcrumb-bar {
+    background: #0a0a0a !important;
+    border-color: #222222 !important;
+  }
+  .win-up-btn {
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #e5e5e5 !important;
+  }
+  .win-up-btn:hover {
+    background: #1c1c1c !important;
+    color: #ffffff !important;
+  }
+  .win-crumb-sep {
+    color: #525252 !important;
   }
   .search-box input {
     background: transparent !important;
-    color: #f1f5f9 !important;
+    color: #f5f5f5 !important;
   }
   .search-box svg {
-    color: #64748b !important;
+    color: #737373 !important;
   }
 
   /* Buttons */
@@ -9549,9 +10466,9 @@ select option {
   .col-width-preset-chip,
   .duration-step-btn,
   .duration-modal-step {
-    background: #1c232e !important;
-    border-color: #2d3848 !important;
-    color: #e2e8f0 !important;
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #e5e5e5 !important;
   }
   .pill-button:hover,
   .round-button:hover,
@@ -9562,8 +10479,8 @@ select option {
   .col-width-preset-chip:hover,
   .duration-step-btn:hover:not(:disabled),
   .duration-modal-step:hover {
-    background: #26303f !important;
-    border-color: #475569 !important;
+    background: #1f1f1f !important;
+    border-color: #525252 !important;
     color: #ffffff !important;
   }
   .col-width-preset-chip.active {
@@ -9576,39 +10493,58 @@ select option {
   .projects-shell,
   .soft-bg,
   .plan-flow-page {
-    background: #0d1117 !important;
+    background: #000000 !important;
   }
   .project-rail {
-    background: #12171f !important;
-    border-right-color: #242d3a !important;
+    background: #050505 !important;
+    border-right-color: #1a1a1a !important;
+  }
+  @media (max-width: 768px) {
+    .project-rail {
+      background: rgba(10, 10, 10, 0.94) !important;
+      border-top: 1px solid #1f1f1f !important;
+      border-right-color: transparent !important;
+    }
+    .project-rail nav button.active {
+      background: rgba(245, 158, 11, 0.14) !important;
+      color: #fcd34d !important;
+      border: 0 !important;
+    }
+    .floating-trash-circle {
+      background: rgba(20, 20, 20, 0.88) !important;
+      backdrop-filter: blur(18px) saturate(160%) !important;
+    }
   }
   .bolt-brand {
-    border-bottom-color: #242d3a !important;
+    border-bottom-color: #1a1a1a !important;
   }
   .project-rail nav button.active {
-    background: rgba(99, 102, 241, 0.16) !important;
-    color: #a5b4fc !important;
+    background: rgba(245, 158, 11, 0.14) !important;
+    color: #fcd34d !important;
   }
   .projects-top p,
   .projects-sort-wrap span,
   .folder-open small,
   .new-project span {
-    color: #94a3b8 !important;
+    color: #a1a1aa !important;
   }
   .projects-top p b,
   .folder-open h3,
   .new-project b {
-    color: #f1f5f9 !important;
+    color: #f5f5f5 !important;
   }
+  .new-project div,
   .new-project-drop-card {
-    background: #161d27 !important;
-    border-color: #364152 !important;
-    color: #94a3b8 !important;
+    background: #0d0d0d !important;
+    border-color: #2e2e2e !important;
+    color: #a1a1aa !important;
   }
+  .new-project:hover div,
   .new-project-drop-card:hover {
-    background: #1d2634 !important;
+    background: #171717 !important;
     border-color: #f59e0b !important;
     color: #fcd34d !important;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55) !important;
   }
   .folder-visual {
     background: #3d3118 !important;
@@ -9618,21 +10554,21 @@ select option {
   .folder-visual.has-cover-typo,
   .folder-visual.has-cover-editorial,
   .folder-visual.has-cover-card {
-    background: #161d27 !important;
-    border-color: #303a49 !important;
+    background: #0d0d0d !important;
+    border-color: #262626 !important;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35) !important;
   }
   .folder-cover-commercial,
   .folder-cover-classic {
-    background: linear-gradient(165deg, #1b222e 0%, #141923 100%) !important;
+    background: linear-gradient(165deg, #121212 0%, #080808 100%) !important;
   }
   .folder-cover-centered {
     background:
       radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.16) 0%, transparent 56%),
-      #161d27 !important;
+      #0d0d0d !important;
   }
   .folder-cover-comm-hero {
-    background: #121720 !important;
+    background: #080808 !important;
     border-color: rgba(255, 255, 255, 0.08) !important;
   }
   .folder-cover-comm-foot,
@@ -9645,18 +10581,18 @@ select option {
   .folder-cover-centered-body strong,
   .folder-cover-classic-body strong,
   .folder-cover-mini-brand b {
-    color: #f8fafc !important;
+    color: #fafafa !important;
   }
   .folder-cover-classic-body small,
   .folder-cover-centered-foot span,
   .folder-cover-classic-foot span,
   .folder-cover-mini-tag {
-    color: #94a3b8 !important;
+    color: #a1a1aa !important;
   }
   .folder-cover-mini-pill,
   .folder-cover-comm-count {
-    background: rgba(30, 41, 59, 0.85) !important;
-    color: #cbd5e1 !important;
+    background: rgba(28, 28, 28, 0.85) !important;
+    color: #d4d4d8 !important;
   }
   .folder-cover-centered-pill {
     background: rgba(245, 158, 11, 0.2) !important;
@@ -9666,117 +10602,117 @@ select option {
     filter: brightness(0) invert(1) !important;
   }
   .folder-cover-photo {
-    background: #161d27 !important;
+    background: #0d0d0d !important;
   }
   .folder-cover-editorial {
     background:
       radial-gradient(circle at 92% 12%, rgba(245, 158, 11, 0.14) 0%, transparent 48%),
-      linear-gradient(155deg, #1b222e 0%, #141923 100%) !important;
+      linear-gradient(155deg, #121212 0%, #080808 100%) !important;
   }
   .folder-cover-editorial-media {
-    background: #121720 !important;
+    background: #080808 !important;
     border-color: rgba(255, 255, 255, 0.08) !important;
   }
   .folder-cover-editorial-body strong {
-    color: #f8fafc !important;
+    color: #fafafa !important;
   }
   .folder-cover-editorial-brand b {
-    color: #e2e8f0 !important;
+    color: #e5e5e5 !important;
   }
   .folder-cover-editorial-brand img[alt="ulefone"] {
     filter: brightness(0) invert(1) !important;
   }
   .folder-cover-editorial-count {
-    background: rgba(30, 41, 59, 0.8) !important;
+    background: rgba(28, 28, 28, 0.8) !important;
     border-color: rgba(148, 163, 184, 0.24) !important;
-    color: #cbd5e1 !important;
+    color: #d4d4d8 !important;
   }
   .folder-visual .folder-cover-badge {
-    background: rgba(20, 26, 36, 0.8) !important;
+    background: rgba(14, 14, 14, 0.82) !important;
     border-color: rgba(255, 255, 255, 0.18) !important;
-    color: #f8fafc !important;
+    color: #fafafa !important;
   }
   .folder-visual .folder-cover-badge img[alt="ulefone"] {
     filter: brightness(0) invert(1) !important;
   }
   .folder-visual .folder-cover-badge b {
-    color: #f8fafc !important;
+    color: #fafafa !important;
   }
   .folder-cover-typo {
     background:
       radial-gradient(circle at 82% 20%, rgba(255, 209, 71, 0.2) 0%, transparent 55%),
       radial-gradient(circle at 18% 85%, rgba(148, 163, 184, 0.16) 0%, transparent 58%),
-      linear-gradient(155deg, #1e2633 0%, #141a24 100%) !important;
+      linear-gradient(155deg, #141414 0%, #080808 100%) !important;
   }
   .folder-cover-typo.is-typographic {
     background:
       radial-gradient(circle at 80% 18%, rgba(255, 209, 71, 0.24) 0%, transparent 56%),
       radial-gradient(circle at 16% 88%, rgba(251, 191, 36, 0.14) 0%, transparent 58%),
-      linear-gradient(155deg, #211f1a 0%, #17181d 100%) !important;
+      linear-gradient(155deg, #211f1a 0%, #0a0a0a 100%) !important;
   }
   .folder-cover-typo-body strong {
-    color: #f8fafc !important;
+    color: #fafafa !important;
   }
   .folder-cover-typo .folder-cover-count {
-    background: rgba(30, 41, 59, 0.72) !important;
+    background: rgba(28, 28, 28, 0.72) !important;
     border-color: rgba(148, 163, 184, 0.25) !important;
-    color: #e2e8f0 !important;
+    color: #e5e5e5 !important;
   }
   .project-folder-badge {
-    background: #1e293b !important;
-    color: #cbd5e1 !important;
+    background: #1a1a1a !important;
+    color: #d4d4d8 !important;
   }
   .card-menu {
-    color: #94a3b8 !important;
+    color: #a1a1aa !important;
   }
   .card-menu:hover {
-    background: #232c3b !important;
-    color: #f8fafc !important;
+    background: #1c1c1c !important;
+    color: #fafafa !important;
   }
 
   /* Project Header & Workflow Chevron Tabs */
   .project-header {
-    background: #151b23 !important;
-    border-bottom-color: #252f3d !important;
+    background: #0a0a0a !important;
+    border-bottom-color: #1c1c1c !important;
   }
   .project-name {
     background: transparent !important;
-    color: #f8fafc !important;
+    color: #fafafa !important;
   }
   .back-button {
-    color: #cbd5e1 !important;
+    color: #d4d4d8 !important;
   }
   .flow-nav button {
-    background: #151b23 !important;
-    color: #94a3b8 !important;
-    filter: drop-shadow(1.5px 0 0 #2b3544);
+    background: #0a0a0a !important;
+    color: #a1a1aa !important;
+    filter: drop-shadow(1.5px 0 0 #242424);
   }
   .flow-nav button:hover {
-    background: linear-gradient(90deg, #151b23 0%, #1e2633 100%) !important;
-    color: #e2e8f0 !important;
-    filter: drop-shadow(1.5px 0 0 #475569);
+    background: linear-gradient(90deg, #0a0a0a 0%, #141414 100%) !important;
+    color: #e5e5e5 !important;
+    filter: drop-shadow(1.5px 0 0 #525252);
   }
   .flow-nav button.active {
-    background: linear-gradient(90deg, #151b23 0%, #1d2532 32%, #252f3e 100%) !important;
+    background: linear-gradient(90deg, #0a0a0a 0%, #141414 32%, #1f1f1f 100%) !important;
     color: #ffffff !important;
-    filter: drop-shadow(1.5px 0 0 #475569);
+    filter: drop-shadow(1.5px 0 0 #525252);
   }
 
   /* Page Toolbar */
   .page-toolbar {
-    background: #151b23 !important;
-    border-bottom-color: #252f3d !important;
+    background: #0a0a0a !important;
+    border-bottom-color: #1c1c1c !important;
   }
   .plan-flow-page .page-toolbar {
     background: transparent !important;
   }
   .page-toolbar h1 {
-    color: #f8fafc !important;
+    color: #fafafa !important;
   }
   .quick-hint {
-    background: #1c232d !important;
-    border-color: #2d3746 !important;
-    color: #94a3b8 !important;
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #a1a1aa !important;
   }
   .help-dot {
     background: rgba(245, 158, 11, 0.18) !important;
@@ -9785,32 +10721,32 @@ select option {
 
   /* Storyboard Table */
   .shot-table {
-    background: #151b23 !important;
-    border-color: #26303f !important;
+    background: #0a0a0a !important;
+    border-color: #1f1f1f !important;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35) !important;
   }
   .table-head {
-    background: #1c232d !important;
-    color: #e2e8f0 !important;
+    background: #121212 !important;
+    color: #e5e5e5 !important;
   }
   .col-header-title,
   .table-head span {
-    color: #cbd5e1 !important;
+    color: #d4d4d8 !important;
   }
   .shot-row {
-    border-bottom-color: #232c3a !important;
+    border-bottom-color: #1f1f1f !important;
   }
   .shot-row.row-even {
-    background: #151b23 !important;
+    background: #0a0a0a !important;
   }
   .shot-row.row-odd {
-    background: #18202a !important;
+    background: #0f0f0f !important;
   }
   .shot-row:hover {
-    background: #1f2937 !important;
+    background: #1a1a1a !important;
   }
   .shot-row:focus-within {
-    background: #1c2532 !important;
+    background: #141414 !important;
   }
   .shot-row.is-selected {
     background: rgba(245, 158, 11, 0.12) !important;
@@ -9823,47 +10759,47 @@ select option {
   .col-head-cell,
   .sort-head-cell,
   .table-img-cell {
-    border-right-color: #283241 !important;
+    border-right-color: #222222 !important;
   }
   .shot-row > b,
   .shot-no-cell,
   .shot-row textarea,
   .shot-row input.cell-input,
   .duration-cell-wrap .duration-input {
-    color: #e2e8f0 !important;
+    color: #e5e5e5 !important;
   }
   .shot-row textarea:focus,
   .shot-row input.cell-input:focus {
-    background: #10151d !important;
+    background: #050505 !important;
     border-color: #f59e0b !important;
   }
   .shot-row textarea::placeholder,
   .shot-row input::placeholder {
-    color: #64748b !important;
+    color: #737373 !important;
   }
   .col-head-cell.is-col-dragging {
-    background: #232c3b !important;
+    background: #1c1c1c !important;
   }
   .col-head-cell.is-col-drop-before,
   .col-head-cell.is-col-drop-after {
     background: rgba(245, 158, 11, 0.14) !important;
   }
   .circle-checkbox {
-    background: #10151d;
-    border-color: #475569;
+    background: #050505;
+    border-color: #525252;
   }
   .drag-button {
-    color: #64748b !important;
+    color: #737373 !important;
   }
   .drag-button:hover {
-    background: #26303f !important;
-    color: #f1f5f9 !important;
+    background: #1f1f1f !important;
+    color: #f5f5f5 !important;
   }
   .insert-shot,
   .table-top-insert-line .insert-shot-top {
-    background: #1e2632 !important;
-    border-color: #334155 !important;
-    color: #e2e8f0 !important;
+    background: #141414 !important;
+    border-color: #333333 !important;
+    color: #e5e5e5 !important;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45) !important;
   }
   .insert-shot:hover {
@@ -9872,13 +10808,13 @@ select option {
     color: #0f172a !important;
   }
   .row-image {
-    background: #10151d !important;
-    border-color: #2d3848 !important;
+    background: #050505 !important;
+    border-color: #262626 !important;
   }
   .row-image.is-empty {
-    background: #1b222c !important;
-    border-color: #2f3a4a !important;
-    color: #94a3b8 !important;
+    background: #111111 !important;
+    border-color: #262626 !important;
+    color: #a1a1aa !important;
   }
   .row-image.is-empty:hover {
     background: rgba(245, 158, 11, 0.14) !important;
@@ -9886,29 +10822,29 @@ select option {
     color: #fbbf24 !important;
   }
   .row-actions button {
-    color: #94a3b8;
+    color: #a1a1aa;
   }
   .row-actions button:hover {
-    background: #26303f !important;
-    color: #f8fafc !important;
+    background: #1f1f1f !important;
+    color: #fafafa !important;
   }
   .empty-table {
-    background: #151b23 !important;
-    color: #94a3b8 !important;
-    border-color: #2d3746 !important;
+    background: #0a0a0a !important;
+    color: #a1a1aa !important;
+    border-color: #262626 !important;
   }
   .table-summary span {
-    background: #1c232d !important;
-    color: #94a3b8 !important;
+    background: #121212 !important;
+    color: #a1a1aa !important;
   }
   .table-summary b {
-    color: #f1f5f9 !important;
+    color: #f5f5f5 !important;
   }
 
   /* Storyboard Cards View */
   .story-card {
-    background: #151b23 !important;
-    border-color: #252f3d !important;
+    background: #0a0a0a !important;
+    border-color: #1c1c1c !important;
   }
   .story-card:hover {
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45) !important;
@@ -9918,61 +10854,61 @@ select option {
     border-color: #f59e0b !important;
   }
   .story-card h3 {
-    color: #f1f5f9 !important;
+    color: #f5f5f5 !important;
   }
   .story-tags span {
-    background: #1e2632 !important;
-    color: #cbd5e1 !important;
+    background: #141414 !important;
+    color: #d4d4d8 !important;
   }
   .story-card footer {
-    color: #94a3b8 !important;
+    color: #a1a1aa !important;
   }
   .story-card footer button:hover {
-    background: #232c3b !important;
+    background: #1c1c1c !important;
     color: #ffffff !important;
   }
 
   /* Shooting Plan Kanban Board */
   .plan-column {
-    background: #151b23 !important;
-    border-color: #26303f !important;
+    background: #0a0a0a !important;
+    border-color: #1f1f1f !important;
     box-shadow: 0 4px 18px rgba(0, 0, 0, 0.32) !important;
   }
   .plan-column > header {
-    background: #151b23 !important;
+    background: #0a0a0a !important;
   }
   .plan-column.is-col-dragging {
-    background: #1e2329 !important;
+    background: #141414 !important;
     border-color: #f59e0b !important;
     box-shadow: 0 22px 48px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(245, 158, 11, 0.35) !important;
   }
   .plan-col-title-left h2 {
-    color: #f8fafc !important;
+    color: #fafafa !important;
   }
   .plan-col-actions > button,
   .plan-col-actions > .menu-anchor > button {
-    color: #94a3b8 !important;
+    color: #a1a1aa !important;
   }
   .plan-col-actions > button:hover,
   .plan-col-actions > .menu-anchor > button:hover {
-    background: #232c3b !important;
-    color: #f8fafc !important;
+    background: #1c1c1c !important;
+    color: #fafafa !important;
   }
   .plan-shot {
     background: transparent;
   }
   .plan-shot:hover {
-    background: #1c2430 !important;
+    background: #141414 !important;
   }
   .plan-shot b {
-    color: #e2e8f0 !important;
+    color: #e5e5e5 !important;
   }
   .plan-shot small {
-    color: #94a3b8 !important;
+    color: #a1a1aa !important;
   }
   .plan-drag-handle:hover,
   .plan-edit-button:hover {
-    background: #26303f !important;
+    background: #1f1f1f !important;
     color: #ffffff !important;
   }
 
@@ -9983,21 +10919,21 @@ select option {
   .notice-editor > header,
   .notice-editor > footer,
   .add-person {
-    background: #151b23 !important;
-    border-color: #26303f !important;
-    color: #f1f5f9 !important;
+    background: #0a0a0a !important;
+    border-color: #1f1f1f !important;
+    color: #f5f5f5 !important;
   }
   .notice-details div {
-    background: #1c232d !important;
+    background: #121212 !important;
   }
   .notice-details b {
-    color: #f8fafc !important;
+    color: #fafafa !important;
   }
   .notice-steps {
-    border-bottom-color: #26303f !important;
+    border-bottom-color: #1f1f1f !important;
   }
   .notice-steps span.active {
-    color: #f8fafc !important;
+    color: #fafafa !important;
   }
   .notice-steps span.active b {
     color: #111827 !important;
@@ -10009,31 +10945,31 @@ select option {
   .plan-modal-field input,
   .add-col-section input,
   .col-title-input {
-    background: #10151d !important;
-    border-color: #2d3848 !important;
-    color: #f1f5f9 !important;
+    background: #050505 !important;
+    border-color: #262626 !important;
+    color: #f5f5f5 !important;
   }
   .notice-form input::placeholder,
   .notice-form textarea::placeholder,
   .edit-modal input::placeholder,
   .edit-modal textarea::placeholder,
   .plan-modal-field input::placeholder {
-    color: #64748b !important;
+    color: #737373 !important;
   }
   .notice-sch-row {
-    border-color: #283241 !important;
+    border-color: #222222 !important;
   }
   @media (max-width: 768px) {
     .notice-sch-row,
     .notice-sch-row.is-other {
-      background: #1a222d !important;
+      background: #121212 !important;
     }
   }
   .people-form > div > button:last-child,
   .notice-call-row > button:last-child,
   .notice-sch-row > button:last-child {
-    background: #1e2632 !important;
-    color: #94a3b8 !important;
+    background: #141414 !important;
+    color: #a1a1aa !important;
   }
   .people-form > div > button:last-child:hover,
   .notice-call-row > button:last-child:hover,
@@ -10044,26 +10980,26 @@ select option {
 
   /* Export Screen Chrome (preserve white A4 .print-page & .cover-card-view) */
   .export-screen {
-    background: #0d1117 !important;
+    background: #000000 !important;
   }
   .export-sidebar {
-    background: #151b23 !important;
-    border-right-color: #26303f !important;
-    color: #e2e8f0 !important;
+    background: #0a0a0a !important;
+    border-right-color: #1f1f1f !important;
+    color: #e5e5e5 !important;
   }
   .export-sidebar header,
   .export-sidebar section {
-    border-bottom-color: #26303f !important;
+    border-bottom-color: #1f1f1f !important;
   }
   .export-sidebar h2,
   .export-sidebar h3,
   .export-sidebar header button {
-    color: #f1f5f9 !important;
+    color: #f5f5f5 !important;
   }
   .export-choice {
-    background: #1c232d !important;
-    border-color: #2d3848 !important;
-    color: #e2e8f0 !important;
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #e5e5e5 !important;
   }
   .export-choice.active {
     background: rgba(245, 158, 11, 0.18) !important;
@@ -10075,17 +11011,17 @@ select option {
   .color-swatch-control input[type="color"],
   .logo-input-combo input[type="text"],
   .logo-upload-mini {
-    background: #10151d !important;
-    border-color: #2d3848 !important;
-    color: #e2e8f0 !important;
+    background: #050505 !important;
+    border-color: #262626 !important;
+    color: #e5e5e5 !important;
   }
   .print-stage {
-    background: #0b0e14 !important;
+    background: #000000 !important;
   }
   .preview-top-banner {
-    background: #151b23 !important;
-    border-color: #26303f !important;
-    color: #94a3b8 !important;
+    background: #0a0a0a !important;
+    border-color: #1f1f1f !important;
+    color: #a1a1aa !important;
   }
   .print-page,
   .cover-card-view {
@@ -10100,18 +11036,18 @@ select option {
   .modal-card,
   .account-modal-dialog,
   .column-settings-modal {
-    background: #151b23 !important;
-    border-color: #2a3444 !important;
-    color: #f1f5f9 !important;
+    background: #0a0a0a !important;
+    border-color: #242424 !important;
+    color: #f5f5f5 !important;
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6) !important;
   }
   .app-confirm-backdrop {
-    background: rgba(2, 6, 14, 0.56) !important;
+    background: rgba(0, 0, 0, 0.72) !important;
   }
   .app-confirm-modal {
-    background: rgba(24, 30, 40, 0.92) !important;
+    background: rgba(18, 18, 18, 0.92) !important;
     border-color: rgba(255, 255, 255, 0.12) !important;
-    color: #f1f5f9 !important;
+    color: #f5f5f5 !important;
     box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
   }
   .app-confirm-icon {
@@ -10123,16 +11059,16 @@ select option {
     color: #f87171 !important;
   }
   .app-confirm-actions .pill-button {
-    background: #232c3a !important;
-    border-color: #334155 !important;
-    color: #e2e8f0 !important;
+    background: #1f1f1f !important;
+    border-color: #333333 !important;
+    color: #e5e5e5 !important;
   }
   .app-confirm-actions .pill-button:hover {
-    background: #2d3848 !important;
+    background: #262626 !important;
     color: #ffffff !important;
   }
   .cover-simple-stage {
-    background: #0d1117 !important;
+    background: #000000 !important;
   }
   .cover-modal-footer,
   .plan-modal-header,
@@ -10141,27 +11077,27 @@ select option {
   .column-list-header,
   .column-modal-footer,
   .account-modal-footer {
-    background: #151b23 !important;
-    border-color: #26303f !important;
+    background: #0a0a0a !important;
+    border-color: #1f1f1f !important;
   }
   .column-presets-bar,
   .column-list-header,
   .import-modal-summary {
-    background: #1c232d !important;
-    color: #cbd5e1 !important;
+    background: #121212 !important;
+    color: #d4d4d8 !important;
   }
   .column-item-row {
-    border-bottom-color: #232c3a !important;
+    border-bottom-color: #1f1f1f !important;
   }
   .column-item-row:hover {
-    background: #1c232d !important;
+    background: #121212 !important;
   }
   .plan-modal-header h2,
   .edit-modal header h2,
   .app-confirm-text h3,
   .col-pop-header h3,
   .col-pop-label {
-    color: #f8fafc !important;
+    color: #fafafa !important;
   }
   .app-confirm-text p,
   .plan-modal-field > span,
@@ -10170,12 +11106,12 @@ select option {
   .edit-modal label,
   .column-modal-header small,
   .move-project-subtitle {
-    color: #94a3b8 !important;
+    color: #a1a1aa !important;
   }
   .move-folder-item {
-    background: #1c232d !important;
-    border-color: #2d3848 !important;
-    color: #e2e8f0 !important;
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #e5e5e5 !important;
   }
   .move-folder-item.active {
     background: rgba(245, 158, 11, 0.16) !important;
@@ -10183,48 +11119,48 @@ select option {
     color: #fde047 !important;
   }
   .col-width-stepper {
-    background: #1c232d !important;
-    border-color: #2d3848 !important;
+    background: #121212 !important;
+    border-color: #262626 !important;
   }
   .col-width-step-btn {
-    color: #cbd5e1 !important;
+    color: #d4d4d8 !important;
   }
   .col-width-step-btn:hover:not(:disabled) {
-    background: #2b3545 !important;
+    background: #262626 !important;
     color: #ffffff !important;
   }
   .col-width-direct-input,
   .col-width-unit {
-    background: #10151d !important;
-    border-color: #2d3848 !important;
-    color: #f8fafc !important;
+    background: #050505 !important;
+    border-color: #262626 !important;
+    color: #fafafa !important;
   }
 
   /* AppleSelect Triggers & Floating Frosted Glass Menus in Dark Mode */
   .apple-select-trigger.is-field,
   .apple-select-trigger.is-compact {
-    background: #10151d !important;
-    border-color: #2d3848 !important;
-    color: #f1f5f9 !important;
+    background: #050505 !important;
+    border-color: #262626 !important;
+    color: #f5f5f5 !important;
   }
   .apple-select-trigger.is-cell {
-    color: #e2e8f0 !important;
+    color: #e5e5e5 !important;
   }
   .apple-select-trigger.is-cell:hover,
   .apple-select-trigger.is-cell.is-open {
-    background: #1f2937 !important;
-    border-color: #384454 !important;
+    background: #1a1a1a !important;
+    border-color: #333333 !important;
   }
   .apple-select-trigger.is-placeholder .apple-select-value {
-    color: #64748b !important;
+    color: #737373 !important;
   }
   .apple-select-trigger.is-cell:hover.is-placeholder .apple-select-value,
   .apple-select-trigger.is-cell.is-open.is-placeholder .apple-select-value {
-    color: #94a3b8 !important;
+    color: #a1a1aa !important;
   }
   .apple-select-clear {
     background: rgba(148, 163, 184, 0.22) !important;
-    color: #cbd5e1 !important;
+    color: #d4d4d8 !important;
   }
   .apple-select-clear:hover {
     background: rgba(255, 255, 255, 0.22) !important;
@@ -10243,14 +11179,14 @@ select option {
   .plan-add-to-popover,
   .cover-hero-shot-popover,
   .batch-dock-wrap {
-    background: rgba(24, 31, 43, 0.88) !important;
+    background: rgba(18, 18, 18, 0.88) !important;
     backdrop-filter: blur(32px) saturate(185%) !important;
     border: 1px solid rgba(255, 255, 255, 0.14) !important;
     box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
-    color: #f1f5f9 !important;
+    color: #f5f5f5 !important;
   }
   .new-shot-menu svg {
-    color: #94a3b8 !important;
+    color: #a1a1aa !important;
   }
   .new-shot-menu button:hover svg {
     color: #ffffff !important;
@@ -10263,7 +11199,7 @@ select option {
   .copy-project-submenu button,
   .batch-dock-btn,
   .batch-selected-count {
-    color: #e2e8f0 !important;
+    color: #e5e5e5 !important;
   }
   .apple-select-option.is-active,
   .apple-select-option:hover,
@@ -10299,14 +11235,14 @@ select option {
   .apple-date-header strong,
   .apple-date-cell,
   .apple-time-col button {
-    color: #f1f5f9 !important;
+    color: #f5f5f5 !important;
   }
   .apple-date-cell:hover,
   .apple-time-col button:hover {
     background: rgba(255, 255, 255, 0.09) !important;
   }
   .apple-date-cell.is-outside {
-    color: #475569 !important;
+    color: #525252 !important;
   }
   .apple-date-cell.is-selected,
   .apple-time-col button.is-selected {
@@ -10315,7 +11251,7 @@ select option {
   }
   .col-pop-save-btn {
     background: rgba(255, 255, 255, 0.1) !important;
-    color: #e2e8f0 !important;
+    color: #e5e5e5 !important;
   }
   .col-pop-save-btn:hover {
     background: rgba(255, 255, 255, 0.16) !important;
@@ -10323,28 +11259,28 @@ select option {
   .col-pop-eye.is-on,
   .col-pop-type,
   .col-pop-grip {
-    color: #cbd5e1 !important;
+    color: #d4d4d8 !important;
   }
   .col-pop-eye.is-off {
-    color: #475569 !important;
+    color: #525252 !important;
   }
   .dock-separator {
     background: rgba(255, 255, 255, 0.14) !important;
   }
   .export-progress-modal {
-    background: #151b23 !important;
-    border: 1px solid #283241 !important;
-    color: #f1f5f9 !important;
+    background: #0a0a0a !important;
+    border: 1px solid #222222 !important;
+    color: #f5f5f5 !important;
   }
   .cover-simple-toolbar {
-    background: #151b23 !important;
-    border-bottom-color: #26303f !important;
+    background: #0a0a0a !important;
+    border-bottom-color: #1f1f1f !important;
   }
   .cover-toolbar-label {
-    color: #94a3b8 !important;
+    color: #a1a1aa !important;
   }
   .cover-toolbar-divider {
-    background: #2d3848 !important;
+    background: #262626 !important;
   }
   .cover-brand-chip img[alt="ulefone"] {
     filter: brightness(0) invert(1);
@@ -10353,9 +11289,9 @@ select option {
   .cover-brand-chip,
   .cover-reset-btn,
   .cover-brand-clear {
-    background: #1c232d !important;
-    border-color: #2d3848 !important;
-    color: #e2e8f0 !important;
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #e5e5e5 !important;
   }
   .cover-simple-tpl-pill.active,
   .cover-brand-chip.selected {
@@ -10364,15 +11300,15 @@ select option {
     color: #fcd34d !important;
   }
   .cover-brand-name-input {
-    background: #10151d !important;
-    border-color: #2d3848 !important;
-    color: #f1f5f9 !important;
+    background: #050505 !important;
+    border-color: #262626 !important;
+    color: #f5f5f5 !important;
   }
   .sb-aspect-card,
   .sb-submenu-card button {
     background: rgba(255, 255, 255, 0.05) !important;
     border-color: rgba(255, 255, 255, 0.1) !important;
-    color: #e2e8f0 !important;
+    color: #e5e5e5 !important;
   }
   .sb-aspect-card.active,
   .sb-submenu-card button.active {
@@ -10381,17 +11317,17 @@ select option {
     color: #fcd34d !important;
   }
   .floating-trash-circle {
-    background: rgba(24, 30, 40, 0.92) !important;
+    background: rgba(18, 18, 18, 0.92) !important;
     border-color: rgba(255, 255, 255, 0.12) !important;
-    color: #e2e8f0 !important;
+    color: #e5e5e5 !important;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
   }
   .floating-trash-btn:hover .floating-trash-circle {
-    background: #1f2735 !important;
+    background: #1a1a1a !important;
     border-color: rgba(255, 255, 255, 0.2) !important;
   }
   .floating-trash-label {
-    color: #94a3b8 !important;
+    color: #a1a1aa !important;
   }
   .floating-trash-btn.is-drop-target .floating-trash-circle {
     background: rgba(239, 68, 68, 0.18) !important;
@@ -10399,46 +11335,685 @@ select option {
     color: #f87171 !important;
   }
   .trash-modal-dialog {
-    background: rgba(21, 27, 35, 0.94) !important;
+    background: rgba(14, 14, 14, 0.94) !important;
     border-color: rgba(255, 255, 255, 0.12) !important;
-    color: #f1f5f9 !important;
+    color: #f5f5f5 !important;
     box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65) !important;
   }
   .trash-modal-header {
-    border-bottom-color: #26303f !important;
+    border-bottom-color: #1f1f1f !important;
   }
   .trash-modal-title-wrap h2,
   .trash-item-info strong {
-    color: #f8fafc !important;
+    color: #fafafa !important;
   }
   .trash-modal-title-wrap p,
   .trash-item-info small,
   .trash-empty-state {
-    color: #94a3b8 !important;
+    color: #a1a1aa !important;
   }
   .trash-empty-state b {
-    color: #cbd5e1 !important;
+    color: #d4d4d8 !important;
   }
   .trash-item-row {
-    background: #1c232d !important;
-    border-color: #2a3444 !important;
+    background: #121212 !important;
+    border-color: #242424 !important;
   }
   .trash-item-row:hover {
-    background: #232c38 !important;
-    border-color: #364256 !important;
+    background: #1c1c1c !important;
+    border-color: #333333 !important;
   }
   .trash-item-thumb {
     background: #3d3118 !important;
     color: #f59e0b !important;
   }
   .trash-restore-btn {
-    background: #151b23 !important;
-    border-color: #334155 !important;
-    color: #e2e8f0 !important;
+    background: #0a0a0a !important;
+    border-color: #333333 !important;
+    color: #e5e5e5 !important;
   }
   .trash-restore-btn:hover {
     background: rgba(245, 158, 11, 0.2) !important;
     border-color: #f59e0b !important;
     color: #fcd34d !important;
+  }
+
+  /* ---- Comprehensive Dark-Mode Detail Polish (Pure Black OLED) ---- */
+
+  /* Selection, Autofill & Scrollbars */
+  ::selection {
+    background: rgba(245, 158, 11, 0.32);
+    color: #ffffff;
+  }
+  * {
+    scrollbar-color: #2e2e2e transparent;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: #2b2b2b;
+    border-radius: 999px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: #404040;
+  }
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: #f5f5f5 !important;
+    -webkit-box-shadow: 0 0 0 1000px #0a0a0a inset !important;
+    transition: background-color 9999s ease-in-out 0s;
+  }
+
+  /* Toast */
+  .toast {
+    background: rgba(20, 20, 20, 0.94) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: #f5f5f5 !important;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.72) !important;
+    backdrop-filter: blur(20px) saturate(160%);
+  }
+
+  /* Home Folders, Breadcrumbs & Empty Hints */
+  .projects-empty-hint {
+    background: #0d0d0d !important;
+    border: 1px solid #222222 !important;
+    color: #a1a1aa !important;
+  }
+  .win-new-folder-btn {
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #e5e5e5 !important;
+  }
+  .win-new-folder-btn:hover {
+    background: rgba(245, 158, 11, 0.14) !important;
+    border-color: rgba(245, 158, 11, 0.5) !important;
+    color: #fcd34d !important;
+  }
+  .win-crumb {
+    color: #a1a1aa !important;
+  }
+  .win-crumb:hover {
+    background: #1a1a1a !important;
+    color: #f5f5f5 !important;
+  }
+  .win-crumb.active {
+    background: #171717 !important;
+    border-color: #262626 !important;
+    color: #ffffff !important;
+  }
+  .win-folder-count,
+  .folder-count-pill {
+    background: rgba(18, 18, 18, 0.88) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    color: #fcd34d !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45) !important;
+  }
+  .glass-folder-sheet.is-back {
+    background: rgba(255, 255, 255, 0.18) !important;
+  }
+  .glass-folder-sheet.is-front {
+    background: rgba(255, 255, 255, 0.34) !important;
+  }
+  .glass-folder-front {
+    background: linear-gradient(180deg, rgba(251, 191, 36, 0.56) 0%, rgba(217, 119, 6, 0.72) 100%) !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+  }
+  .win-folder-card.is-folder-drop-target .win-folder-visual {
+    background: linear-gradient(180deg, rgba(245, 158, 11, 0.22) 0%, rgba(180, 83, 9, 0.18) 100%) !important;
+    border-color: #f59e0b !important;
+  }
+  .folder-cover-hero-empty {
+    background: linear-gradient(155deg, #1a160c 0%, #12100a 100%) !important;
+    color: #fbbf24 !important;
+  }
+
+  /* Account Popover & Account Modal */
+  .account-popover {
+    background: rgba(18, 18, 18, 0.92) !important;
+    backdrop-filter: blur(28px) saturate(180%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    color: #f5f5f5 !important;
+  }
+  .account-popover-divider {
+    background: rgba(255, 255, 255, 0.09) !important;
+  }
+  .account-popover-item {
+    color: #e5e5e5 !important;
+  }
+  .account-popover-item:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #ffffff !important;
+  }
+  .account-popover-item.danger:hover {
+    background: rgba(239, 68, 68, 0.16) !important;
+    color: #f87171 !important;
+  }
+  .account-modal-header .close-btn,
+  .template-lib-close,
+  .modal-close-btn,
+  .plan-modal-header .close-btn {
+    color: #a1a1aa !important;
+  }
+  .account-modal-header .close-btn:hover,
+  .template-lib-close:hover,
+  .modal-close-btn:hover,
+  .plan-modal-header .close-btn:hover {
+    background: #1c1c1c !important;
+    color: #ffffff !important;
+  }
+  .account-profile-hero {
+    background: #121212 !important;
+    border-color: #242424 !important;
+  }
+  .account-badge {
+    background: rgba(245, 158, 11, 0.16) !important;
+    color: #fcd34d !important;
+  }
+  .account-field-val {
+    background: #080808 !important;
+    border-color: #262626 !important;
+    color: #e5e5e5 !important;
+  }
+  .account-field-val code {
+    background: #171717 !important;
+    color: #fcd34d !important;
+  }
+  .brand-options-preview .brand-chip {
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #e5e5e5 !important;
+  }
+  .brand-options-preview .brand-chip img[alt="ulefone"] {
+    filter: brightness(0) invert(1);
+  }
+  .account-modal-footer .danger-btn,
+  .plan-delete-btn {
+    background: rgba(239, 68, 68, 0.12) !important;
+    border-color: rgba(239, 68, 68, 0.3) !important;
+    color: #f87171 !important;
+  }
+  .account-modal-footer .danger-btn:hover,
+  .plan-delete-btn:hover {
+    background: rgba(239, 68, 68, 0.22) !important;
+    border-color: rgba(239, 68, 68, 0.5) !important;
+    color: #fca5a5 !important;
+  }
+
+  /* Template Library Modal */
+  .template-lib-dialog {
+    background: #0a0a0a !important;
+    border: 1px solid #242424 !important;
+    color: #f5f5f5 !important;
+    box-shadow: 0 28px 64px rgba(0, 0, 0, 0.78) !important;
+  }
+  .template-card {
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #f5f5f5 !important;
+  }
+  .tmpl-menu-btn:hover {
+    background: #1f1f1f !important;
+    color: #ffffff !important;
+  }
+  .tmpl-columns-box {
+    background: #080808 !important;
+    border-color: #222222 !important;
+    color: #d4d4d8 !important;
+  }
+  .tmpl-edit-btn {
+    background: #171717 !important;
+    border-color: #2e2e2e !important;
+    color: #e5e5e5 !important;
+  }
+  .tmpl-edit-btn:hover {
+    background: #222222 !important;
+    color: #ffffff !important;
+  }
+  .tmpl-add-card {
+    background: #0d0d0d !important;
+    border-color: #2e2e2e !important;
+    color: #a1a1aa !important;
+  }
+  .tmpl-add-card:hover {
+    background: #171717 !important;
+    border-color: #f59e0b !important;
+    color: #fcd34d !important;
+  }
+  .tmpl-card-menu-popover,
+  .create-project-menu,
+  .move-shot-popover {
+    background: rgba(18, 18, 18, 0.92) !important;
+    backdrop-filter: blur(28px) saturate(180%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    color: #f5f5f5 !important;
+  }
+  .tmpl-card-menu-popover button,
+  .create-project-menu button,
+  .move-shot-popover button {
+    color: #e5e5e5 !important;
+  }
+  .tmpl-card-menu-popover button:hover,
+  .create-project-menu button:hover,
+  .move-shot-popover button:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #ffffff !important;
+  }
+  .import-choice-btn {
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #f5f5f5 !important;
+  }
+  .import-choice-btn:hover {
+    background: rgba(245, 158, 11, 0.12) !important;
+    border-color: rgba(245, 158, 11, 0.55) !important;
+  }
+
+  /* Storyboard Controls, Batch Mode & Floating Docks */
+  .floating-help {
+    background: #141414 !important;
+    border: 1px solid #262626 !important;
+    color: #d4d4d8 !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6) !important;
+  }
+  .card-drag-handle {
+    background: rgba(18, 18, 18, 0.85) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    color: #e5e5e5 !important;
+  }
+  .col-menu-trigger:hover,
+  .col-eye-btn:hover,
+  .full-width-text-btn:hover {
+    background: #1f1f1f !important;
+    color: #ffffff !important;
+  }
+  .col-delete-btn:hover,
+  .chip-del-btn:hover {
+    background: rgba(239, 68, 68, 0.18) !important;
+    color: #f87171 !important;
+  }
+  .modal-images.paste-target {
+    background: rgba(245, 158, 11, 0.08) !important;
+    border-color: #f59e0b !important;
+  }
+  .add-image,
+  .batch-empty-img,
+  .plan-shot-thumb {
+    background: #141414 !important;
+    border-color: #2a2a2a !important;
+    color: #a1a1aa !important;
+  }
+  .format-pills .pill-item {
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #e5e5e5 !important;
+  }
+  .row-img-add-more {
+    background: #141414 !important;
+    border-color: #2e2e2e !important;
+    color: #e5e5e5 !important;
+  }
+  .row-img-add-more:hover {
+    background: rgba(245, 158, 11, 0.16) !important;
+    border-color: #f59e0b !important;
+    color: #fcd34d !important;
+  }
+  .table-actions-batch {
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #e5e5e5 !important;
+  }
+  .batch-actions-dock,
+  .plan-floating-dock {
+    background: rgba(18, 18, 18, 0.9) !important;
+    backdrop-filter: blur(28px) saturate(180%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+    color: #f5f5f5 !important;
+  }
+  .batch-dock-btn.danger:hover:not(:disabled) {
+    background: rgba(239, 68, 68, 0.18) !important;
+    color: #f87171 !important;
+  }
+  .batch-dock-btn.exit:hover,
+  .plan-dock-btn:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+    color: #ffffff !important;
+  }
+  .shortcut-item kbd,
+  .batch-esc-footer kbd {
+    background: #1a1a1a !important;
+    border-color: #333333 !important;
+    color: #e5e5e5 !important;
+  }
+  .is-batch-cell:hover {
+    background: #141414 !important;
+  }
+  .sb-aspect-item {
+    background: #141414 !important;
+    border-color: #262626 !important;
+    color: #e5e5e5 !important;
+  }
+  .sb-aspect-item:hover {
+    background: #1f1f1f !important;
+    color: #ffffff !important;
+  }
+  .sb-aspect-thumb {
+    background: #2a2a2a !important;
+    border-color: #404040 !important;
+  }
+
+  /* Shooting Plan Modals & Empty States */
+  .plan-cancel-btn {
+    background: #141414 !important;
+    border-color: #2e2e2e !important;
+    color: #e5e5e5 !important;
+  }
+  .plan-cancel-btn:hover {
+    background: #1f1f1f !important;
+    color: #ffffff !important;
+  }
+  .plan-shot.is-drop-before,
+  .plan-shot.is-drop-after {
+    background: rgba(245, 158, 11, 0.1) !important;
+  }
+  .plan-empty-box {
+    background: #0a0a0a !important;
+    border-color: #242424 !important;
+    color: #a1a1aa !important;
+  }
+
+  /* Notice & Call Sheet */
+  .notice-summary {
+    background: #0a0a0a !important;
+    border-color: #242424 !important;
+    color: #f5f5f5 !important;
+  }
+  .notice-summary > b {
+    background: rgba(245, 158, 11, 0.16) !important;
+    color: #fcd34d !important;
+  }
+  .notice-add-icon-btn {
+    background: #141414 !important;
+    border-color: #2a2a2a !important;
+    color: #e5e5e5 !important;
+  }
+  .notice-add-icon-btn:hover {
+    background: rgba(245, 158, 11, 0.16) !important;
+    border-color: #f59e0b !important;
+    color: #fcd34d !important;
+  }
+  .notice-scene-tags span,
+  .notice-step-btn b {
+    background: #171717 !important;
+    color: #d4d4d8 !important;
+  }
+  .notice-step-btn:hover {
+    background: #141414 !important;
+  }
+  .notice-step-btn.done b {
+    background: rgba(245, 158, 11, 0.2) !important;
+    color: #fcd34d !important;
+  }
+  .callsheet-info-grid > b {
+    background: #121212 !important;
+    border-color: #242424 !important;
+    color: #d4d4d8 !important;
+  }
+
+  /* Selects, Inputs & Export Chrome (preserve white paper canvases) */
+  .project-info-modal input,
+  .project-info-modal select,
+  .format-select,
+  .template-select,
+  .page-settings-grid select,
+  .logo-select-control select {
+    background: #080808 !important;
+    border-color: #262626 !important;
+    color: #f5f5f5 !important;
+  }
+  .project-info-modal select:hover,
+  .format-select:hover,
+  .template-select:hover,
+  .page-settings-grid select:hover,
+  .logo-select-control select:hover {
+    background: #121212 !important;
+    border-color: #3a3a3a !important;
+  }
+  .project-info-modal select:focus,
+  .format-select:focus,
+  .template-select:focus,
+  .page-settings-grid select:focus,
+  .logo-select-control select:focus {
+    background: #050505 !important;
+    border-color: #f59e0b !important;
+  }
+  .active-control {
+    background: rgba(245, 158, 11, 0.14) !important;
+    border-color: rgba(245, 158, 11, 0.45) !important;
+    color: #fcd34d !important;
+  }
+  .export-progress-icon {
+    background: rgba(245, 158, 11, 0.16) !important;
+    color: #fbbf24 !important;
+  }
+  .export-progress-icon.is-done {
+    background: rgba(16, 185, 129, 0.16) !important;
+    color: #34d399 !important;
+  }
+  .export-progress-icon.is-error {
+    background: rgba(239, 68, 68, 0.16) !important;
+    color: #f87171 !important;
+  }
+  .export-progress-track {
+    background: #1c1c1c !important;
+  }
+  .export-progress-stage {
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #d4d4d8 !important;
+  }
+  .apple-time-now-btn:hover {
+    background: rgba(245, 158, 11, 0.14) !important;
+    color: #fcd34d !important;
+  }
+  .cover-img-uploader {
+    background: #121212 !important;
+    border-color: #2a2a2a !important;
+    color: #a1a1aa !important;
+  }
+  .cover-img-uploader:hover {
+    background: rgba(245, 158, 11, 0.1) !important;
+    border-color: #f59e0b !important;
+    color: #fcd34d !important;
+  }
+  .cover-edit-quick-btn {
+    background: #141414 !important;
+    border-color: #2e2e2e !important;
+    color: #e5e5e5 !important;
+  }
+  .cover-edit-quick-btn:hover {
+    background: #222222 !important;
+    color: #ffffff !important;
+  }
+  .cover-shots-picker .shot-thumb,
+  .cover-hero-shot-grid .shot-thumb {
+    background: #171717 !important;
+  }
+  .cover-hero-action-btn.secondary {
+    background: rgba(18, 18, 18, 0.92) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+    color: #f5f5f5 !important;
+  }
+  .cover-hero-action-btn.secondary:hover {
+    background: #1f1f1f !important;
+    color: #ffffff !important;
+  }
+  .cover-inline-input {
+    background: rgba(20, 18, 12, 0.96) !important;
+    color: #fef3c7 !important;
+    border-color: #f59e0b !important;
+  }
+
+  /* ---- Round 2: Headings, Drag Handles & Active Account Polish ---- */
+
+  /* Storyboard drag handle circle (override light-mode .drag-col-cell !important white fill) */
+  .drag-button,
+  .drag-col-cell .drag-button {
+    background: #141414 !important;
+    border: 1px solid #2a2a2a !important;
+    color: #a1a1aa !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45) !important;
+  }
+  .drag-button:hover,
+  .drag-col-cell .drag-button:hover {
+    background: #222222 !important;
+    border-color: #404040 !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6) !important;
+  }
+  .shot-row.is-dragging {
+    background: #1c1c1c !important;
+  }
+  .shot-row select:hover,
+  .shot-row select:focus {
+    background: #141414 !important;
+    border-color: #333333 !important;
+    color: #f5f5f5 !important;
+  }
+
+  /* Account rail button & popover username */
+  .account-button {
+    color: #a1a1aa !important;
+  }
+  .account-button:hover,
+  .account-button:focus-visible,
+  .account-button.active {
+    background: #141414 !important;
+    color: #f5f5f5 !important;
+  }
+  .account-popover-name,
+  .account-modal-header h2,
+  .account-profile-info h3 {
+    color: #f5f5f5 !important;
+  }
+  .account-modal-header {
+    border-bottom-color: #242424 !important;
+  }
+  .account-profile-info p,
+  .account-field-item label {
+    color: #a1a1aa !important;
+  }
+
+  /* Template Library headings */
+  .template-lib-header h2,
+  .tmpl-card-name {
+    color: #f5f5f5 !important;
+  }
+
+  /* Notice / Call Sheet headings */
+  .create-notice b,
+  .notice-section,
+  .notice-page .notice-section,
+  .notice-sch-head,
+  .notice-subhead,
+  .notice-summary-meta strong {
+    color: #f5f5f5 !important;
+  }
+  .create-notice small,
+  .notice-section span {
+    color: #8a8a8f !important;
+  }
+
+  /* Remaining modal / popover / toolbar / export dark-text headings */
+  .add-col-popover h4,
+  .batch-cell-display,
+  .batch-mode-heading,
+  .col-pop-lock,
+  .cover-enable-toggle b,
+  .cover-export-toggle-label,
+  .cover-hero-shot-popover-head,
+  .cover-modal-header h2,
+  .cover-template-option b,
+  .export-progress-head h3,
+  .export-progress-pct,
+  .export-scene-check,
+  .plan-dock-count,
+  .plan-shot-info b,
+  .tpl-option-text b {
+    color: #f5f5f5 !important;
+  }
+  .cover-field-group input,
+  .cover-field-group select,
+  .cover-field-group textarea {
+    background: #080808 !important;
+    border-color: #262626 !important;
+    color: #f5f5f5 !important;
+  }
+  .col-quick-menu button,
+  .top-more-popover button,
+  .sb-list-panel button,
+  .preview-refresh-button {
+    color: #e5e5e5 !important;
+  }
+  .col-quick-menu button:hover,
+  .top-more-popover button:not(:disabled):hover,
+  .sb-list-panel button:hover,
+  .apple-date-nav button:hover,
+  .cover-img-actions button:hover,
+  .cover-quick-tpl-pills button:hover,
+  .duration-presets button:hover,
+  .preview-refresh-button:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #ffffff !important;
+  }
+  .empty-img-plus {
+    color: #737373 !important;
+  }
+  .head-add-column-btn:hover {
+    color: #111827 !important;
+  }
+
+  /* ---- Cover Polish in Pure Black Dark Mode ---- */
+  .cover-simple-tpl-pill em.text-only {
+    background: #1f1f1f !important;
+    color: #a1a1aa !important;
+  }
+  .cover-simple-tpl-pill em.with-img {
+    background: rgba(59, 130, 246, 0.16) !important;
+    color: #93c5fd !important;
+  }
+  .cover-simple-tpl-pill.active em.text-only {
+    background: rgba(245, 158, 11, 0.16) !important;
+    color: #fcd34d !important;
+  }
+  .cover-simple-tpl-pill.active em.with-img {
+    background: rgba(245, 158, 11, 0.22) !important;
+    color: #fde68a !important;
+  }
+  .folder-cover-editorial-media.has-cutout,
+  .folder-cover-comm-hero.has-cutout {
+    background: radial-gradient(circle at 50% 35%, #f4f4f6 0%, #e1e1e6 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  }
+  .folder-cover-editorial-count,
+  .folder-cover-comm-count {
+    background: rgba(255, 255, 255, 0.07) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #d4d4d8 !important;
+  }
+  .folder-cover-editorial {
+    background:
+      radial-gradient(circle at 90% 10%, rgba(245, 158, 11, 0.16) 0%, transparent 50%),
+      linear-gradient(155deg, #151515 0%, #090909 100%) !important;
+  }
+  .folder-open:hover .folder-visual.has-cover-card {
+    border-color: rgba(245, 158, 11, 0.48) !important;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65) !important;
   }
 }

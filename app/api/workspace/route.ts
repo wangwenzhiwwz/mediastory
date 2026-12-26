@@ -129,7 +129,10 @@ export async function GET(request: NextRequest) {
 
   const rawText = await readFile(dataFile, "utf8");
   const normalized = normalizeWorkspace(JSON.parse(rawText));
-  const { changed } = await externalizeWorkspaceMedia(normalized);
+  const hasInlineMedia = rawText.includes("data:image/") || rawText.includes("data:image\\/");
+  const { changed } = hasInlineMedia
+    ? await externalizeWorkspaceMedia(normalized)
+    : { changed: false };
   if (changed) {
     try {
       await access(preMediaBackupFile);

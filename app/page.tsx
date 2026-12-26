@@ -1083,6 +1083,42 @@ function InlineCoverField({
   );
 }
 
+function applySmartCoverFit(img: HTMLImageElement | null) {
+  if (!img || !img.naturalWidth || !img.naturalHeight) return;
+  const isPortraitOrSquare = img.naturalHeight / img.naturalWidth >= 0.88;
+  img.classList.toggle("is-portrait-fit", isPortraitOrSquare);
+
+  let isWhiteCutout = false;
+  try {
+    const size = 24;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (ctx) {
+      ctx.drawImage(img, 0, 0, size, size);
+      const pts: [number, number][] = [
+        [1, 1],
+        [size - 2, 1],
+        [1, size - 2],
+        [size - 2, size - 2],
+      ];
+      let whiteCorners = 0;
+      for (const [x, y] of pts) {
+        const d = ctx.getImageData(x, y, 1, 1).data;
+        if (d[3] >= 240 && d[0] >= 240 && d[1] >= 240 && d[2] >= 240) {
+          whiteCorners += 1;
+        }
+      }
+      isWhiteCutout = whiteCorners >= 3;
+    }
+  } catch {
+    isWhiteCutout = false;
+  }
+  img.classList.toggle("is-cutout-fit", isWhiteCutout);
+  img.parentElement?.classList.toggle("has-cutout", isWhiteCutout);
+}
+
 function CoverView({
   project,
   cover,
@@ -1122,7 +1158,15 @@ function CoverView({
         if (editable && !showShotPicker) onUploadImage?.();
       }}
     >
-      <img src={thumbSrc(heroImage, 900)} alt="" decoding="async" />
+      <img
+        src={thumbSrc(heroImage, 900)}
+        alt=""
+        decoding="async"
+        ref={(el) => {
+          if (el?.complete && el.naturalWidth > 0) applySmartCoverFit(el);
+        }}
+        onLoad={(e) => applySmartCoverFit(e.currentTarget)}
+      />
       {editable && (
         <div className="cover-hero-overlay" onClick={(e) => e.stopPropagation()}>
           <button type="button" className="cover-hero-action-btn" onClick={() => onUploadImage?.()}>
@@ -1298,9 +1342,9 @@ function CoverView({
               <label>品牌</label>
               <span><InlineCoverField value={client} placeholder="品牌" editable={editable} onChange={(v) => onChange?.({ client: v })} /></span>
             </div>
-            <div className="cover-edit-meta-item">
+            <div className="cover-edit-meta-item cover-meta-date">
               <label>日期与版本</label>
-              <span>
+              <span className="cover-meta-nowrap">
                 <InlineCoverField value={date} placeholder="日期" editable={editable} onChange={(v) => onChange?.({ date: v })} />
                 {" · "}
                 <InlineCoverField value={version} placeholder="V1.0" editable={editable} onChange={(v) => onChange?.({ version: v })} />
@@ -1348,9 +1392,9 @@ function CoverView({
             <span><InlineCoverField value={hasDop ? dop : ""} placeholder="选填" editable={editable} onChange={(v) => onChange?.({ dop: v })} /></span>
           </div>
         )}
-        <div className="cover-comm-item">
+        <div className="cover-comm-item cover-meta-date">
           <label>日期与版本</label>
-          <span>
+          <span className="cover-meta-nowrap">
             <InlineCoverField value={date} placeholder="日期" editable={editable} onChange={(v) => onChange?.({ date: v })} />
             {" · "}
             <InlineCoverField value={version} placeholder="V1.0" editable={editable} onChange={(v) => onChange?.({ version: v })} />
@@ -2728,6 +2772,7 @@ export default function Home() {
         setActiveColMenu(null); setShowAddColPopover(false); setTopMoreMenu(false); setStoryboardSettingsMenu(false); setEditingCol(null);
         setShowPlanAddToMenu(false); setOpenPlanMenuScene(null); setShowPlanDisplayMenu(false);
         setShowSortMenu(false); setGroupModal(null); setNewProjectDraft(null); setMoveProjectModal(null);
+        setShowAccountMenu(false); setShowAccountModal(false);
         setFullscreenImage(null);
       }
       if (fullscreenImage && !showScreeningModal) {
@@ -5143,9 +5188,9 @@ export default function Home() {
                 onChange={(e) => setEditingTemplate({ ...editingTemplate, name: e.target.value })}
               />
             </label>
-            <h4 style={{ fontSize: "13px", fontWeight: "700", marginBottom: "8px", color: "#334155" }}>包含的列</h4>
-            <div style={{ display: "grid", gap: "8px", maxHeight: "280px", overflowY: "auto", border: "1px solid #f1f5f9", borderRadius: "8px", padding: "12px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", color: "#64748b" }}>
+            <h4 style={{ fontSize: "13px", fontWeight: "700", marginBottom: "8px", color: "var(--ink)" }}>包含的列</h4>
+            <div style={{ display: "grid", gap: "8px", maxHeight: "280px", overflowY: "auto", border: "1px solid var(--line)", borderRadius: "8px", padding: "12px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", color: "var(--muted)" }}>
                 <span className="tmpl-column-dot" /> <span>镜号（固定首列）</span>
               </div>
               {editingTemplate.columns.map((c, idx) => (
@@ -5321,18 +5366,48 @@ export default function Home() {
     </main>
   );
 
+  const goHomeRoot = () => {
+    setActiveGroupId("all");
+    setSearch("");
+    setNewProjectMenu(false);
+    setShowSortMenu(false);
+    setProjectMenu(null);
+    setFolderMenuId(null);
+    setShowAccountMenu(false);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
   if (screen === "projects") return (
     <main className="projects-shell">
       <aside className="project-rail">
-        <div className="bolt-brand"><div className="flash-logo"><MediaStoryLogo dotColor="#18181B" /></div></div>
+        <button type="button" className="bolt-brand" onClick={goHomeRoot} title="返回项目首页">
+          <div className="flash-logo"><MediaStoryLogo dotColor="#18181B" /></div>
+        </button>
         <nav>
-          <button className="active"><FolderOpen weight="fill" /><span>项目</span></button>
+          <button
+            type="button"
+            className="active"
+            onClick={goHomeRoot}
+            title="返回项目根目录"
+          >
+            <FolderOpen weight="fill" /><span>项目</span>
+          </button>
         </nav>
         <div className="account-anchor" ref={accountMenuRef}>
           <button
             type="button"
-            className="account-button"
-            onClick={() => setShowAccountMenu((prev) => !prev)}
+            className={`account-button ${showAccountMenu ? "active" : ""}`}
+            aria-expanded={showAccountMenu}
+            onClick={(e) => {
+              e.stopPropagation();
+              setNewProjectMenu(false);
+              setShowSortMenu(false);
+              setProjectMenu(null);
+              setFolderMenuId(null);
+              setShowAccountMenu((prev) => !prev);
+            }}
             title="我的账号"
           >
             <UserWAvatar size={36} />
@@ -5613,7 +5688,16 @@ export default function Home() {
                       <div className="folder-cover-editorial">
                         <div className="folder-cover-editorial-media">
                           {coverImage ? (
-                            <img src={thumbSrc(coverImage, 480)} alt="" loading="lazy" decoding="async" />
+                            <img
+                              src={thumbSrc(coverImage, 480)}
+                              alt=""
+                              loading="lazy"
+                              decoding="async"
+                              ref={(el) => {
+                                if (el?.complete && el.naturalWidth > 0) applySmartCoverFit(el);
+                              }}
+                              onLoad={(e) => applySmartCoverFit(e.currentTarget)}
+                            />
                           ) : (
                             <div className="folder-cover-hero-empty"><FilmSlate weight="fill" /></div>
                           )}
@@ -5652,12 +5736,10 @@ export default function Home() {
                               alt=""
                               loading="lazy"
                               decoding="async"
-                              onLoad={(e) => {
-                                const img = e.currentTarget;
-                                if (img.naturalWidth > 0 && img.naturalHeight / img.naturalWidth >= 0.88) {
-                                  img.classList.add("is-portrait-fit");
-                                }
+                              ref={(el) => {
+                                if (el?.complete && el.naturalWidth > 0) applySmartCoverFit(el);
                               }}
+                              onLoad={(e) => applySmartCoverFit(e.currentTarget)}
                             />
                           ) : (
                             <div className="folder-cover-hero-empty"><FilmSlate weight="fill" /></div>
@@ -6573,7 +6655,15 @@ export default function Home() {
           <button
             type="button"
             className="top-user-avatar-btn"
-            onClick={() => setShowAccountModal(true)}
+            onClick={(e) => {
+              e.stopPropagation();
+              setTopMoreMenu(false);
+              setStoryboardSettingsMenu(false);
+              setActiveColMenu(null);
+              setShowColPopover(false);
+              setShowAddColPopover(false);
+              setShowAccountModal(true);
+            }}
             title="WANGWENZHI - 账号设置"
           >
             <UserWAvatar size={30} />
