@@ -10374,6 +10374,160 @@ select {
 }
 
 /* =========================================================================
+   Global Interaction Polish (Shortcuts, Feedback, Accessibility, Motion)
+   ========================================================================= */
+
+/* Tactile press feedback & clean disabled states */
+.yellow-btn:active:not(:disabled),
+.pill-button:active:not(:disabled),
+.round-button:active:not(:disabled),
+.projects-sort-btn:active:not(:disabled),
+.win-up-btn:active:not(:disabled),
+.win-new-folder-btn:active:not(:disabled),
+.floating-trash-btn:active .floating-trash-circle,
+.top-user-avatar-btn:active {
+  transform: scale(0.96);
+}
+button:disabled {
+  cursor: not-allowed !important;
+  opacity: 0.48;
+}
+
+/* Keyboard-only focus ring (never intrudes on mouse/touch taps) */
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid rgba(245, 158, 11, 0.72);
+  outline-offset: 2px;
+}
+
+/* Prevent accidental text selection on interactive chrome */
+.flow-nav button,
+.project-rail button,
+.pill-button,
+.yellow-btn,
+.round-button,
+.drag-button,
+.table-head,
+.projects-sort-btn,
+.win-crumb {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Login password visibility toggle */
+.login-key-field {
+  position: relative;
+  display: block;
+}
+.login-key-field input {
+  padding-right: 42px !important;
+}
+.login-key-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(calc(-50% - 5px));
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: #71717a;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+.login-key-toggle:hover {
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.06);
+}
+
+/* Search clear button */
+.search-box {
+  position: relative;
+}
+.search-clear-btn {
+  border: 0;
+  background: rgba(148, 163, 184, 0.22);
+  color: #64748b;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s;
+}
+.search-clear-btn:hover {
+  background: rgba(148, 163, 184, 0.36);
+  color: #0f172a;
+}
+
+/* Interactive Save Status Indicator */
+button.save-indicator {
+  border: 0;
+  background: transparent;
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: default;
+  font: inherit;
+  font-size: 11.5px;
+  transition: background 0.15s, color 0.15s;
+}
+button.save-indicator.is-saving {
+  color: #d97706;
+}
+button.save-indicator.is-error {
+  cursor: pointer;
+  color: #dc2626;
+  background: rgba(239, 68, 68, 0.1);
+}
+button.save-indicator.is-error:hover {
+  background: rgba(239, 68, 68, 0.18);
+}
+.save-dot-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f59e0b;
+  display: inline-block;
+  animation: msSavePulse 1s ease-in-out infinite;
+}
+@keyframes msSavePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
+
+/* Click-to-dismiss Toast with error styling */
+.toast {
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+.toast:active {
+  transform: translateX(-50%) scale(0.97);
+}
+.toast.is-error {
+  background: rgba(127, 29, 29, 0.94) !important;
+  border: 1px solid rgba(248, 113, 113, 0.35) !important;
+  color: #fef2f2 !important;
+}
+
+/* Respect reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* =========================================================================
    Automatic Dark Mode (@media (prefers-color-scheme: dark))
    ========================================================================= */
 @media (prefers-color-scheme: dark) {
@@ -12015,5 +12169,35 @@ select {
   .folder-open:hover .folder-visual.has-cover-card {
     border-color: rgba(245, 158, 11, 0.48) !important;
     box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65) !important;
+  }
+
+  /* ---- Interaction Polish in Dark Mode ---- */
+  .login-key-toggle {
+    color: #a1a1aa !important;
+  }
+  .login-key-toggle:hover {
+    color: #ffffff !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+  }
+  .search-clear-btn {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #d4d4d8 !important;
+  }
+  .search-clear-btn:hover {
+    background: rgba(255, 255, 255, 0.22) !important;
+    color: #ffffff !important;
+  }
+  button.save-indicator {
+    color: #8a8a8f !important;
+  }
+  button.save-indicator.is-saving {
+    color: #fbbf24 !important;
+  }
+  button.save-indicator.is-error {
+    color: #f87171 !important;
+    background: rgba(239, 68, 68, 0.16) !important;
+  }
+  button.save-indicator.is-error:hover {
+    background: rgba(239, 68, 68, 0.26) !important;
   }
 }

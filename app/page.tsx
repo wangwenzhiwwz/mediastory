@@ -2401,6 +2401,8 @@ export default function Home() {
   const [planShowThumb, setPlanShowThumb] = useState(true);
   const [planShowDesc, setPlanShowDesc] = useState(true);
   const accountMenuRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [showLoginKey, setShowLoginKey] = useState(false);
 
   const [newProjectMenu, setNewProjectMenu] = useState(false);
   const [importModalData, setImportModalData] = useState<{
@@ -2701,7 +2703,8 @@ export default function Home() {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(() => setToast(""), 2200);
+    const isErr = /失败|错误|过大/.test(toast);
+    const timer = setTimeout(() => setToast(""), isErr ? 3400 : 2200);
     return () => clearTimeout(timer);
   }, [toast]);
 
@@ -2773,7 +2776,38 @@ export default function Home() {
         setShowPlanAddToMenu(false); setOpenPlanMenuScene(null); setShowPlanDisplayMenu(false);
         setShowSortMenu(false); setGroupModal(null); setNewProjectDraft(null); setMoveProjectModal(null);
         setShowAccountMenu(false); setShowAccountModal(false);
+        setShowCoverModal(false); setShowScreeningModal(false); setShowTrashModal(false);
+        setShowTemplatesLibraryModal(false); setShowSaveTemplateModal(false); setShowNewTemplateModal(false);
+        setEditingTemplate(null); setTemplateMenuId(null); setShowColumnModal(false); setShowColPopover(false);
+        setShowBatchShotsFillModal(false); setShowMovePositionModal(false);
+        setPlanModalDraft(null); setEditingShot(null); setConfirmDialog(null);
+        setProjectMenu(null); setFolderMenuId(null);
         setFullscreenImage(null);
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (accessKeyRef.current) {
+          if (persistTimerRef.current) {
+            flushPersist(false);
+            setToast("正在保存更改…");
+          } else if (saveState === "保存失败") {
+            setSaveState("保存中…");
+            void saveWorkspaceNow(latestWorkspaceRef.current, false);
+          } else {
+            setToast("当前已是最新保存状态");
+          }
+        }
+        return;
+      }
+      if (((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") || event.key === "/") {
+        const target = event.target as HTMLElement | null;
+        const isTyping = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+        if (screen === "projects" && (!isTyping || event.key.toLowerCase() === "k")) {
+          event.preventDefault();
+          searchInputRef.current?.focus();
+          searchInputRef.current?.select();
+          return;
+        }
       }
       if (fullscreenImage && !showScreeningModal) {
         if (event.key === "ArrowLeft") {
@@ -2812,9 +2846,16 @@ export default function Home() {
       setShowColPopover(false);
       setTopMoreMenu(false);
       setStoryboardSettingsMenu(false);
+      setNewMenu(false);
+      setSettingsMenu(null);
+      setSelectionMenu(false);
       setNewProjectMenu(false);
       setProjectMenu(null);
       setFolderMenuId(null);
+      setTemplateMenuId(null);
+      setShowPlanAddToMenu(false);
+      setOpenPlanMenuScene(null);
+      setShowPlanDisplayMenu(false);
       setShowMoveMenu(false);
       setShowCopyMenu(false);
       setShowCopyTargetList(false);
@@ -2828,7 +2869,7 @@ export default function Home() {
       window.removeEventListener("keydown", handleKey);
       window.removeEventListener("click", handleDocumentClick);
     };
-  }, [hoveredImageId, selectedImageId, screen, tab, project?.id, workspace, historyIndex, history.length, fullscreenImage, showScreeningModal]);
+  }, [hoveredImageId, selectedImageId, screen, tab, project?.id, workspace, historyIndex, history.length, fullscreenImage, showScreeningModal, saveState]);
 
   const workspaceVersionRef = useRef<string>("");
   const hasLocalEditsSinceBootRef = useRef(false);
@@ -5336,7 +5377,21 @@ export default function Home() {
           </section>
         </div>
       )}
-      {toast && <div className="toast"><Check /> {toast}</div>}
+      {toast && (() => {
+        const isErr = /失败|错误|过大/.test(toast);
+        return (
+          <div
+            className={`toast ${isErr ? "is-error" : ""}`}
+            role="status"
+            aria-live="polite"
+            onClick={() => setToast("")}
+            title="点击关闭提示"
+          >
+            {isErr ? <Prohibit weight="bold" /> : <Check weight="bold" />}
+            <span>{toast}</span>
+          </div>
+        );
+      })()}
     </>
   );
 
@@ -5358,7 +5413,27 @@ export default function Home() {
         <p className="brand-kicker">MEDIASTORY</p><h1>让创意落到每一个镜头</h1>
         <p className="muted">短视频与广告团队的前期制作工作台</p>
         <form onSubmit={(e) => { e.preventDefault(); void loadWorkspace(keyInput.trim() || "wangwenzhi"); }}>
-          <label>团队访问口令<input type="password" value={keyInput} onChange={(e) => setKeyInput(e.target.value)} placeholder="请输入团队口令（默认：wangwenzhi）" autoFocus /></label>
+          <label>
+            团队访问口令
+            <span className="login-key-field">
+              <input
+                type={showLoginKey ? "text" : "password"}
+                value={keyInput}
+                onChange={(e) => setKeyInput(e.target.value)}
+                placeholder="请输入团队口令（默认：wangwenzhi）"
+                autoFocus
+              />
+              <button
+                type="button"
+                className="login-key-toggle"
+                onClick={() => setShowLoginKey((v) => !v)}
+                aria-label={showLoginKey ? "隐藏口令" : "显示口令"}
+                title={showLoginKey ? "隐藏口令" : "显示口令"}
+              >
+                {showLoginKey ? <EyeSlash size={18} /> : <Eye size={18} />}
+              </button>
+            </span>
+          </label>
           {loginError && <p className="error">{loginError}</p>}
           <button className="yellow-btn wide" type="submit">进入工作台</button>
         </form>
@@ -5486,13 +5561,44 @@ export default function Home() {
             </div>
           </div>
           <div className="projects-actions">
-            <label className="search-box"><MagnifyingGlass /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="搜索项目或文件夹…" /></label>
+            <label className="search-box">
+              <MagnifyingGlass />
+              <input
+                ref={searchInputRef}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && search) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setSearch("");
+                  }
+                }}
+                placeholder="搜索项目或文件夹…"
+              />
+              {search && (
+                <button
+                  type="button"
+                  className="search-clear-btn"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setSearch("");
+                    searchInputRef.current?.focus();
+                  }}
+                  aria-label="清空搜索"
+                  title="清空搜索"
+                >
+                  <X size={13} weight="bold" />
+                </button>
+              )}
+            </label>
             <button className="pill-button" onClick={() => setShowTemplatesLibraryModal(true)}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 4, flexShrink: 0 }}>
                 <rect x="3" y="4" width="7" height="16" rx="2"/>
                 <rect x="14" y="4" width="7" height="16" rx="2"/>
               </svg>
-              {workspace.columnTemplates?.length ? `0${workspace.columnTemplates.length + 3} ` : ""}模板
+              {workspace.columnTemplates?.length ? `${String(workspace.columnTemplates.length + 3).padStart(2, "0")} ` : ""}模板
             </button>
           </div>
         </header>
@@ -6754,11 +6860,11 @@ export default function Home() {
                 onMouseEnter={() => setNewMenu(true)}
                 onMouseLeave={() => setNewMenu(false)}
               >
-                <button className="yellow-btn" onClick={() => setNewMenu(true)}>
+                <button className="yellow-btn" onClick={(e) => { e.stopPropagation(); setNewMenu(true); }}>
                   <Plus weight="bold" /> 新建 <CaretDown />
                 </button>
                 {newMenu && (
-                  <div className="action-popover new-shot-menu">
+                  <div className="action-popover new-shot-menu" onClick={(e) => e.stopPropagation()}>
                     <button onClick={() => addShots(1)}><Plus /> 创建分镜</button>
                     <button onClick={() => addShots(5)}><Plus /> 创建5个分镜</button>
                     <button onClick={() => addShots(10)}><Plus /> 创建10个分镜</button>
@@ -6771,13 +6877,28 @@ export default function Home() {
               </div>
             </div>
             <div>
-              <span className="save-indicator"><Check weight="bold" /> {saveState}</span>
+              <button
+                type="button"
+                className={`save-indicator ${saveState === "保存失败" ? "is-error" : saveState === "保存中…" ? "is-saving" : ""}`}
+                onClick={() => {
+                  if (saveState === "保存失败") {
+                    setSaveState("保存中…");
+                    void saveWorkspaceNow(latestWorkspaceRef.current, false);
+                  } else if (persistTimerRef.current) {
+                    flushPersist(false);
+                  }
+                }}
+                title={saveState === "保存失败" ? "点击立即重试保存" : "自动保存（Ctrl/⌘+S 立即保存）"}
+              >
+                {saveState === "保存失败" ? <ArrowClockwise weight="bold" /> : saveState === "保存中…" ? <span className="save-dot-pulse" /> : <Check weight="bold" />}
+                <span>{saveState === "保存失败" ? "保存失败 · 点击重试" : saveState}</span>
+              </button>
               <div
                 className="menu-anchor"
                 onMouseEnter={() => setSelectionMenu(true)}
                 onMouseLeave={() => setSelectionMenu(false)}
               >
-                  <button className="pill-button toolbar-pill" onClick={() => setSelectionMenu(true)}>
+                  <button className="pill-button toolbar-pill" onClick={(e) => { e.stopPropagation(); setSelectionMenu(true); }}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M12 19H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5" />
                       <path d="M14.5 13.5L21 16.5L17.8 17.7L16.5 21L14.5 13.5Z" fill="currentColor" stroke="none" />
