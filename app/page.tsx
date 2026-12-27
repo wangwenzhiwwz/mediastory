@@ -1135,6 +1135,7 @@ function CoverView({
   shotsForPicker?: Shot[];
 }) {
   const [showShotPicker, setShowShotPicker] = useState(false);
+  const [heroDragOver, setHeroDragOver] = useState(false);
   const rawTemplate = cover?.template || "commercial";
   const t = rawTemplate === "cinematic" ? "typographic" : rawTemplate;
   const title = cover?.title ?? project.name ?? "未命名脚本";
@@ -1153,10 +1154,23 @@ function CoverView({
 
   const renderInteractiveHero = (wrapClass: string) => (
     <div
-      className={`${wrapClass} ${editable ? "cover-hero-editable" : ""}`}
+      className={`${wrapClass} ${editable ? "cover-hero-editable" : ""} ${heroDragOver ? "is-drag-over" : ""}`}
       onClick={() => {
         if (editable && !showShotPicker) onUploadImage?.();
       }}
+      onDragEnter={(e) => {
+        if (editable && e.dataTransfer?.types?.includes("Files")) {
+          e.preventDefault();
+          setHeroDragOver(true);
+        }
+      }}
+      onDragOver={(e) => {
+        if (editable && e.dataTransfer?.types?.includes("Files")) {
+          e.preventDefault();
+        }
+      }}
+      onDragLeave={() => setHeroDragOver(false)}
+      onDrop={() => setHeroDragOver(false)}
     >
       <img
         src={thumbSrc(heroImage, 900)}

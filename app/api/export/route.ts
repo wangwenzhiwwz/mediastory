@@ -399,11 +399,17 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     doc.rect(0, 0, pageWidth, pageHeight).fill("#FFFFFF");
     drawBrand(44, 36, 120, 26);
     doc.font(fontPath).fillColor("#94A3B8").fontSize(9.5).text(`STORYBOARD SCRIPT · ${version}`, pageWidth - 260, 42, { width: 216, align: "right" });
-    doc.rect(44, 76, pageWidth - 88, 1).fill("#E2E8F0");
-    doc.rect(44, pageHeight * 0.34 - 18, 48, 4).fill("#FFBE18");
-    doc.font(fontPath).fillColor("#0F172A").fontSize(32).text(title, 44, pageHeight * 0.34, { width: pageWidth - 88 });
-    doc.fillColor("#475569").fontSize(14).text(subtitle, 44, pageHeight * 0.34 + 48, { width: pageWidth - 88 });
-    doc.rect(44, pageHeight - 110, pageWidth - 88, 1).fill("#E2E8F0");
+    doc.rect(44, 76, pageWidth - 88, 0.75).fill("#E4E4E7");
+    const cTitleY = pageHeight * 0.34;
+    doc.roundedRect(44, cTitleY - 18, 42, 3.5, 1.75).fill("#FFBE18");
+    doc.font(fontPath).fillColor("#0F172A").fontSize(34).text(title, 44, cTitleY, { width: pageWidth - 88 });
+    const cTitleH = doc.heightOfString(title, { width: pageWidth - 88 });
+    doc.fillColor("#52525B").fontSize(14).text(subtitle, 44, cTitleY + cTitleH + 10, { width: pageWidth - 88 });
+    if (description) {
+      const cSubH = doc.heightOfString(subtitle, { width: pageWidth - 88 });
+      doc.fillColor("#71717A").fontSize(11.5).text(description, 44, cTitleY + cTitleH + 10 + cSubH + 10, { width: pageWidth * 0.74 });
+    }
+    doc.rect(44, pageHeight - 110, pageWidth - 88, 0.75).fill("#E4E4E7");
     const cMeta = [
       { label: "客户 / 品牌", val: client },
       { label: "导演", val: director },
@@ -412,30 +418,39 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     ];
     const colW = (pageWidth - 88) / cMeta.length;
     cMeta.forEach((m, idx) => {
+      const isLast = idx === cMeta.length - 1;
       const x = 44 + idx * colW;
-      doc.font(fontPath).fillColor("#94A3B8").fontSize(9).text(m.label, x, pageHeight - 95);
-      doc.fillColor("#1E293B").fontSize(12).text(m.val, x, pageHeight - 79);
+      doc.font(fontPath).fillColor("#A1A1AA").fontSize(8.5).text(m.label, x, pageHeight - 95, { width: colW - 8, align: isLast ? "right" : "left" });
+      doc.fillColor("#18181B").fontSize(11.5).text(m.val, x, pageHeight - 79, { width: isLast ? colW + 24 : colW - 8, align: isLast ? "right" : "left", lineBreak: false });
     });
     return;
   }
 
   if (t === "cinematic" || (t as string) === "typographic") {
     doc.rect(0, 0, pageWidth, pageHeight).fill("#FFFFFF");
-    drawBrand(44, 36, 120, 26);
-    doc.font(fontPath).fillColor("#94A3B8").fontSize(9.5).text(`STORYBOARD · ${version}`, pageWidth - 240, 42, { width: 196, align: "right" });
-    doc.font(fontPath).fillColor("#B45309").fontSize(9.5).text("CREATIVE SCRIPT & SHOT LIST", 44, pageHeight * 0.31, { width: pageWidth - 88, align: "center" });
-    doc.font(fontPath).fillColor("#0F172A").fontSize(32).text(title, 64, pageHeight * 0.36, { width: pageWidth - 128, align: "center" });
-    doc.rect(pageWidth / 2 - 24, pageHeight * 0.36 + 48, 48, 3).fill("#FFBE18");
-    doc.fillColor("#475569").fontSize(13).text(subtitle, 64, pageHeight * 0.36 + 66, { width: pageWidth - 128, align: "center" });
-    doc.rect(44, pageHeight - 86, pageWidth - 88, 1).fill("#F1F5F9");
+    doc.roundedRect(24, 24, pageWidth - 48, pageHeight - 48, 8).lineWidth(0.75).strokeColor("#ECECEF").stroke();
+    drawBrand(52, 42, 120, 24);
+    doc.font(fontPath).fillColor("#A1A1AA").fontSize(9.5).text(`STORYBOARD · ${version}`, pageWidth - 252, 48, { width: 200, align: "right" });
+    const tCenterY = pageHeight * 0.35;
+    doc.roundedRect(pageWidth / 2 - 92, tCenterY - 34, 184, 20, 10).fill("#FEF3C7");
+    doc.font(fontPath).fillColor("#B45309").fontSize(8.5).text("CREATIVE SCRIPT & SHOT LIST", pageWidth / 2 - 92, tCenterY - 29, { width: 184, align: "center" });
+    doc.font(fontPath).fillColor("#0F172A").fontSize(34).text(title, 72, tCenterY, { width: pageWidth - 144, align: "center" });
+    const tTitleH = doc.heightOfString(title, { width: pageWidth - 144 });
+    doc.roundedRect(pageWidth / 2 - 22, tCenterY + tTitleH + 14, 44, 3, 1.5).fill("#FFBE18");
+    doc.fillColor("#52525B").fontSize(13.5).text(subtitle, 72, tCenterY + tTitleH + 30, { width: pageWidth - 144, align: "center" });
+    if (description) {
+      const tSubH = doc.heightOfString(subtitle, { width: pageWidth - 144 });
+      doc.fillColor("#71717A").fontSize(11).text(description, 120, tCenterY + tTitleH + 30 + tSubH + 12, { width: pageWidth - 240, align: "center" });
+    }
+    doc.rect(52, pageHeight - 86, pageWidth - 104, 0.75).fill("#ECECEF");
     const parts = [
       `导演 ${director}`,
       ...(hasDop ? [`摄影 ${dop}`] : []),
       `制片 ${producer}`,
-      `规格 ${project.format || "16:9"} · ${project.shots.length}镜`,
+      `规格 ${project.format || "16:9"} · ${project.shots.length}镜 · ${totalSec}秒`,
       `日期 ${date}`,
     ];
-    doc.fillColor("#64748B").fontSize(10.5).text(parts.join("    ·    "), 44, pageHeight - 66, { width: pageWidth - 88, align: "center" });
+    doc.fillColor("#71717A").fontSize(10).text(parts.join("    ·    "), 52, pageHeight - 66, { width: pageWidth - 104, align: "center" });
     return;
   }
 
@@ -449,43 +464,47 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     const rightX = padX + leftW + gap;
     const rightW = pageWidth - padX - rightX;
 
-    doc.roundedRect(padX, padY, leftW, leftH, 10).fillAndStroke("#F8FAFC", "#E2E8F0");
+    doc.roundedRect(padX, padY, leftW, leftH, 12).fill("#F4F4F6");
     if (heroBuffer) {
       doc.save();
-      doc.roundedRect(padX, padY, leftW, leftH, 10).clip();
-      doc.image(heroBuffer, padX, padY, { width: leftW, height: leftH, fit: [leftW, leftH], align: "center", valign: "center" });
+      doc.roundedRect(padX, padY, leftW, leftH, 12).clip();
+      doc.image(heroBuffer, padX + 12, padY + 12, { width: leftW - 24, height: leftH - 24, fit: [leftW - 24, leftH - 24], align: "center", valign: "center" });
       doc.restore();
     }
 
-    doc.roundedRect(rightX, padY + 2, 74, 18, 9).fill("#FEF3C7");
-    doc.font(fontPath).fillColor("#B45309").fontSize(8.5).text("STORYBOARD", rightX, padY + 6, { width: 74, align: "center" });
+    doc.roundedRect(rightX, padY + 2, 76, 18, 9).fill("#FEF3C7");
+    doc.font(fontPath).fillColor("#B45309").fontSize(8.5).text("STORYBOARD", rightX, padY + 6, { width: 76, align: "center" });
     drawBrand(rightX + rightW - 110, padY, 110, 22, "right");
-    doc.rect(rightX, padY + 34, rightW, 0.75).fill("#F1F5F9");
+    doc.rect(rightX, padY + 34, rightW, 0.75).fill("#ECECEF");
 
     const centerY = Math.round(pageHeight * 0.36);
-    doc.roundedRect(rightX, centerY - 16, 36, 3.5, 1.75).fill("#FFBE18");
-    doc.font(fontPath).fillColor("#0F172A").fontSize(28).text(title, rightX, centerY, { width: rightW });
+    doc.roundedRect(rightX, centerY - 16, 34, 3, 1.5).fill("#FFBE18");
+    doc.font(fontPath).fillColor("#0F172A").fontSize(30).text(title, rightX, centerY, { width: rightW });
     const titleH = doc.heightOfString(title, { width: rightW });
-    doc.fillColor("#475569").fontSize(13).text(subtitle, rightX, centerY + titleH + 10, { width: rightW });
+    doc.fillColor("#52525B").fontSize(13).text(subtitle, rightX, centerY + titleH + 10, { width: rightW });
     let afterY = centerY + titleH + 10 + doc.heightOfString(subtitle, { width: rightW });
     if (description) {
-      doc.fillColor("#94A3B8").fontSize(11).text(description, rightX, afterY + 10, { width: rightW });
+      doc.fillColor("#71717A").fontSize(11).text(description, rightX, afterY + 10, { width: rightW });
       afterY += 10 + doc.heightOfString(description, { width: rightW });
     }
-    doc.fillColor("#64748B").fontSize(10).text(`${project.format || "16:9"}   ·   ${project.shots.length} 镜   ·   ${totalSec} 秒`, rightX, afterY + 16, { width: rightW });
+    doc.fillColor("#52525B").fontSize(10).text(`${project.format || "16:9"}   ·   ${project.shots.length} 镜   ·   ${totalSec} 秒`, rightX, afterY + 16, { width: rightW });
 
-    doc.rect(rightX, pageHeight - padY - 50, rightW, 1).fill("#E2E8F0");
+    doc.rect(rightX, pageHeight - padY - 50, rightW, 0.75).fill("#E4E4E7");
     const eMeta = [
       { label: "导演", val: director },
       ...(hasDop ? [{ label: "摄影指导", val: dop }] : []),
       { label: "品牌", val: client },
       { label: "日期与版本", val: `${date} · ${version}` },
     ];
-    const colW = rightW / eMeta.length;
+    const dateColW = Math.max(122, Math.round(rightW * 0.34));
+    const otherW = (rightW - dateColW) / Math.max(1, eMeta.length - 1);
+    let cursorX = rightX;
     eMeta.forEach((m, idx) => {
-      const x = rightX + idx * colW;
-      doc.font(fontPath).fillColor("#94A3B8").fontSize(8.5).text(m.label, x, pageHeight - padY - 38);
-      doc.fillColor("#0F172A").fontSize(10.5).text(m.val, x, pageHeight - padY - 22, { width: colW - 8 });
+      const isLast = idx === eMeta.length - 1;
+      const w = isLast ? dateColW : otherW;
+      doc.font(fontPath).fillColor("#A1A1AA").fontSize(8.5).text(m.label, cursorX, pageHeight - padY - 38, { width: w - 6, align: isLast ? "right" : "left" });
+      doc.fillColor("#18181B").fontSize(10.5).text(m.val, cursorX, pageHeight - padY - 22, { width: w, align: isLast ? "right" : "left", lineBreak: false });
+      cursorX += w;
     });
     return;
   }
@@ -493,16 +512,27 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   // Commercial
   doc.rect(0, 0, pageWidth, pageHeight).fill("#FFFFFF");
   drawBrand(44, 36, 120, 26);
-  doc.font(fontPath).fillColor("#64748B").fontSize(9).text("TVC / COMMERCIAL STORYBOARD", pageWidth - 242, 42, { width: 198, align: "right" });
+  doc.roundedRect(pageWidth - 236, 37, 192, 18, 9).fill("#F4F4F5");
+  doc.font(fontPath).fillColor("#52525B").fontSize(8.5).text("TVC / COMMERCIAL STORYBOARD", pageWidth - 236, 42, { width: 192, align: "center" });
 
   const cHeroW = pageWidth - 88;
-  const cHeroH = Math.round(pageHeight * 0.52);
+  const cHeroH = Math.round(pageHeight * 0.50);
+  doc.roundedRect(44, 76, cHeroW, cHeroH, 10).fill("#F4F4F6");
   if (heroBuffer) {
+    doc.save();
+    doc.roundedRect(44, 76, cHeroW, cHeroH, 10).clip();
     doc.image(heroBuffer, 44, 76, { width: cHeroW, height: cHeroH, fit: [cHeroW, cHeroH], align: "center", valign: "center" });
+    doc.restore();
   }
 
-  doc.font(fontPath).fillColor("#0F172A").fontSize(26).text(title, 44, 76 + cHeroH + 16, { width: cHeroW });
-  doc.fillColor("#64748B").fontSize(12).text(subtitle, 44, 76 + cHeroH + 52, { width: cHeroW });
+  const commTextY = 76 + cHeroH + 18;
+  doc.font(fontPath).fillColor("#0F172A").fontSize(26).text(title, 44, commTextY, { width: cHeroW });
+  const commTitleH = doc.heightOfString(title, { width: cHeroW });
+  doc.fillColor("#52525B").fontSize(12.5).text(subtitle, 44, commTextY + commTitleH + 6, { width: cHeroW });
+  if (description) {
+    const commSubH = doc.heightOfString(subtitle, { width: cHeroW });
+    doc.fillColor("#71717A").fontSize(10.5).text(description, 44, commTextY + commTitleH + 6 + commSubH + 6, { width: cHeroW });
+  }
 
   doc.rect(44, pageHeight - 110, cHeroW, 1).fill("#E2E8F0");
   const meta = [

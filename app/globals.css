@@ -10528,6 +10528,185 @@ button.save-indicator.is-error:hover {
 }
 
 /* =========================================================================
+   Cover System v2 — Commercial, Centered, Classic & Drag-Drop Polish
+   ========================================================================= */
+
+/* Drag-over visual cue when dragging an image onto the cover hero */
+.cover-hero-editable.is-drag-over {
+  outline: 2.5px dashed #f59e0b !important;
+  outline-offset: -4px;
+  box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.2) !important;
+}
+.cover-hero-editable.is-drag-over::after {
+  content: "松开以替换封面图片";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(245, 158, 11, 0.16);
+  backdrop-filter: blur(4px);
+  color: #18181b;
+  font-size: 14px;
+  font-weight: 800;
+  z-index: 6;
+  pointer-events: none;
+}
+
+/* 1. Commercial Cover (商业广告图文) */
+.cover-view-commercial {
+  padding: 28px 34px 26px !important;
+  gap: 10px;
+}
+.cover-comm-top {
+  padding-bottom: 4px;
+}
+.cover-comm-badge {
+  background: #f4f4f5 !important;
+  color: #52525b !important;
+  border: 1px solid #e4e4e7 !important;
+  border-radius: 999px !important;
+  padding: 4px 11px !important;
+  font-size: 9.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+}
+.cover-comm-hero-wrap {
+  height: 50% !important;
+  max-height: 256px !important;
+  border-radius: 12px !important;
+  background: radial-gradient(circle at 50% 42%, #f9f9fb 0%, #efeff2 100%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.05) !important;
+  margin: 4px 0 8px !important;
+}
+.cover-comm-title {
+  font-size: clamp(23px, 2.5vw, 30px) !important;
+  font-weight: 900 !important;
+  letter-spacing: -0.025em !important;
+  line-height: 1.15 !important;
+  margin: 0 0 6px !important;
+}
+.cover-comm-subtitle {
+  font-size: 13.5px !important;
+  color: #52525b !important;
+  line-height: 1.5 !important;
+}
+.cover-comm-desc {
+  font-size: 11.5px !important;
+  color: #71717a !important;
+  margin-top: 6px !important;
+  line-height: 1.5 !important;
+}
+.cover-comm-footer {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
+  padding-top: 13px !important;
+}
+.cover-comm-item label {
+  color: #a1a1aa !important;
+  font-size: 9.5px !important;
+  letter-spacing: 0.05em !important;
+}
+.cover-comm-item span {
+  color: #18181b !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 2. Centered Typographic Cover (居中纯字画报) */
+.cover-type-centered {
+  padding: 22px !important;
+}
+.cover-type-centered-frame {
+  border: 1px solid rgba(15, 23, 42, 0.07) !important;
+  border-radius: 10px !important;
+  padding: 24px 32px 22px !important;
+  background: radial-gradient(circle at 50% 0%, rgba(255, 190, 24, 0.06) 0%, transparent 55%), #ffffff !important;
+}
+.cover-type-kicker {
+  color: #a1a1aa !important;
+  font-size: 9.5px !important;
+  letter-spacing: 0.16em !important;
+  font-variant-numeric: tabular-nums;
+}
+.cover-type-eyebrow {
+  font-size: 9.5px !important;
+  letter-spacing: 0.18em !important;
+  padding: 4px 12px !important;
+  margin-bottom: 18px !important;
+}
+.cover-type-centered-title {
+  font-size: clamp(28px, 3.4vw, 40px) !important;
+  letter-spacing: -0.03em !important;
+  line-height: 1.12 !important;
+}
+.cover-type-rule {
+  width: 42px !important;
+  height: 3px !important;
+  margin: 18px auto 16px !important;
+}
+.cover-type-centered-sub {
+  font-size: 14.5px !important;
+  color: #52525b !important;
+  max-width: 540px !important;
+}
+.cover-type-centered-footer {
+  border-top: 1px solid rgba(15, 23, 42, 0.07) !important;
+  padding-top: 14px !important;
+  color: #a1a1aa !important;
+  font-variant-numeric: tabular-nums;
+}
+.cover-type-centered-footer b {
+  color: #18181b !important;
+}
+
+/* 3. Classic Archive Cover (标准制片档案) */
+.cover-type-classic {
+  padding: 34px 42px 30px !important;
+}
+.cover-type-classic .cover-clas-header {
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08) !important;
+  padding-bottom: 16px !important;
+}
+.cover-type-classic-accent {
+  width: 40px !important;
+  height: 3.5px !important;
+  margin-bottom: 20px !important;
+}
+.cover-type-classic-title {
+  font-size: clamp(28px, 3.4vw, 42px) !important;
+  letter-spacing: -0.03em !important;
+  line-height: 1.12 !important;
+  margin: 0 0 12px !important;
+}
+.cover-type-classic-sub {
+  font-size: 15px !important;
+  color: #52525b !important;
+  max-width: 600px !important;
+}
+.cover-type-classic-desc {
+  font-size: 12px !important;
+  color: #71717a !important;
+  max-width: 600px !important;
+}
+
+/* Unified polish on Home Thumbnail Covers for all 4 templates */
+.folder-cover-commercial,
+.folder-cover-classic,
+.folder-cover-centered {
+  padding: 10px !important;
+}
+.folder-cover-mini-pill,
+.folder-cover-comm-count {
+  font-variant-numeric: tabular-nums;
+}
+.folder-cover-comm-foot strong,
+.folder-cover-classic-body strong,
+.folder-cover-centered-body strong {
+  letter-spacing: -0.01em;
+}
+
+/* =========================================================================
    Automatic Dark Mode (@media (prefers-color-scheme: dark))
    ========================================================================= */
 @media (prefers-color-scheme: dark) {
@@ -12199,5 +12378,30 @@ button.save-indicator.is-error:hover {
   }
   button.save-indicator.is-error:hover {
     background: rgba(239, 68, 68, 0.26) !important;
+  }
+
+  /* ---- Cover v2 Home Thumbnails in Pure Black Dark Mode ---- */
+  .folder-cover-commercial {
+    background:
+      radial-gradient(circle at 86% 8%, rgba(245, 158, 11, 0.1) 0%, transparent 45%),
+      linear-gradient(165deg, #151515 0%, #090909 100%) !important;
+  }
+  .folder-cover-classic {
+    background:
+      radial-gradient(circle at 12% 85%, rgba(245, 158, 11, 0.1) 0%, transparent 50%),
+      linear-gradient(165deg, #151515 0%, #090909 100%) !important;
+  }
+  .folder-cover-centered {
+    background:
+      radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.2) 0%, transparent 58%),
+      linear-gradient(180deg, #141414 0%, #090909 100%) !important;
+  }
+  .folder-cover-mini-pill {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: #d4d4d8 !important;
+  }
+  .folder-cover-centered-pill {
+    border: 1px solid rgba(245, 158, 11, 0.28) !important;
   }
 }
