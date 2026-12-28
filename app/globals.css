@@ -11622,6 +11622,89 @@ button.save-indicator.is-error:hover {
   outline: none;
   box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.16);
 }
+.export-logo-card {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.export-brand-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.export-brand-chip {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #3f3f46;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.export-brand-chip img {
+  max-height: 13px;
+  max-width: 100%;
+  width: auto;
+  object-fit: contain;
+}
+.export-brand-chip:hover {
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+}
+.export-brand-chip.active {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+  box-shadow: 0 0 0 1.5px rgba(245, 158, 11, 0.2);
+}
+.export-custom-logo-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+.export-custom-logo-bar .cover-logo-scale-control {
+  flex: 1;
+  min-width: 0;
+}
+.export-custom-logo-bar .cover-logo-scale-control input[type="range"] {
+  width: 100%;
+  min-width: 0;
+}
+.export-logo-remove-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.export-logo-remove-btn:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #dc2626;
+}
 .logo-upload-btn {
   height: 34px;
   padding: 0 10px;
@@ -13946,6 +14029,38 @@ button.save-indicator.is-error:hover {
   .color-palette-card {
     background: #121212 !important;
     border-color: #262626 !important;
+  }
+  .export-logo-card {
+    background: #121212 !important;
+    border-color: #262626 !important;
+  }
+  .export-brand-chip {
+    background: #181818 !important;
+    border-color: #2a2a2a !important;
+    color: #d4d4d8 !important;
+  }
+  .export-brand-chip:hover {
+    background: #222222 !important;
+    border-color: #3a3a3a !important;
+  }
+  .export-brand-chip.active {
+    background: rgba(245, 158, 11, 0.16) !important;
+    border-color: #f59e0b !important;
+    color: #fcd34d !important;
+  }
+  .export-custom-logo-bar {
+    background: #0a0a0a !important;
+    border-color: #262626 !important;
+  }
+  .export-logo-remove-btn {
+    background: #1a1a1a !important;
+    border-color: #333333 !important;
+    color: #a1a1aa !important;
+  }
+  .export-logo-remove-btn:hover {
+    background: rgba(239, 68, 68, 0.2) !important;
+    border-color: #f87171 !important;
+    color: #fca5a5 !important;
   }
   .color-palette-head input[type="color"] {
     background: #0a0a0a !important;

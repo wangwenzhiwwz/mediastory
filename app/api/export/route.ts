@@ -609,13 +609,16 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
       const rugonePath = path.join(process.cwd(), "public", "brands", "rugone.png");
       const normBrand = brandName.toLowerCase().trim();
 
+      const headerLogoScale = Math.max(0.5, Math.min(2.5, Number.isFinite(project.cover?.logoScale) ? Number(project.cover?.logoScale) : 1));
       if (customHeaderLogoBuf) {
         try {
           const opened = (doc as any).openImage(customHeaderLogoBuf);
           const ratio = opened && opened.height > 0 ? opened.width / opened.height : 4;
-          const maxH = ratio <= 1.35 ? 28 : 22;
-          const boxW = Math.min(110, Math.round(maxH * ratio));
-          doc.image(opened, left + tableWidth - boxW, ratio <= 1.35 ? 16 : 19, { fit: [boxW, maxH], align: "right" });
+          const baseH = ratio <= 1.35 ? 30 : 22;
+          const maxH = Math.min(40, Math.round(baseH * headerLogoScale));
+          const boxW = Math.min(130, Math.round(maxH * ratio));
+          const drawY = Math.max(12, 30 - Math.round(maxH / 2));
+          doc.image(opened, left + tableWidth - boxW, drawY, { fit: [boxW, maxH], align: "right" });
         } catch {
           doc.image(customHeaderLogoBuf, left + tableWidth - 110, 19, { fit: [110, 22], align: "right" });
         }
