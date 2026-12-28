@@ -10861,13 +10861,113 @@ button.save-indicator.is-error:hover {
 .shot-size-dot.is-close { background: #f59e0b; }
 .shot-size-dot.is-tight { background: #f97316; }
 .shot-size-dot.is-custom { background: #8b5cf6; }
+.shot-size-dot.is-move-static { background: #64748b; }
+.shot-size-dot.is-move-pan { background: #0ea5e9; }
+.shot-size-dot.is-move-dolly { background: #10b981; }
+.shot-size-dot.is-move-zoom { background: #8b5cf6; }
+.shot-size-dot.is-move-track { background: #f59e0b; }
 
-/* Subtle pill tint on selected shotSize triggers */
+/* Subtle pill tint on selected shotSize & movement triggers */
 .apple-select-trigger.is-cell.tone-wide { background: rgba(14, 165, 233, 0.08); }
 .apple-select-trigger.is-cell.tone-mid { background: rgba(16, 185, 129, 0.08); }
 .apple-select-trigger.is-cell.tone-close { background: rgba(245, 158, 11, 0.1); }
 .apple-select-trigger.is-cell.tone-tight { background: rgba(249, 115, 22, 0.1); }
 .apple-select-trigger.is-cell.tone-custom { background: rgba(139, 92, 246, 0.09); }
+.apple-select-trigger.is-cell.tone-move-static { background: rgba(100, 116, 139, 0.1); }
+.apple-select-trigger.is-cell.tone-move-pan { background: rgba(14, 165, 233, 0.08); }
+.apple-select-trigger.is-cell.tone-move-dolly { background: rgba(16, 185, 129, 0.08); }
+.apple-select-trigger.is-cell.tone-move-zoom { background: rgba(139, 92, 246, 0.09); }
+.apple-select-trigger.is-cell.tone-move-track { background: rgba(245, 158, 11, 0.1); }
+
+/* Option row with hover trash button (deletable preset options) */
+.apple-select-option-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+.apple-select-option-row .apple-select-option {
+  flex: 1;
+  min-width: 0;
+  padding-right: 32px;
+}
+.apple-select-opt-delete {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #94a3b8;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.apple-select-option-row:hover .apple-select-opt-delete,
+.apple-select-option-row:focus-within .apple-select-opt-delete {
+  opacity: 1;
+}
+.apple-select-opt-delete:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: #dc2626;
+}
+.apple-select-reset-btn {
+  width: 100%;
+  margin-top: 4px;
+  padding: 5px 8px;
+  border: 0;
+  border-top: 1px solid #f1f5f9;
+  border-radius: 0 0 8px 8px;
+  background: transparent;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+.apple-select-reset-btn:hover {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.08);
+}
+@media (hover: none) {
+  .apple-select-opt-delete {
+    opacity: 0.72;
+  }
+}
+
+.modal-movement-field {
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+.modal-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.modal-field-head > span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #747b7e;
+}
+.modal-field-reset {
+  border: 0;
+  background: transparent;
+  color: #d97706;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0;
+  cursor: pointer;
+}
+.modal-field-reset:hover {
+  text-decoration: underline;
+}
 
 /* Right-aligned number shortcut hints & inline custom input in AppleSelect menu */
 .apple-select-opt-label {
@@ -13176,6 +13276,32 @@ button.save-indicator.is-error:hover {
   .apple-select-trigger.is-cell.tone-close { background: rgba(245, 158, 11, 0.12) !important; }
   .apple-select-trigger.is-cell.tone-tight { background: rgba(249, 115, 22, 0.13) !important; }
   .apple-select-trigger.is-cell.tone-custom { background: rgba(167, 139, 250, 0.12) !important; }
+  .apple-select-trigger.is-cell.tone-move-static { background: rgba(148, 163, 184, 0.12) !important; }
+  .apple-select-trigger.is-cell.tone-move-pan { background: rgba(56, 189, 248, 0.1) !important; }
+  .apple-select-trigger.is-cell.tone-move-dolly { background: rgba(52, 211, 153, 0.1) !important; }
+  .apple-select-trigger.is-cell.tone-move-zoom { background: rgba(167, 139, 250, 0.12) !important; }
+  .apple-select-trigger.is-cell.tone-move-track { background: rgba(245, 158, 11, 0.12) !important; }
+  .apple-select-opt-delete {
+    color: #71717a !important;
+  }
+  .apple-select-opt-delete:hover {
+    background: rgba(239, 68, 68, 0.2) !important;
+    color: #fca5a5 !important;
+  }
+  .apple-select-reset-btn {
+    border-top-color: rgba(255, 255, 255, 0.09) !important;
+    color: #8a8a8f !important;
+  }
+  .apple-select-reset-btn:hover {
+    color: #fcd34d !important;
+    background: rgba(245, 158, 11, 0.12) !important;
+  }
+  .modal-field-head > span {
+    color: #a1a1aa !important;
+  }
+  .modal-field-reset {
+    color: #fbbf24 !important;
+  }
   .apple-select-kbd {
     color: #8a8a8f !important;
     background: rgba(255, 255, 255, 0.08) !important;

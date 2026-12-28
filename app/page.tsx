@@ -110,6 +110,7 @@ type Workspace = {
   columnTemplates?: ColumnTemplate[];
   groups?: ProjectGroup[];
   trash?: TrashedProject[];
+  movementOptions?: string[];
 };
 
 const emptyWorkspace: Workspace = { projects: [], activeProjectId: "" };
@@ -139,6 +140,53 @@ function buildShotSizeOptions(current?: string) {
     base.push({ value: current, label: current, tone: getShotSizeTone(current) });
   }
   return base;
+}
+const defaultCameraMovements = [
+  "固定",
+  "横摇",
+  "俯仰",
+  "横移",
+  "升降",
+  "轨道推拉",
+  "变焦推拉",
+  "正跟随",
+  "倒跟随",
+  "环绕",
+  "滑轨横移",
+];
+const MOVEMENT_TONE: Record<string, string> = {
+  "固定": "move-static",
+  "横摇": "move-pan",
+  "俯仰": "move-pan",
+  "横移": "move-dolly",
+  "升降": "move-dolly",
+  "轨道推拉": "move-dolly",
+  "滑轨横移": "move-dolly",
+  "变焦推拉": "move-zoom",
+  "正跟随": "move-track",
+  "倒跟随": "move-track",
+  "环绕": "move-track",
+};
+function getMovementTone(val?: string): string {
+  const k = (val || "").trim();
+  if (!k) return "";
+  if (MOVEMENT_TONE[k]) return MOVEMENT_TONE[k];
+  if (k.includes("固定") || k.includes("静止")) return "move-static";
+  if (k.includes("摇") || k.includes("俯") || k.includes("仰") || k.includes("甩")) return "move-pan";
+  if (k.includes("变焦")) return "move-zoom";
+  if (k.includes("跟") || k.includes("环绕") || k.includes("旋转")) return "move-track";
+  if (k.includes("移") || k.includes("推") || k.includes("拉") || k.includes("升") || k.includes("降") || k.includes("轨道") || k.includes("滑轨")) return "move-dolly";
+  return "custom";
+}
+function getShotMovement(shot: Shot): string {
+  return shot.movement || shot.customFields?.movement || shot.customFields?.["运镜"] || "";
+}
+function buildMovementOptions(presets: string[], current?: string) {
+  const list = [...presets];
+  if (current && !list.includes(current)) {
+    list.push(current);
+  }
+  return list.map((x) => ({ value: x, label: x, tone: getMovementTone(x) }));
 }
 const fallbackImages = [
   "https://images.unsplash.com/photo-1604079628040-94301bb21b91?auto=format&fit=crop&w=900&q=82",
@@ -487,10 +535,15 @@ function AppleSelect({
   allowClear = false,
   allowCustom = false,
   customPlaceholder = "自定义输入，回车确认",
+  customMaxLength = 16,
   showShortcuts = false,
   toneClass = "",
   variant = "field",
   className = "",
+  resetLabel = "恢复默认选项",
+  onDeleteOption,
+  onResetOptions,
+  onCustomSubmit,
   onChange,
 }: {
   value: string;
@@ -500,10 +553,15 @@ function AppleSelect({
   allowClear?: boolean;
   allowCustom?: boolean;
   customPlaceholder?: string;
+  customMaxLength?: number;
   showShortcuts?: boolean;
   toneClass?: string;
   variant?: "cell" | "field" | "compact";
   className?: string;
+  resetLabel?: string;
+  onDeleteOption?: (value: string) => void;
+  onResetOptions?: () => void;
+  onCustomSubmit?: (value: string) => void;
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -531,9 +589,9 @@ function AppleSelect({
     const rect = el.getBoundingClientRect();
     const minW = Math.max(
       rect.width,
-      allowCustom ? 168 : variant === "cell" ? 132 : variant === "compact" ? 116 : rect.width,
+      onDeleteOption ? 186 : allowCustom ? 168 : variant === "cell" ? 132 : variant === "compact" ? 116 : rect.width,
     );
-    const estH = Math.min(420, Math.max(1, visibleOptions.length) * 34 + (allowCustom ? 56 : 12));
+    const estH = Math.min(440, Math.max(1, visibleOptions.length) * 34 + (allowCustom ? 56 : 12) + (onResetOptions ? 28 : 0));
     const openAbove = rect.bottom + estH + 10 > window.innerHeight && rect.top > estH + 10;
     const rawLeft = variant === "cell" ? rect.left + rect.width / 2 - minW / 2 : rect.left;
     const clampedLeft = Math.max(8, Math.min(window.innerWidth - minW - 8, rawLeft));
@@ -678,7 +736,7 @@ function AppleSelect({
             {visibleOptions.length > 0 ? (
               visibleOptions.map((opt, idx) => {
                 const isSelected = opt.value === value;
-                return (
+                const optionBtn = (
                   <button
                     key={`${opt.value}-${idx}`}
                     type="button"
@@ -707,6 +765,25 @@ function AppleSelect({
                     )}
                   </button>
                 );
+                if (!onDeleteOption) return optionBtn;
+                return (
+                  <div key={`${opt.value}-${idx}`} className="apple-select-option-row">
+                    {optionBtn}
+                    <button
+                      type="button"
+                      className="apple-select-opt-delete"
+                      title={`删除「${opt.label}」`}
+                      tabIndex={-1}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteOption(opt.value);
+                      }}
+                    >
+                      <Trash size={12} />
+                    </button>
+                  </div>
+                );
               })
             ) : (
               <div className="apple-select-empty">{emptyText}</div>
@@ -718,7 +795,8 @@ function AppleSelect({
                   e.preventDefault();
                   const nextVal = customInput.trim();
                   if (!nextVal) return;
-                  onChange(nextVal);
+                  if (onCustomSubmit) onCustomSubmit(nextVal);
+                  else onChange(nextVal);
                   setCustomInput("");
                   setOpen(false);
                   triggerRef.current?.focus();
@@ -729,10 +807,22 @@ function AppleSelect({
                   value={customInput}
                   onChange={(e) => setCustomInput(e.target.value)}
                   placeholder={customPlaceholder}
-                  maxLength={12}
+                  maxLength={customMaxLength}
                 />
                 <button type="submit" disabled={!customInput.trim()} title="确认添加">确定</button>
               </form>
+            )}
+            {onResetOptions && (
+              <button
+                type="button"
+                className="apple-select-reset-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onResetOptions();
+                }}
+              >
+                {resetLabel}
+              </button>
             )}
           </div>,
           document.body
@@ -2571,6 +2661,7 @@ export default function Home() {
   const [moveTargetPosition, setMoveTargetPosition] = useState("1");
   const [showBatchShotsFillModal, setShowBatchShotsFillModal] = useState(false);
   const [batchFillShotSize, setBatchFillShotSize] = useState("");
+  const [batchFillMovement, setBatchFillMovement] = useState("");
   const [batchFillDuration, setBatchFillDuration] = useState("");
   const [batchFillContent, setBatchFillContent] = useState("");
   const [batchFillNote, setBatchFillNote] = useState("");
@@ -3660,6 +3751,52 @@ export default function Home() {
     updateProject({ shots: curProj.shots.map((shot) => shot.id === id ? { ...shot, ...patch } : shot) });
   }
 
+  const movementPresets = Array.isArray(workspace.movementOptions)
+    ? workspace.movementOptions
+    : defaultCameraMovements;
+  const isCustomMovementList =
+    Array.isArray(workspace.movementOptions) &&
+    (workspace.movementOptions.length !== defaultCameraMovements.length ||
+      workspace.movementOptions.some((v, i) => v !== defaultCameraMovements[i]));
+
+  function setShotMovement(shotId: string, val: string, colKey = "movement", addToPresets = false) {
+    const curWs = latestWorkspaceRef.current;
+    const curProj = curWs.projects.find((p) => p.id === curWs.activeProjectId) ?? curWs.projects[0];
+    if (!curProj) return;
+    const nextShots = curProj.shots.map((s) => {
+      if (s.id !== shotId) return s;
+      const nextCustomFields: Record<string, string> = { ...(s.customFields || {}), movement: val };
+      if (colKey && colKey !== "movement") nextCustomFields[colKey] = val;
+      if (s.customFields?.["运镜"] !== undefined) nextCustomFields["运镜"] = val;
+      return { ...s, movement: val, customFields: nextCustomFields };
+    });
+    const nextProjects = curWs.projects.map((p) => p.id === curProj.id ? { ...p, shots: nextShots } : p);
+    const curPresets = Array.isArray(curWs.movementOptions) ? curWs.movementOptions : defaultCameraMovements;
+    const trimmed = val.trim();
+    const shouldAdd = addToPresets && trimmed && !curPresets.includes(trimmed);
+    const nextPresets = shouldAdd ? [...curPresets, trimmed] : curWs.movementOptions;
+    void persist({
+      ...curWs,
+      projects: nextProjects,
+      ...(nextPresets !== undefined ? { movementOptions: nextPresets } : {}),
+    });
+    if (shouldAdd) setToast(`已新增运镜选项「${trimmed}」`);
+  }
+
+  function deleteMovementOption(val: string) {
+    const curWs = latestWorkspaceRef.current;
+    const curPresets = Array.isArray(curWs.movementOptions) ? curWs.movementOptions : defaultCameraMovements;
+    const nextPresets = curPresets.filter((x) => x !== val);
+    void persist({ ...curWs, movementOptions: nextPresets });
+    setToast(`已删除运镜选项「${val}」`);
+  }
+
+  function resetMovementOptions() {
+    const curWs = latestWorkspaceRef.current;
+    void persist({ ...curWs, movementOptions: [...defaultCameraMovements] });
+    setToast("已恢复默认 11 个运镜选项");
+  }
+
   function isEmptyShot(shot: Shot): boolean {
     const isCustomImage = Boolean(shot.image && shot.image.trim() !== "" && shot.image !== blankImage);
     const isFallbackImage = shot.image === undefined && Boolean(fallbackImages[(shot.no - 1) % fallbackImages.length]);
@@ -3784,12 +3921,21 @@ export default function Home() {
 
   function applyBatchFillToShots(patch: Partial<Shot>) {
     if (!project || selectedShotIds.length === 0) return;
-    const nextShots = project.shots.map((s) =>
-      selectedShotIds.includes(s.id) ? { ...s, ...patch } : s
-    );
+    const nextShots = project.shots.map((s) => {
+      if (!selectedShotIds.includes(s.id)) return s;
+      const merged: Shot = { ...s, ...patch };
+      if ("movement" in patch) {
+        const mv = patch.movement || "";
+        const nextCf: Record<string, string> = { ...(s.customFields || {}), movement: mv };
+        if (s.customFields?.["运镜"] !== undefined) nextCf["运镜"] = mv;
+        merged.customFields = nextCf;
+      }
+      return merged;
+    });
     updateProject({ shots: nextShots });
     setToast(`已批量更新 ${selectedShotIds.length} 个镜头内容`);
     setShowBatchShotsFillModal(false);
+    setBatchFillMovement("");
   }
 
   function togglePlanShotSelect(shotId: string) {
@@ -6425,6 +6571,7 @@ export default function Home() {
     switch (key) {
       case "no": return formatShotNo(shot.no, sbShotNoMode);
       case "shotSize": return shot.shotSize || "";
+      case "movement": return getShotMovement(shot);
       case "duration": return shot.duration ? String(shot.duration) : "";
       case "content":
       case "description": return shot.description || "";
@@ -8150,6 +8297,28 @@ export default function Home() {
                         </div>
                       );
                     }
+                    if (column.key === "movement" || (column.label || "").trim() === "运镜") {
+                      const mvVal = getShotMovement(shot) || (column.key !== "movement" ? (shot.customFields?.[column.key] || "") : "");
+                      return (
+                        <div key={column.key} className="shot-size-cell movement-cell">
+                          <AppleSelect
+                            variant="cell"
+                            allowClear
+                            allowCustom
+                            customPlaceholder="新增或输入运镜…"
+                            toneClass={getMovementTone(mvVal)}
+                            value={mvVal}
+                            placeholder="选择运镜"
+                            options={buildMovementOptions(movementPresets, mvVal)}
+                            onChange={(val) => setShotMovement(shot.id, val, column.key, false)}
+                            onCustomSubmit={(val) => setShotMovement(shot.id, val, column.key, true)}
+                            onDeleteOption={deleteMovementOption}
+                            onResetOptions={isCustomMovementList ? resetMovementOptions : undefined}
+                            resetLabel="恢复默认运镜选项"
+                          />
+                        </div>
+                      );
+                    }
                     if (column.key === "duration") {
                       const stepDur = (delta: number) => {
                         const nextVal = Math.max(0, Math.round(((Number(shot.duration) || 0) + delta) * 10) / 10);
@@ -9323,6 +9492,49 @@ export default function Home() {
             </div>
           </div>
         </div>
+        <div className="modal-shotsize-field modal-movement-field">
+          <div className="modal-field-head">
+            <span>运镜</span>
+            {isCustomMovementList && (
+              <button type="button" className="modal-field-reset" onClick={resetMovementOptions}>
+                恢复默认
+              </button>
+            )}
+          </div>
+          <div className="shot-size-chips">
+            {buildMovementOptions(movementPresets, getShotMovement(shot)).map((opt) => {
+              const curMv = getShotMovement(shot);
+              const isSelected = curMv === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`shot-size-chip is-${opt.tone || "custom"} ${isSelected ? "active" : ""}`}
+                  onClick={() => setShotMovement(shot.id, isSelected ? "" : opt.value, "movement", false)}
+                  title={isSelected ? "再次点击清空运镜" : `设为 ${opt.label}`}
+                >
+                  <i className={`shot-size-dot is-${opt.tone || "custom"}`} aria-hidden="true" />
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <input
+            type="text"
+            className="shot-size-custom-input"
+            value={getShotMovement(shot)}
+            placeholder="或直接输入自定义运镜（按回车可加入常用选项）"
+            maxLength={16}
+            onChange={(e) => setShotMovement(shot.id, e.target.value, "movement", false)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                const trimmed = e.currentTarget.value.trim();
+                if (trimmed) setShotMovement(shot.id, trimmed, "movement", true);
+              }
+            }}
+          />
+        </div>
         <div className="form-grid"><label>卖点<input value={shot.sellingPoint || shot.customFields?.["卖点"] || ""} onChange={(e) => updateShot(shot.id, { sellingPoint: e.target.value, customFields: { ...(shot.customFields || {}), 卖点: e.target.value } })} placeholder="输入卖点（如：外观展示）" /></label><label>道具<input value={shot.props || shot.customFields?.["道具"] || ""} onChange={(e) => updateShot(shot.id, { props: e.target.value, customFields: { ...(shot.customFields || {}), 道具: e.target.value } })} placeholder="输入道具（如：橙色表带手表）" /></label></div>
         <label>内容<textarea value={shot.description} onChange={(e) => updateShot(shot.id, { description: e.target.value })} /></label><label>声音<input value={shot.dialogue} onChange={(e) => updateShot(shot.id, { dialogue: e.target.value })} placeholder="输入对白、旁白或环境声" /></label>
         <div className="modal-actions"><button className="yellow-btn" onClick={() => setEditingShot(null)}>确认</button><button className="pill-button" onClick={() => setEditingShot(null)}>取消</button></div></>; })()}</section></div>}
@@ -10033,6 +10245,40 @@ export default function Home() {
                   })}
                 </div>
               </div>
+              <div className="modal-shotsize-field">
+                <span>统一运镜</span>
+                <div className="shot-size-chips">
+                  <button
+                    type="button"
+                    className={`shot-size-chip is-neutral ${batchFillMovement === "" ? "active" : ""}`}
+                    onClick={() => setBatchFillMovement("")}
+                  >
+                    保持原样
+                  </button>
+                  <button
+                    type="button"
+                    className={`shot-size-chip is-clear ${batchFillMovement === "__CLEAR__" ? "active" : ""}`}
+                    onClick={() => setBatchFillMovement("__CLEAR__")}
+                  >
+                    清空运镜
+                  </button>
+                  {movementPresets.map((m) => {
+                    const tone = getMovementTone(m);
+                    const isSelected = batchFillMovement === m;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`shot-size-chip is-${tone} ${isSelected ? "active" : ""}`}
+                        onClick={() => setBatchFillMovement(isSelected ? "" : m)}
+                      >
+                        <i className={`shot-size-dot is-${tone}`} aria-hidden="true" />
+                        {m}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <label>
                 统一时长 (秒)
                 <input
@@ -10070,6 +10316,8 @@ export default function Home() {
                   const patch: Partial<Shot> = {};
                   if (batchFillShotSize === "__CLEAR__") patch.shotSize = "";
                   else if (batchFillShotSize) patch.shotSize = batchFillShotSize;
+                  if (batchFillMovement === "__CLEAR__") patch.movement = "";
+                  else if (batchFillMovement) patch.movement = batchFillMovement;
                   if (batchFillDuration) patch.duration = Number(batchFillDuration) || 0;
                   if (batchFillContent) patch.description = batchFillContent;
                   if (batchFillNote) patch.note = batchFillNote;
