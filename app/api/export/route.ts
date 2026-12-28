@@ -773,10 +773,27 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     let x = left;
     let imgX = left;
     let imgW = 120;
+    const gridStroke = "#9CA3AF";
+    const gridWidth = 0.5;
+
+    // Single-pass outer left/right/bottom + inner vertical & horizontal hairlines (zero double-strokes!)
+    doc.save().lineWidth(gridWidth).strokeColor(gridStroke);
+    doc.moveTo(left, rowY + rowHeight).lineTo(left + tableWidth, rowY + rowHeight).stroke();
+    doc.moveTo(left, rowY).lineTo(left, rowY + rowHeight).stroke();
+    doc.moveTo(left + tableWidth, rowY).lineTo(left + tableWidth, rowY + rowHeight).stroke();
 
     resolvedCols.forEach((col, i) => {
       const colW = columns[i];
-      doc.rect(x, rowY, colW, rowHeight).lineWidth(isPortrait ? 0.5 : 0.6).strokeColor(isPortrait ? "#9CA3AF" : "#B0B5B9").stroke();
+      if (i > 0) {
+        doc.moveTo(x, rowY).lineTo(x, rowY + rowHeight).stroke();
+      }
+      x += colW;
+    });
+    doc.restore();
+
+    x = left;
+    resolvedCols.forEach((col, i) => {
+      const colW = columns[i];
 
       if (col.key === "image") {
         imgX = x;

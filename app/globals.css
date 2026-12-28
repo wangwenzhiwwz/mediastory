@@ -2616,7 +2616,8 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   padding-top: 12px !important;
 }
 .print-page.a4-portrait .print-table.is-portrait-density {
-  border: 1px solid #52525b !important;
+  border: 1px solid #9ca3af !important;
+  border-top: 0 !important;
 }
 .print-page.a4-portrait .print-table.is-portrait-density .print-table-head {
   height: 36px !important;
@@ -2657,9 +2658,18 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 .print-table {
   width: 100% !important;
   min-width: 0 !important;
+  border: 1px solid #9ca3af !important;
+  border-top: 0 !important;
 }
 .print-table-row {
   height: 90px;
+  border-top: 1px solid #9ca3af !important;
+}
+.print-table-row > * {
+  border-right: 1px solid #9ca3af !important;
+}
+.print-table-row > *:last-child {
+  border-right: 0 !important;
 }
 .print-table-row .print-img-cell {
   padding: 5px !important;
