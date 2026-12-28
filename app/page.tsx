@@ -37,6 +37,7 @@ export type ProjectCover = {
   version?: string;
   heroImage?: string;
   brandLogoImage?: string;
+  logoScale?: number;
   description?: string;
 };
 
@@ -511,20 +512,83 @@ function UserWAvatar({ size = 36, className = "" }: { size?: number; className?:
   );
 }
 
-function BrandLogoDisplay({ logo, logoImage, className = "", height = 24, invert = false }: { logo?: string; logoImage?: string; className?: string; height?: number; invert?: boolean }) {
+function computeOpticalLogoHeight(baseHeight: number, naturalRatio?: number | null, userScale = 1): number {
+  const safeScale = Math.max(0.5, Math.min(2.5, Number.isFinite(userScale) ? userScale : 1));
+  let factor = 1;
+  if (naturalRatio && naturalRatio > 0) {
+    if (naturalRatio <= 1.35) factor = 1.95;
+    else if (naturalRatio <= 1.9) factor = 1.55;
+    else if (naturalRatio <= 2.6) factor = 1.25;
+    else factor = 1;
+  }
+  return Math.round(baseHeight * factor * safeScale);
+}
+
+function BrandLogoDisplay({
+  logo,
+  logoImage,
+  className = "",
+  height = 24,
+  scale = 1,
+  invert = false,
+}: {
+  logo?: string;
+  logoImage?: string;
+  className?: string;
+  height?: number;
+  scale?: number;
+  invert?: boolean;
+}) {
   const norm = (logo || "").toLowerCase().trim();
   const filterStyle = invert ? "brightness(0) invert(1)" : "none";
   const imgSrc = logoImage || (logo && (/^(data:image\/|https?:\/\/|\/)/.test(logo.trim())) ? logo.trim() : "");
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [natRatio, setNatRatio] = useState<number | null>(null);
+
+  useEffect(() => {
+    setNatRatio(null);
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalHeight > 0) {
+      setNatRatio(el.naturalWidth / el.naturalHeight);
+    }
+  }, [imgSrc]);
+
+  const effectiveH = computeOpticalLogoHeight(height, natRatio, scale);
+
   if (imgSrc) {
-    return <img src={thumbSrc(imgSrc, 360)} alt={logo || "Brand"} className={className} decoding="async" style={{ height: `${height}px`, width: "auto", maxWidth: `${Math.round(height * 4.5)}px`, objectFit: "contain", verticalAlign: "middle", display: "inline-block", filter: filterStyle }} />;
+    return (
+      <img
+        ref={imgRef}
+        src={thumbSrc(imgSrc, 640)}
+        alt={logo || "Brand"}
+        className={className}
+        decoding="async"
+        onLoad={(e) => {
+          const el = e.currentTarget;
+          if (el.naturalHeight > 0) setNatRatio(el.naturalWidth / el.naturalHeight);
+        }}
+        style={{
+          height: `${effectiveH}px`,
+          width: "auto",
+          maxWidth: `${Math.round(height * 5.2 * Math.max(0.5, Math.min(2.5, scale)))}px`,
+          objectFit: "contain",
+          verticalAlign: "middle",
+          display: "inline-block",
+          filter: filterStyle,
+        }}
+      />
+    );
   }
   if (norm === "ulefone") {
-    return <img src="/brands/ulefone.png" alt="ulefone" className={className} style={{ height: `${height}px`, width: "auto", objectFit: "contain", verticalAlign: "middle", display: "inline-block", filter: filterStyle }} />;
+    const h = Math.round(height * Math.max(0.5, Math.min(2.5, scale)));
+    return <img src="/brands/ulefone.png" alt="ulefone" className={className} style={{ height: `${h}px`, width: "auto", objectFit: "contain", verticalAlign: "middle", display: "inline-block", filter: filterStyle }} />;
   }
   if (norm === "rugone") {
-    return <img src="/brands/rugone.png" alt="RugOne" className={className} style={{ height: `${height}px`, width: "auto", objectFit: "contain", verticalAlign: "middle", display: "inline-block", filter: filterStyle }} />;
+    const h = Math.round(height * Math.max(0.5, Math.min(2.5, scale)));
+    return <img src="/brands/rugone.png" alt="RugOne" className={className} style={{ height: `${h}px`, width: "auto", objectFit: "contain", verticalAlign: "middle", display: "inline-block", filter: filterStyle }} />;
   }
-  return <b className={className} style={{ fontSize: `${Math.round(height * 0.85)}px`, color: invert ? "#FFCE20" : "#0f172a", fontWeight: 800, letterSpacing: "0.02em", verticalAlign: "middle" }}>{logo || "ulefone"}</b>;
+  const fontSz = Math.round(height * 0.85 * Math.max(0.5, Math.min(2.5, scale)));
+  return <b className={className} style={{ fontSize: `${fontSz}px`, color: invert ? "#FFCE20" : "#0f172a", fontWeight: 800, letterSpacing: "0.02em", verticalAlign: "middle" }}>{logo || "ulefone"}</b>;
 }
 
 function AppleSelect({
@@ -1310,6 +1374,8 @@ function CoverView({
   editable = false,
   onChange,
   onUploadImage,
+  onUploadLogo,
+  onDropLogoFile,
   shotsForPicker,
 }: {
   project: Project;
@@ -1317,10 +1383,48 @@ function CoverView({
   editable?: boolean;
   onChange?: (patch: Partial<ProjectCover>) => void;
   onUploadImage?: () => void;
+  onUploadLogo?: () => void;
+  onDropLogoFile?: (file: File) => void;
   shotsForPicker?: Shot[];
 }) {
   const [showShotPicker, setShowShotPicker] = useState(false);
   const [heroDragOver, setHeroDragOver] = useState(false);
+  const [logoDragOver, setLogoDragOver] = useState(false);
+  const logoScale = cover?.logoScale ?? 1;
+  const renderInteractiveLogo = (baseH: number) => {
+    const node = <BrandLogoDisplay logo={client} logoImage={cover?.brandLogoImage} height={baseH} scale={logoScale} />;
+    if (!editable) return node;
+    return (
+      <button
+        type="button"
+        className={`cover-logo-slot ${logoDragOver ? "is-drag-over" : ""}`}
+        title={cover?.brandLogoImage ? "点击或拖入图片更换 LOGO" : "点击或拖入图片上传 LOGO"}
+        onClick={(e) => {
+          e.stopPropagation();
+          onUploadLogo?.();
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!logoDragOver) setLogoDragOver(true);
+        }}
+        onDragLeave={(e) => {
+          e.stopPropagation();
+          setLogoDragOver(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setLogoDragOver(false);
+          const f = e.dataTransfer?.files?.[0];
+          if (f && f.type.startsWith("image/")) onDropLogoFile?.(f);
+        }}
+      >
+        {node}
+        <span className="cover-logo-slot-hint">{cover?.brandLogoImage ? "更换 LOGO" : "上传 LOGO"}</span>
+      </button>
+    );
+  };
   const rawTemplate = cover?.template || "commercial";
   const t = rawTemplate === "cinematic" ? "typographic" : rawTemplate;
   const title = cover?.title ?? project.name ?? "未命名脚本";
@@ -1417,7 +1521,7 @@ function CoverView({
       <div className="cover-card-view cover-type-centered">
         <div className="cover-type-centered-frame">
           <div className="cover-type-centered-top">
-            <BrandLogoDisplay logo={client} logoImage={cover?.brandLogoImage} height={22} />
+            {renderInteractiveLogo(22)}
             <span className="cover-type-kicker">
               STORYBOARD · <InlineCoverField value={version} placeholder="V1.0" editable={editable} onChange={(v) => onChange?.({ version: v })} />
             </span>
@@ -1455,7 +1559,7 @@ function CoverView({
     return (
       <div className="cover-card-view cover-type-classic">
         <div className="cover-clas-header">
-          <BrandLogoDisplay logo={client} logoImage={cover?.brandLogoImage} height={24} />
+          {renderInteractiveLogo(24)}
           <span className="cover-type-kicker">
             STORYBOARD SCRIPT · <InlineCoverField value={version} placeholder="V1.0" editable={editable} onChange={(v) => onChange?.({ version: v })} />
           </span>
@@ -1505,7 +1609,7 @@ function CoverView({
         <div className="cover-edit-right">
           <div className="cover-edit-top">
             <span className="cover-edit-tag">STORYBOARD</span>
-            <BrandLogoDisplay logo={client} logoImage={cover?.brandLogoImage} height={22} />
+            {renderInteractiveLogo(22)}
           </div>
           <div className="cover-edit-body">
             <div className="cover-edit-accent" />
@@ -1559,7 +1663,7 @@ function CoverView({
   return (
     <div className="cover-card-view cover-view-commercial">
       <div className="cover-comm-top">
-        <BrandLogoDisplay logo={client} logoImage={cover?.brandLogoImage} height={24} />
+        {renderInteractiveLogo(24)}
         <span className="cover-comm-badge">TVC / COMMERCIAL STORYBOARD</span>
       </div>
       {renderInteractiveHero("cover-comm-hero-wrap")}
@@ -1841,7 +1945,7 @@ function CoverSettingsModal({
 
   const handleBrandLogoFile = (file: File) => {
     if (!file.type.startsWith("image/") || file.size > 6_000_000) return;
-    void compressImageFile(file, { maxDim: 420, quality: 0.88, preserveAlphaPng: true, bypassBytes: 40_000 }).then((url) => {
+    void compressImageFile(file, { maxDim: 640, quality: 0.9, preserveAlphaPng: true, bypassBytes: 40_000 }).then((url) => {
       setCoverData((p) => ({ ...p, brandLogoImage: url }));
     });
   };
@@ -1945,21 +2049,50 @@ function CoverSettingsModal({
                 type="button"
                 className={`cover-brand-chip upload-logo-chip ${coverData.brandLogoImage ? "selected" : ""}`}
                 onClick={() => brandLogoInputRef.current?.click()}
-                title="上传自定义品牌 LOGO 图片"
+                title="上传自定义品牌 LOGO 图片（也可直接点击封面左上角 LOGO 更换）"
               >
-                <UploadSimple size={13} weight="bold" />
+                <UploadSimple size={13} weight="regular" />
                 <span>{coverData.brandLogoImage ? "更换LOGO" : "上传LOGO"}</span>
               </button>
-              {coverData.brandLogoImage && (
-                <button
-                  type="button"
-                  className="cover-brand-clear"
-                  onClick={() => setCoverData((p) => ({ ...p, brandLogoImage: undefined }))}
-                  title="清除已上传LOGO"
-                >
-                  <X size={12} weight="bold" />
-                </button>
-              )}
+              <div className="cover-logo-editor-inline">
+                {coverData.brandLogoImage && (
+                  <span className="cover-logo-thumb-preview" title="当前已上传 LOGO 预览">
+                    <img src={thumbSrc(coverData.brandLogoImage, 120)} alt="LOGO" />
+                  </span>
+                )}
+                <label className="cover-logo-scale-control" title="调整 LOGO 显示大小">
+                  <span>大小</span>
+                  <input
+                    type="range"
+                    min={0.6}
+                    max={2.2}
+                    step={0.05}
+                    value={coverData.logoScale ?? 1}
+                    onChange={(e) => setCoverData((p) => ({ ...p, logoScale: parseFloat(e.target.value) }))}
+                  />
+                  <em>{Math.round((coverData.logoScale ?? 1) * 100)}%</em>
+                </label>
+                {coverData.logoScale && Math.abs(coverData.logoScale - 1) > 0.01 && (
+                  <button
+                    type="button"
+                    className="cover-brand-reset-scale"
+                    onClick={() => setCoverData((p) => ({ ...p, logoScale: 1 }))}
+                    title="恢复默认大小"
+                  >
+                    <ArrowCounterClockwise size={12} />
+                  </button>
+                )}
+                {coverData.brandLogoImage && (
+                  <button
+                    type="button"
+                    className="cover-brand-clear"
+                    onClick={() => setCoverData((p) => ({ ...p, brandLogoImage: undefined, logoScale: 1 }))}
+                    title="清除已上传LOGO"
+                  >
+                    <X size={12} weight="bold" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -1993,6 +2126,8 @@ function CoverSettingsModal({
               editable={true}
               onChange={(patch) => setCoverData((p) => ({ ...p, ...patch }))}
               onUploadImage={() => coverImageInputRef.current?.click()}
+              onUploadLogo={() => brandLogoInputRef.current?.click()}
+              onDropLogoFile={handleBrandLogoFile}
               shotsForPicker={project.shots}
             />
           </div>
@@ -6120,7 +6255,7 @@ export default function Home() {
                       <div className="folder-cover-centered">
                         <div className="folder-cover-mini-top">
                           <span className="folder-cover-mini-brand">
-                            <BrandLogoDisplay logo={coverClient || "STORYBOARD"} logoImage={item.cover?.brandLogoImage} height={10} />
+                            <BrandLogoDisplay logo={coverClient || "STORYBOARD"} logoImage={item.cover?.brandLogoImage} height={10} scale={item.cover?.logoScale ?? 1} />
                           </span>
                           <span className="folder-cover-mini-tag">{coverVersion}</span>
                         </div>
@@ -6137,7 +6272,7 @@ export default function Home() {
                       <div className="folder-cover-classic">
                         <div className="folder-cover-classic-top">
                           <span className="folder-cover-mini-brand">
-                            <BrandLogoDisplay logo={coverClient || "STORYBOARD"} logoImage={item.cover?.brandLogoImage} height={10} />
+                            <BrandLogoDisplay logo={coverClient || "STORYBOARD"} logoImage={item.cover?.brandLogoImage} height={10} scale={item.cover?.logoScale ?? 1} />
                           </span>
                           <span className="folder-cover-mini-tag">{coverVersion}</span>
                         </div>
@@ -6173,7 +6308,7 @@ export default function Home() {
                           <div className="folder-cover-editorial-top">
                             {(item.cover?.brandLogoImage || coverClient) ? (
                               <span className="folder-cover-editorial-brand">
-                                <BrandLogoDisplay logo={coverClient} logoImage={item.cover?.brandLogoImage} height={11} />
+                                <BrandLogoDisplay logo={coverClient} logoImage={item.cover?.brandLogoImage} height={11} scale={item.cover?.logoScale ?? 1} />
                               </span>
                             ) : (
                               <span className="folder-cover-editorial-kicker">STORYBOARD</span>
@@ -6192,7 +6327,7 @@ export default function Home() {
                       <div className="folder-cover-commercial">
                         <div className="folder-cover-comm-top">
                           <span className="folder-cover-mini-brand">
-                            <BrandLogoDisplay logo={coverClient || "STORYBOARD"} logoImage={item.cover?.brandLogoImage} height={10} />
+                            <BrandLogoDisplay logo={coverClient || "STORYBOARD"} logoImage={item.cover?.brandLogoImage} height={10} scale={item.cover?.logoScale ?? 1} />
                           </span>
                           <span className="folder-cover-mini-pill">TVC</span>
                         </div>
@@ -6579,10 +6714,10 @@ export default function Home() {
     <article className={`print-page ${orientation === "竖" ? "a4-portrait" : "a4-landscape"} ${!showTopHeader ? "is-continuation-page" : ""}`} key={`${exportType}-${pageNumber}`}>
       <span className="paper-label">{orientation === "竖" ? "A4 纵向" : "A4 横向"} · 第 {pageNumber}/{totalPages} 页</span>
       {showTopHeader && (
-        <header><div><h1>{project.name}</h1></div><div className="print-brand"><BrandLogoDisplay logo={brandLogo || project.client || "ulefone"} logoImage={project.cover?.brandLogoImage} height={24} /><span className="print-meta">画幅比 {project.format || "16:9"} ｜ 总镜头数 {project.shots.length}个 ｜ 总时长 {totalDuration}秒</span></div></header>
+        <header><div><h1>{project.name}</h1></div><div className="print-brand"><BrandLogoDisplay logo={brandLogo || project.client || "ulefone"} logoImage={project.cover?.brandLogoImage} height={24} scale={project.cover?.logoScale ?? 1} /><span className="print-meta">画幅比 {project.format || "16:9"} ｜ 总镜头数 {project.shots.length}个 ｜ 总时长 {totalDuration}秒</span></div></header>
       )}
       <div className="print-page-content">{content}</div>
-      <footer><BrandLogoDisplay logo={brandLogo || project.client || "ulefone"} logoImage={project.cover?.brandLogoImage} height={18} /><span>{project.name} · {exportType} · {pageNumber}</span></footer>
+      <footer><BrandLogoDisplay logo={brandLogo || project.client || "ulefone"} logoImage={project.cover?.brandLogoImage} height={18} scale={project.cover?.logoScale ?? 1} /><span>{project.name} · {exportType} · {pageNumber}</span></footer>
     </article>
   );
 

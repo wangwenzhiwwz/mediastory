@@ -37,6 +37,7 @@ type ExportCover = {
   version?: string;
   heroImage?: string;
   brandLogoImage?: string;
+  logoScale?: number;
   description?: string;
 };
 
@@ -381,17 +382,39 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   const rugonePath = path.join(process.cwd(), "public", "brands", "rugone.png");
   const customBrandBuf = cover?.brandLogoImage ? await rawImageBuffer(cover.brandLogoImage) : null;
 
+  const logoScale = Math.max(0.5, Math.min(2.5, Number.isFinite(cover?.logoScale) ? Number(cover?.logoScale) : 1));
   const drawBrand = (x: number, y: number, w: number, h: number, align: "left" | "right" = "left") => {
     const norm = (client || "").toLowerCase().trim();
-    const imgOpts = align === "right" ? { fit: [w, h] as [number, number], align: "right" as const } : { fit: [w, h] as [number, number] };
+    const fitOpticalImage = (src: Buffer | string) => {
+      try {
+        const opened = (doc as any).openImage(src);
+        const ratio = opened && opened.height > 0 ? opened.width / opened.height : 4;
+        let factor = 1;
+        if (ratio <= 1.35) factor = 1.95;
+        else if (ratio <= 1.9) factor = 1.55;
+        else if (ratio <= 2.6) factor = 1.25;
+        const maxH = Math.min(54, Math.round(h * factor * logoScale));
+        const maxW = Math.round(Math.max(w, maxH * ratio) * Math.min(1.5, Math.max(0.85, logoScale)));
+        const drawY = y - Math.max(0, Math.round((Math.min(maxH, maxW / Math.max(0.2, ratio)) - h) / 2));
+        const drawX = align === "right" ? x + w - Math.min(maxW, w) : x;
+        const boxW = align === "right" ? Math.min(maxW, w) : maxW;
+        const imgOpts = align === "right"
+          ? { fit: [boxW, maxH] as [number, number], align: "right" as const }
+          : { fit: [boxW, maxH] as [number, number] };
+        doc.image(opened, drawX, Math.max(18, drawY), imgOpts);
+      } catch {
+        const imgOpts = align === "right" ? { fit: [w, h] as [number, number], align: "right" as const } : { fit: [w, h] as [number, number] };
+        doc.image(src, x, y, imgOpts);
+      }
+    };
     if (customBrandBuf) {
-      doc.image(customBrandBuf, x, y, imgOpts);
+      fitOpticalImage(customBrandBuf);
     } else if (norm === "ulefone" && fs.existsSync(ulefonePath)) {
-      doc.image(ulefonePath, x, y, imgOpts);
+      fitOpticalImage(ulefonePath);
     } else if (norm === "rugone" && fs.existsSync(rugonePath)) {
-      doc.image(rugonePath, x, y, imgOpts);
+      fitOpticalImage(rugonePath);
     } else {
-      doc.font(fontPath).fillColor("#F3A600").fontSize(Math.round(h * 0.8)).text(client, x, y, { width: w, align });
+      doc.font(fontPath).fillColor("#F3A600").fontSize(Math.round(h * 0.8 * logoScale)).text(client, x, y, { width: w, align });
     }
   };
 
