@@ -6107,29 +6107,6 @@ export default function Home() {
                   </div>
                 )}
               </div>
-              <div className="home-view-toggle" role="group" aria-label="视图模式">
-                <button
-                  type="button"
-                  className={homeViewMode === "grid" ? "active" : ""}
-                  onClick={() => updateHomeViewMode("grid")}
-                  title="网格视图"
-                  aria-label="网格视图"
-                >
-                  <SquaresFour weight={homeViewMode === "grid" ? "fill" : "regular"} size={15} />
-                </button>
-                <button
-                  type="button"
-                  className={homeViewMode === "list" ? "active" : ""}
-                  onClick={() => updateHomeViewMode("list")}
-                  title="列表视图"
-                  aria-label="列表视图"
-                >
-                  <List weight={homeViewMode === "list" ? "bold" : "regular"} size={15} />
-                </button>
-              </div>
-              <span className="projects-stats-pill">
-                {projects.length} 个项目{visibleFolders.length > 0 ? ` · ${visibleFolders.length} 个文件夹` : ""}
-              </span>
             </div>
           </div>
           <div className="projects-actions">
@@ -6258,7 +6235,7 @@ export default function Home() {
           </div>
         )}
 
-        <div className={`project-grid ${homeViewMode === "list" ? "is-list-view" : ""}`}>
+        <div className="project-grid">
           <article className="folder-card new-project-card">
             <button
               className="new-project"
