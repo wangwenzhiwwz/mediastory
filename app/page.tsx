@@ -3679,8 +3679,8 @@ export default function Home() {
     if (!el) return;
     const updateFit = () => {
       const pageW = orientation === "竖" ? 794 : 1123;
-      const availW = Math.max(320, el.clientWidth - 48);
-      const next = Math.min(1, Math.max(0.36, Math.floor((availW / pageW) * 100) / 100));
+      const availW = Math.max(320, el.clientWidth - 32);
+      const next = Math.min(orientation === "竖" ? 1.25 : 1.35, Math.max(0.36, Math.floor((availW / pageW) * 100) / 100));
       setExportFitScale(next);
     };
     updateFit();
