@@ -6935,7 +6935,7 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   position: relative;
 }
 .flow-nav {
-  height: 40px;
+  height: 38px;
   align-self: center;
   display: inline-flex;
   align-items: stretch;
@@ -6970,16 +6970,16 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 }
 .flow-nav button {
   position: relative;
-  flex: 0 0 132px;
-  width: 132px;
-  min-width: 132px;
-  height: 40px;
+  flex: 0 0 128px;
+  width: 128px;
+  min-width: 128px;
+  height: 38px;
   padding: 0 22px 0 24px;
   border: 0;
-  background: #f3f4f6;
-  color: #52525b;
+  background: #f8f9fa;
+  color: #71717a;
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.01em;
   display: inline-flex;
   align-items: center;
@@ -7012,8 +7012,8 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   margin-left: -8px;
 }
 .flow-nav button:hover:not(.active) {
-  background: #e5e7eb;
-  color: #18181b;
+  background: #f0f2f5;
+  color: #27272a;
   filter: none;
   z-index: 2;
 }
@@ -7021,24 +7021,32 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   transform: scale(0.97);
 }
 .flow-nav button:focus-visible {
-  outline: 2px solid #f59e0b;
+  outline: 2px solid rgba(245, 158, 11, 0.45);
   outline-offset: -2px;
   z-index: 4;
 }
 .flow-nav button.active {
-  background: #ffbe18;
-  color: #111827;
-  font-weight: 800;
+  background: #ebedf0;
+  color: #18181b;
+  font-weight: 700;
   filter: none;
   z-index: 3;
 }
 .flow-nav button.active:hover {
-  background: #f5b400;
+  background: #e4e7eb;
   color: #09090b;
 }
 .flow-nav button.active::after {
-  content: none;
-  display: none;
+  content: "";
+  display: block;
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 18px;
+  height: 3px;
+  border-radius: 999px;
+  background: #ffbe18;
 }
 @media (max-width: 1050px) {
   .flow-nav button {
@@ -12538,23 +12546,23 @@ button.save-indicator.is-error:hover {
     background: #262626 !important;
   }
   .flow-nav button {
-    background: #171717 !important;
-    color: #9ca3af !important;
+    background: #101012 !important;
+    color: #8a8a8f !important;
     filter: none !important;
   }
   .flow-nav button:hover:not(.active) {
-    background: #262626 !important;
-    color: #f5f5f5 !important;
+    background: #18181c !important;
+    color: #e4e4e7 !important;
     filter: none !important;
   }
   .flow-nav button.active {
-    background: #ffbe18 !important;
-    color: #111827 !important;
+    background: #202024 !important;
+    color: #fafafa !important;
     filter: none !important;
   }
   .flow-nav button.active:hover {
-    background: #f5b400 !important;
-    color: #09090b !important;
+    background: #27272c !important;
+    color: #ffffff !important;
   }
 
   /* Page Toolbar */
