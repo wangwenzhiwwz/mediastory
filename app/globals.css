@@ -14256,6 +14256,261 @@ button.save-indicator.is-error:hover {
 }
 
 /* =========================================================================
+   Clean Minimal Export Sidebar (Reference Layout)
+   ========================================================================= */
+.export-sec-compact {
+  padding: 16px 18px !important;
+  border-bottom: 1px solid #eef2f6 !important;
+}
+.export-sec-compact h3 {
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  color: #18181b !important;
+  letter-spacing: 0 !important;
+  margin: 0 0 12px !important;
+}
+.export-radio-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.export-radio-item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 7px 6px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  color: #3f3f46;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.export-radio-item:hover {
+  background: #f4f4f5;
+  color: #18181b;
+}
+.export-radio-item.active {
+  color: #111827;
+}
+.export-radio-circle {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  flex-shrink: 0;
+  position: relative;
+  transition: border-color 0.14s ease;
+}
+.export-radio-item.active .export-radio-circle {
+  border-color: #18181b;
+}
+.export-radio-item.active .export-radio-circle::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: #18181b;
+}
+.export-radio-item strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.export-radio-item.active strong {
+  font-weight: 700;
+}
+.export-radio-item small {
+  margin-left: auto;
+  font-size: 11px;
+  color: #a1a1aa;
+  font-variant-numeric: tabular-nums;
+}
+.cover-export-toggle-box.is-compact {
+  margin-top: 8px !important;
+  padding: 7px 10px !important;
+  border-radius: 8px !important;
+  border: 1px solid #eceef2 !important;
+  background: #fafafa !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+.cover-export-toggle-box.is-compact .cover-export-toggle-label {
+  font-size: 12px !important;
+  gap: 6px !important;
+}
+.cover-edit-link-btn {
+  border: 0;
+  background: transparent;
+  color: #b45309;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.cover-edit-link-btn:hover {
+  text-decoration: underline;
+}
+.export-format-select-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.export-mini-caption {
+  font-size: 10.5px;
+  color: #71717a;
+  text-align: center;
+}
+.export-page-4grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.export-mini-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+}
+.export-mini-field > span {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #71717a;
+  text-align: center;
+  white-space: nowrap;
+}
+.export-mini-field .apple-select-trigger.is-compact {
+  height: 34px;
+  padding: 0 7px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.export-color-logo-row {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.export-color-trigger,
+.export-logo-trigger {
+  height: 36px;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #3f3f46;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+.export-color-trigger {
+  padding: 0 6px 0 3px;
+}
+.export-color-chip {
+  display: block;
+  width: 32px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  flex-shrink: 0;
+}
+.export-logo-trigger-inner {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.export-logo-trigger-inner img {
+  max-height: 22px !important;
+  max-width: 100% !important;
+}
+.export-logo-trigger-inner b {
+  font-size: 12px !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.export-color-trigger:hover,
+.export-logo-trigger:hover {
+  border-color: #cbd5e1;
+  background: #fafafa;
+}
+.export-color-trigger.is-open,
+.export-logo-trigger.is-open {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.18);
+}
+.export-drawer-panel {
+  margin-top: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  .export-sec-compact {
+    border-bottom-color: #1f1f1f !important;
+  }
+  .export-sec-compact h3 {
+    color: #fafafa !important;
+  }
+  .export-radio-item {
+    color: #d4d4d8 !important;
+  }
+  .export-radio-item:hover {
+    background: #141414 !important;
+    color: #ffffff !important;
+  }
+  .export-radio-item.active {
+    color: #ffffff !important;
+  }
+  .export-radio-circle {
+    background: #0a0a0a !important;
+    border-color: #3f3f46 !important;
+  }
+  .export-radio-item.active .export-radio-circle {
+    border-color: #ffbe18 !important;
+  }
+  .export-radio-item.active .export-radio-circle::after {
+    background: #ffbe18 !important;
+  }
+  .cover-export-toggle-box.is-compact {
+    background: #121212 !important;
+    border-color: #242424 !important;
+  }
+  .cover-edit-link-btn {
+    color: #fcd34d !important;
+  }
+  .export-mini-caption,
+  .export-mini-field > span {
+    color: #8a8a8f !important;
+  }
+  .export-color-trigger,
+  .export-logo-trigger {
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #d4d4d8 !important;
+  }
+  .export-color-trigger:hover,
+  .export-logo-trigger:hover {
+    background: #1a1a1a !important;
+    border-color: #3a3a3a !important;
+  }
+  .export-color-chip {
+    border-color: rgba(255, 255, 255, 0.2) !important;
+  }
+}
+
+/* =========================================================================
    Global UI Design System Unification (Consistent Radii, Controls & Cards)
    ========================================================================= */
 .page-toolbar .yellow-btn,

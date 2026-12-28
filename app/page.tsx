@@ -2778,6 +2778,7 @@ export default function Home() {
   const [imageSizeSetting, setImageSizeSetting] = useState("小");
   const [maxColumns, setMaxColumns] = useState(7);
   const [headerColor, setHeaderColor] = useState("#000000");
+  const [exportPanel, setExportPanel] = useState<"" | "color" | "logo">("");
   const [exportZoom, setExportZoom] = useState<number>(0); // 0 = auto fit
   const [exportFitScale, setExportFitScale] = useState<number>(0.85);
   const printStageRef = useRef<HTMLElement>(null);
@@ -6855,27 +6856,31 @@ export default function Home() {
           </div>
         </header>
         <div className="export-sidebar-body">
-          <section>
+          <section className="export-sec-compact">
             <h3>内容选择</h3>
-            <div className="export-type-grid" role="radiogroup" aria-label="导出内容">
+            <div className="export-radio-list" role="radiogroup" aria-label="导出内容">
               {[
                 { key: "分镜", sub: `${project.shots.length} 镜` },
                 { key: "故事板", sub: `${orientation === "竖" ? "9" : "15"} 格/页` },
                 { key: "拍摄计划", sub: `${effectiveSelectedExportScenes.length} 场` },
                 { key: "拍摄通告", sub: `${(project.notices || []).length} 份` },
-              ].map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  role="radio"
-                  aria-checked={exportType === item.key}
-                  className={`export-choice ${exportType === item.key ? "active" : ""}`}
-                  onClick={() => setExportType(item.key)}
-                >
-                  <strong>{item.key}</strong>
-                  <span>{item.sub}</span>
-                </button>
-              ))}
+              ].map((item) => {
+                const active = exportType === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`export-radio-item ${active ? "active" : ""}`}
+                    onClick={() => setExportType(item.key)}
+                  >
+                    <span className="export-radio-circle" aria-hidden="true" />
+                    <strong>{item.key}</strong>
+                    <small>{item.sub}</small>
+                  </button>
+                );
+              })}
             </div>
             {exportType === "拍摄计划" && (
               <div className="export-scene-picker">
@@ -6913,7 +6918,7 @@ export default function Home() {
               </div>
             )}
             {exportType === "分镜" && (
-              <div className="cover-export-toggle-box">
+              <div className="cover-export-toggle-box is-compact">
                 <label className="cover-export-toggle-label">
                   <input
                     type="checkbox"
@@ -6941,120 +6946,140 @@ export default function Home() {
                 {project.cover?.enabled && (
                   <button
                     type="button"
-                    className="cover-edit-quick-btn"
+                    className="cover-edit-link-btn"
                     onClick={() => setShowCoverModal(true)}
                     title="配置封面模板与内容"
                   >
-                    <GearSix size={14} weight="regular" /> 配置封面
+                    配置
                   </button>
                 )}
               </div>
             )}
           </section>
-          <section>
-            <h3>导出格式</h3>
-            <div className="export-format-toggle" role="radiogroup" aria-label="导出格式">
-              {[
-                { value: "PDF 文件", label: "PDF 文件", sub: "适合打印与发送" },
-                { value: "Excel 文件", label: "Excel 文件", sub: "适合二次编辑" },
-              ].map((fmt) => (
-                <button
-                  key={fmt.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={exportFormat === fmt.value}
-                  className={`export-choice ${exportFormat === fmt.value ? "active" : ""}`}
-                  onClick={() => setExportFormat(fmt.value)}
-                >
-                  <strong>{fmt.label}</strong>
-                  <span>{fmt.sub}</span>
-                </button>
-              ))}
+          <section className="export-sec-compact">
+            <h3>导出设置</h3>
+            <div className="export-format-select-wrap">
+              <AppleSelect
+                variant="compact"
+                value={exportFormat}
+                options={[
+                  { value: "PDF 文件", label: "PDF 文件" },
+                  { value: "Excel 文件", label: "Excel 文件" },
+                ]}
+                onChange={(val) => setExportFormat(val)}
+              />
+              <span className="export-mini-caption">格式选择</span>
             </div>
           </section>
-          <section>
+          <section className="export-sec-compact">
             <h3>页面设置</h3>
-            <div className="page-settings-grid">
-              <div className="form-field-wrap">
-                <span>纸张方向</span>
+            <div className="export-page-4grid">
+              <div className="export-mini-field">
                 <AppleSelect
                   variant="compact"
                   value={orientation}
                   options={[
-                    { value: "横", label: "横版" },
-                    { value: "竖", label: "竖版" },
+                    { value: "横", label: "横" },
+                    { value: "竖", label: "竖" },
                   ]}
                   onChange={(val) => setOrientation(val)}
                 />
+                <span>纸张方向</span>
               </div>
-              <div className="form-field-wrap">
-                <span>文字大小</span>
+              <div className="export-mini-field">
                 <AppleSelect
                   variant="compact"
                   value={fontSizeSetting}
                   options={[
-                    { value: "小", label: "小号" },
-                    { value: "中", label: "中号" },
-                    { value: "大", label: "大号" },
+                    { value: "小", label: "小" },
+                    { value: "中", label: "中" },
+                    { value: "大", label: "大" },
                   ]}
                   onChange={(val) => setFontSizeSetting(val as any)}
                 />
+                <span>文字大小</span>
               </div>
-              <div className="form-field-wrap">
-                <span>图片大小</span>
+              <div className="export-mini-field">
                 <AppleSelect
                   variant="compact"
                   value={imageSizeSetting}
                   options={[
-                    { value: "小", label: "小图" },
-                    { value: "中", label: "中图" },
-                    { value: "大", label: "大图" },
+                    { value: "小", label: "小" },
+                    { value: "中", label: "中" },
+                    { value: "大", label: "大" },
                   ]}
                   onChange={(val) => setImageSizeSetting(val)}
                 />
+                <span>图片大小</span>
               </div>
-              <div className="form-field-wrap">
-                <span>最大列数</span>
+              <div className="export-mini-field">
                 <AppleSelect
                   variant="compact"
                   value={String(maxColumns)}
                   options={[
-                    { value: "7", label: "7 列" },
-                    { value: "8", label: "8 列" },
+                    { value: "7", label: "7" },
+                    { value: "8", label: "8" },
                   ]}
                   onChange={(val) => setMaxColumns(Number(val))}
                 />
+                <span>最大列数</span>
               </div>
             </div>
-            <div className="export-brand-stack">
-              <div className="export-setting-field">
+            <div className="export-color-logo-row">
+              <div className="export-mini-field is-color">
+                <button
+                  type="button"
+                  className={`export-color-trigger ${exportPanel === "color" ? "is-open" : ""}`}
+                  onClick={() => setExportPanel((p) => (p === "color" ? "" : "color"))}
+                  title={`表头颜色：${headerColor.toUpperCase()}`}
+                >
+                  <i className="export-color-chip" style={{ background: headerColor }} />
+                  <CaretDown size={11} weight="bold" />
+                </button>
                 <span>表头颜色</span>
-                <div className="color-palette-card">
-                  <div className="color-palette-head">
-                    <input type="color" value={headerColor} onChange={(e) => setHeaderColor(e.target.value)} title="自定义表头颜色" />
-                    <code className="color-hex-badge">{headerColor.toUpperCase()}</code>
-                  </div>
-                  <div className="color-preset-grid" role="group" aria-label="推荐表头颜色">
-                    {headerColorPresets.map((c) => {
-                      const active = headerColor.toLowerCase() === c.hex;
-                      return (
-                        <button
-                          key={c.hex}
-                          type="button"
-                          className={`color-preset-swatch ${active ? "active" : ""}`}
-                          style={{ background: c.hex }}
-                          onClick={() => setHeaderColor(c.hex)}
-                          title={`${c.name} (${c.hex})`}
-                          aria-label={`选择${c.name}`}
-                          aria-pressed={active}
-                        />
-                      );
-                    })}
-                  </div>
+              </div>
+              <div className="export-mini-field is-logo">
+                <button
+                  type="button"
+                  className={`export-logo-trigger ${exportPanel === "logo" ? "is-open" : ""}`}
+                  onClick={() => setExportPanel((p) => (p === "logo" ? "" : "logo"))}
+                  title="点击切换品牌预设或上传自定义 LOGO"
+                >
+                  <span className="export-logo-trigger-inner">
+                    <BrandLogoDisplay logo={brandLogo} logoImage={project.cover?.brandLogoImage} height={15} scale={1} />
+                  </span>
+                  <CaretDown size={11} weight="bold" />
+                </button>
+                <span>LOGO选择</span>
+              </div>
+            </div>
+            {exportPanel === "color" && (
+              <div className="color-palette-card export-drawer-panel">
+                <div className="color-palette-head">
+                  <input type="color" value={headerColor} onChange={(e) => setHeaderColor(e.target.value)} title="自定义表头颜色" />
+                  <code className="color-hex-badge">{headerColor.toUpperCase()}</code>
+                </div>
+                <div className="color-preset-grid" role="group" aria-label="推荐表头颜色">
+                  {headerColorPresets.map((c) => {
+                    const active = headerColor.toLowerCase() === c.hex;
+                    return (
+                      <button
+                        key={c.hex}
+                        type="button"
+                        className={`color-preset-swatch ${active ? "active" : ""}`}
+                        style={{ background: c.hex }}
+                        onClick={() => setHeaderColor(c.hex)}
+                        title={`${c.name} (${c.hex})`}
+                        aria-label={`选择${c.name}`}
+                        aria-pressed={active}
+                      />
+                    );
+                  })}
                 </div>
               </div>
-              <div className="export-setting-field">
-                <span>品牌名称 / LOGO</span>
+            )}
+            {exportPanel === "logo" && (
+              <div className="export-drawer-panel">
                 <BrandLogoEditor
                   layout="card"
                   name={brandLogo}
@@ -7088,7 +7113,7 @@ export default function Home() {
                   onNotify={(msg) => setToast(msg)}
                 />
               </div>
-            </div>
+            )}
           </section>
         </div>
         <div className="export-sidebar-footer">
