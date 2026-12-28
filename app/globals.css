@@ -1,18 +1,18 @@
-:root{--yellow:#ffd469;--yellow-deep:#ffbe18;--ink:#1c2026;--muted:#8f959b;--line:#e9ecee;--soft:#f4f6f7;--white:#fff;--danger:#e66055}
+:root{--yellow:#ffbe18;--yellow-deep:#f5b400;--accent:#ffbe18;--accent-hover:#f5b400;--accent-soft:#fffbeb;--accent-border:#f59e0b;--accent-ink:#92400e;--ink:#18181b;--ink-2:#3f3f46;--muted:#71717a;--muted-2:#a1a1aa;--line:#e4e4e7;--line-soft:#f1f5f9;--soft:#f4f4f5;--white:#fff;--danger:#ef4444;--radius-sm:6px;--radius-md:9px;--radius-lg:12px;--radius-xl:16px;--shadow-sm:0 1px 2px rgba(15,23,42,.05);--shadow-md:0 8px 24px rgba(15,23,42,.08);--shadow-lg:0 20px 50px rgba(15,23,42,.16)}
 *{box-sizing:border-box}
-html,body{margin:0;min-height:100%;background:#fff;color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif}
-button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #ffe7a2;outline-offset:1px}
-svg{width:20px;height:20px}.wide{width:100%}.error{color:#c7463d}.muted{color:var(--muted)}
-.flash-logo{width:44px;height:44px;border-radius:50%;background:#15191d;color:#fff;display:grid;place-items:center}.flash-logo svg{width:27px;height:27px}.flash-logo.small{width:38px;height:38px}.flash-logo.tiny{width:35px;height:35px}.flash-logo.tiny svg{width:23px}
-.loading-page,.login-page{min-height:100vh;display:grid;place-content:center;justify-items:center;gap:13px;background:#f7f8f8;color:#838b90}
-.login-card{width:min(420px,calc(100vw - 32px));padding:42px;background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 60px #26333a18}.login-card .flash-logo{margin-bottom:27px}.brand-kicker{font-size:11px;font-weight:800;letter-spacing:2px;color:#9aa0a4}.login-card h1{font-size:28px;margin:8px 0 10px}.login-card form{margin-top:28px}.login-card label{display:block;font-size:12px;font-weight:700;color:#737b80}.login-card input{width:100%;height:45px;border:1px solid #dfe3e5;border-radius:9px;padding:0 12px;margin:8px 0 18px}
-.yellow-btn,.pill-button,.round-button{border:1px solid var(--line);background:#fff;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:700}
-.yellow-btn{height:44px;border:0;border-radius:12px;background:var(--yellow);padding:0 19px}.yellow-btn:hover{background:#ffc94d}
-.pill-button{height:40px;border-radius:21px;padding:0 16px}.pill-button:hover,.round-button:hover{background:#f6f7f7}.round-button{width:40px;height:40px;border-radius:50%;padding:0}
+html,body{margin:0;min-height:100%;background:#fff;color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid rgba(245,158,11,.5);outline-offset:1px}
+svg{width:18px;height:18px}.wide{width:100%}.error{color:#dc2626}.muted{color:var(--muted)}
+.flash-logo{width:44px;height:44px;border-radius:50%;background:#18181b;color:#fff;display:grid;place-items:center}.flash-logo svg{width:27px;height:27px}.flash-logo.small{width:38px;height:38px}.flash-logo.tiny{width:35px;height:35px}.flash-logo.tiny svg{width:23px}
+.loading-page,.login-page{min-height:100vh;display:grid;place-content:center;justify-items:center;gap:13px;background:#fafafa;color:var(--muted)}
+.login-card{width:min(420px,calc(100vw - 32px));padding:42px;background:white;border:1px solid var(--line);border-radius:var(--radius-xl);box-shadow:var(--shadow-lg)}.login-card .flash-logo{margin-bottom:27px}.brand-kicker{font-size:11px;font-weight:800;letter-spacing:2px;color:var(--muted-2)}.login-card h1{font-size:26px;margin:8px 0 10px}.login-card form{margin-top:28px}.login-card label{display:block;font-size:12px;font-weight:700;color:var(--ink-2)}.login-card input{width:100%;height:42px;border:1px solid var(--line);border-radius:var(--radius-md);padding:0 12px;margin:8px 0 18px}
+.yellow-btn,.pill-button,.round-button{border:1px solid var(--line);background:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:600;transition:background-color .15s ease,border-color .15s ease,color .15s ease,transform .1s ease}
+.yellow-btn{height:38px;border:0;border-radius:var(--radius-md);background:var(--accent);color:#111827;font-weight:700;padding:0 16px}.yellow-btn:hover{background:var(--accent-hover)}
+.pill-button{height:36px;border-radius:var(--radius-md);padding:0 13px;color:var(--ink-2)}.pill-button:hover,.round-button:hover{background:var(--soft);border-color:#d4d4d8;color:var(--ink)}.round-button{width:36px;height:36px;border-radius:var(--radius-md);padding:0;color:var(--ink-2)}
 
 /* Project library */
 .projects-shell{min-height:100vh;display:grid;grid-template-columns:86px 1fr;background:#f4f6f7}.project-rail{position:sticky;top:0;height:100vh;background:#fff;border-right:1px solid #eef0f1;display:flex;flex-direction:column;align-items:center}.bolt-brand{height:100px;display:grid;place-items:center;border-bottom:1px solid #eff1f2;width:64px}.bolt-brand .flash-logo{background:var(--yellow);color:#fff;width:35px;height:35px}.bolt-brand svg{width:22px}
-.project-rail nav{width:100%;display:grid;gap:12px;padding:31px 9px}.project-rail nav button,.account-button{border:0;background:transparent;color:#9aa0a5;display:flex;flex-direction:column;align-items:center;gap:7px;font-size:11px;border-radius:11px;padding:13px 5px}.project-rail nav button svg{width:27px;height:27px}.project-rail nav button.active{color:#5c67b7;background:#f0f1fb}.account-button{margin-top:auto;margin-bottom:19px}.account-button .flash-logo{margin-bottom:2px}
+.project-rail nav{width:100%;display:grid;gap:12px;padding:28px 9px}.project-rail nav button,.account-button{border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;font-weight:600;border-radius:10px;padding:12px 5px;transition:background-color .15s ease,color .15s ease}.project-rail nav button:hover{background:var(--soft);color:var(--ink)}.project-rail nav button svg{width:24px;height:24px}.project-rail nav button.active{color:var(--accent-ink);background:var(--accent-soft)}.account-button{margin-top:auto;margin-bottom:19px}.account-button .flash-logo{margin-bottom:2px}
 .projects-main{padding:28px 31px 90px;position:relative;min-width:0}.projects-top{display:flex;justify-content:space-between;align-items:flex-start}.projects-top h1{margin:0;font-size:20px}.projects-top p{color:#a0a5a9;font-size:12px;margin-top:27px}.projects-top p b{color:#50565a}.projects-actions{display:flex;gap:10px;align-items:center}
 .search-box{height:40px;width:205px;border-radius:9px;background:#fff;border:1px solid #edf0f1;display:flex;align-items:center;padding:0 11px;color:#abb0b4}.search-box svg{width:17px}.search-box input{border:0;outline:0;width:100%;padding-left:7px;font-size:12px}
 .project-grid{display:grid;grid-template-columns:repeat(auto-fill,140px);gap:34px 28px;margin-top:24px;max-width:1600px;justify-content:start}
@@ -3898,8 +3898,8 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   line-height: 1.3;
 }
 .tpl-kind-badge.with-img {
-  background: #eff6ff;
-  color: #2563eb;
+  background: #fef3c7;
+  color: #b45309;
 }
 .tpl-kind-badge.text-only {
   background: #f1f5f9;
@@ -3999,8 +3999,8 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   border-radius: 4px;
 }
 .cover-simple-tpl-pill em.with-img {
-  background: #eff6ff;
-  color: #2563eb;
+  background: #fef3c7;
+  color: #b45309;
 }
 .cover-simple-tpl-pill em.text-only {
   background: #f1f5f9;
@@ -13950,5 +13950,88 @@ button.save-indicator.is-error:hover {
   .project-grid.is-list-view .list-row-meta em {
     background: #171717 !important;
     color: #d4d4d8 !important;
+  }
+
+  /* ---- Unified Design System Tokens (Pure Black Dark Mode) ---- */
+  .tpl-kind-badge.with-img,
+  .cover-simple-tpl-pill em.with-img {
+    background: rgba(245, 158, 11, 0.18) !important;
+    color: #fcd34d !important;
+  }
+  .yellow-btn {
+    background: #ffbe18 !important;
+    color: #111827 !important;
+  }
+  .yellow-btn:hover {
+    background: #f5b400 !important;
+  }
+}
+
+/* =========================================================================
+   Global UI Design System Unification (Consistent Radii, Controls & Cards)
+   ========================================================================= */
+.page-toolbar .yellow-btn,
+.page-toolbar .pill-button,
+.page-toolbar .round-button {
+  height: 34px;
+  font-size: 13px;
+  border-radius: 9px;
+}
+.page-toolbar .yellow-btn svg,
+.page-toolbar .pill-button svg,
+.page-toolbar .round-button svg {
+  width: 16px;
+  height: 16px;
+}
+.search-box {
+  border-radius: 9px;
+  border-color: var(--line);
+}
+.edit-modal,
+.cover-modal-dialog,
+.template-lib-modal,
+.app-confirm-dialog {
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+}
+.story-card,
+.plan-column,
+.notice-summary,
+.notice-card {
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.table-summary,
+.export-summary-bar,
+.projects-stats-pill,
+.folder-cover-mini-pill,
+.folder-cover-comm-count,
+.list-row-meta em {
+  font-variant-numeric: tabular-nums;
+}
+.modal-actions .yellow-btn,
+.modal-actions .pill-button {
+  height: 36px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.action-popover {
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
+}
+.action-popover button {
+  border-radius: 8px;
+  font-size: 13px;
+}
+.action-popover button svg {
+  width: 16px;
+  height: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  .story-card,
+  .plan-column,
+  .notice-summary,
+  .notice-card {
+    border-color: #222222 !important;
   }
 }

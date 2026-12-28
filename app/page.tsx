@@ -1967,7 +1967,7 @@ function CoverSettingsModal({
         <header className="cover-modal-header">
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             <h2>
-              <FilmSlate weight="duotone" style={{ color: "#f59e0b" }} />
+              <FilmSlate size={20} weight="regular" style={{ color: "#d97706" }} />
               脚本封面
             </h2>
             <label className="cover-header-switch-wrap">
@@ -8655,7 +8655,7 @@ export default function Home() {
 
       {tab === "故事板" && (
         <section className="flow-page soft-bg">
-          <div className="page-toolbar"><div><h1>预览故事版 <button className="help-dot">?</button></h1><button className="yellow-btn" onClick={() => addShot()}><Plus /> 新建镜头</button><span className="quick-hint">直接拖动卡片调整顺序</span></div><div><button className="pill-button" onClick={() => { setTab("分镜制作"); setStoryboardSettingsMenu(true); syncRouteState("project", project.id, "分镜制作", "replace"); }}><CirclesFour /> 显示设置</button><button className="pill-button" onClick={() => setShowScreeningModal(true)}><Play weight="fill" /> 放映模式</button></div></div>
+          <div className="page-toolbar"><div><h1>预览故事版 <button className="help-dot">?</button></h1><button className="yellow-btn" onClick={() => addShot()}><Plus size={16} weight="regular" /> 新建镜头</button><span className="quick-hint">直接拖动卡片调整顺序</span></div><div><button className="pill-button" onClick={() => { setTab("分镜制作"); setStoryboardSettingsMenu(true); syncRouteState("project", project.id, "分镜制作", "replace"); }}><CirclesFour size={16} weight="regular" /> 显示设置</button><button className="pill-button" onClick={() => setShowScreeningModal(true)}><Play size={16} weight="regular" /> 放映模式</button></div></div>
           <div className={`story-grid ${aspectOrientationClass}`} style={sbTableVars}>{project.shots.map((shot) => <article
             data-shot-id={shot.id}
             draggable
