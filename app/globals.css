@@ -15517,18 +15517,84 @@ button.save-indicator.is-error:hover {
     background: rgba(255, 190, 24, 0.08) !important;
   }
 
-  /* Shooting Notice (拍摄通告) */
-  .create-notice {
+  /* Shooting Notice (拍摄通告 — List Page + Full Editor Overlay) */
+  .notice-page,
+  .notice-page-body {
+    background: #000000 !important;
+  }
+  .notice-page .page-toolbar {
+    background: transparent !important;
+    border-bottom: 0 !important;
+  }
+  .notice-page .create-notice {
     background: #0b0b0e !important;
-    border: 1px dashed #2a2a32 !important;
+    border: 1.5px dashed #2e2e36 !important;
     box-shadow: none !important;
   }
-  .create-notice:hover {
+  .notice-page .create-notice:hover {
     border-color: #ffbe18 !important;
-    background: #111115 !important;
+    background: #121216 !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5) !important;
   }
-  .notice-card,
-  .notice-summary {
+  .notice-page .create-notice span {
+    background: #ffbe18 !important;
+    color: #111827 !important;
+  }
+  .notice-page .create-notice b {
+    color: #f4f4f5 !important;
+  }
+  .notice-page .create-notice small {
+    color: #8a8a93 !important;
+  }
+  .notice-page .notice-section {
+    color: #f4f4f5 !important;
+  }
+  .notice-page .notice-section span {
+    color: #71717a !important;
+  }
+  .notice-page .notice-summary {
+    background: #0b0b0e !important;
+    border: 1px solid #222228 !important;
+    box-shadow: none !important;
+  }
+  .notice-page .notice-summary > h2 {
+    color: #fafafa !important;
+  }
+  .notice-page .today-tag,
+  .today-tag {
+    background: #ffbe18 !important;
+    color: #111827 !important;
+  }
+  .notice-summary-meta strong {
+    color: #e4e4e7 !important;
+  }
+  .notice-summary-meta small {
+    color: #8a8a93 !important;
+  }
+  .notice-scene-tags span {
+    background: #18181e !important;
+    border: 1px solid #26262e !important;
+    color: #d4d4d8 !important;
+  }
+  .notice-page .notice-summary footer {
+    border-top: 1px solid #1e1e24 !important;
+  }
+  .notice-page .notice-summary footer button {
+    background: #16161b !important;
+    color: #d4d4d8 !important;
+  }
+  .notice-page .notice-summary footer button:hover {
+    background: #23232a !important;
+    color: #ffffff !important;
+  }
+  .notice-page .notice-summary footer button.danger {
+    color: #f87171 !important;
+  }
+  .notice-page .notice-summary footer button.danger:hover {
+    background: rgba(239, 68, 68, 0.16) !important;
+    color: #fca5a5 !important;
+  }
+  .notice-card {
     background: #0b0b0e !important;
     border-color: #202026 !important;
     box-shadow: none !important;
@@ -15542,6 +15608,126 @@ button.save-indicator.is-error:hover {
   }
   .notice-card footer {
     border-top-color: #1c1c22 !important;
+  }
+
+  /* Shooting Notice Fullscreen Editor Overlay */
+  .notice-editor {
+    background: #000000 !important;
+    color: #f4f4f5 !important;
+  }
+  .notice-editor > header {
+    background: #070709 !important;
+    border-bottom: 1px solid #1c1c22 !important;
+  }
+  .notice-editor > header h2 {
+    color: #fafafa !important;
+  }
+  .notice-editor > header button {
+    color: #d4d4d8 !important;
+  }
+  .notice-editor > header button:hover {
+    color: #ffffff !important;
+  }
+  .notice-steps {
+    background: #050507 !important;
+    border-bottom: 1px solid #1c1c22 !important;
+  }
+  .notice-step-connector {
+    border-top-color: #2c2c34 !important;
+  }
+  .notice-step-btn {
+    color: #71717a !important;
+  }
+  .notice-step-btn:hover {
+    background: #121216 !important;
+    color: #d4d4d8 !important;
+  }
+  .notice-step-btn b {
+    background: #18181d !important;
+    color: #71717a !important;
+  }
+  .notice-step-btn.done {
+    color: #a1a1aa !important;
+  }
+  .notice-step-btn.done b {
+    background: rgba(255, 190, 24, 0.16) !important;
+    border-color: rgba(255, 190, 24, 0.4) !important;
+    color: #fcd34d !important;
+  }
+  .notice-step-btn.active {
+    color: #fafafa !important;
+  }
+  .notice-step-btn.active b {
+    background: #ffbe18 !important;
+    color: #111827 !important;
+  }
+  .notice-form aside h3 {
+    color: #fafafa !important;
+  }
+  .notice-form aside p {
+    color: #8a8a93 !important;
+  }
+  .notice-form section > label,
+  .notice-form-2col label,
+  .notice-subhead,
+  .notice-sch-head {
+    color: #e4e4e7 !important;
+  }
+  .notice-sch-head small,
+  .notice-sch-cols-label {
+    color: #71717a !important;
+  }
+  .notice-sch-block {
+    border-bottom-color: #1d1d24 !important;
+  }
+  .notice-sch-empty {
+    background: #0b0b0e !important;
+    border-color: #24242c !important;
+    color: #71717a !important;
+  }
+  .notice-form input,
+  .notice-form textarea,
+  .notice-form select,
+  .notice-call-row input,
+  .notice-sch-row input,
+  .notice-sch-row select {
+    background: #0d0d11 !important;
+    border-color: #26262e !important;
+    color: #f4f4f5 !important;
+  }
+  .notice-form input::placeholder,
+  .notice-form textarea::placeholder {
+    color: #52525b !important;
+  }
+  .notice-form input:focus,
+  .notice-form textarea:focus,
+  .notice-form select:focus {
+    background: #08080b !important;
+    border-color: #ffbe18 !important;
+    box-shadow: 0 0 0 3px rgba(255, 190, 24, 0.16) !important;
+  }
+  .add-person {
+    background: #0b0b0e !important;
+    border-color: #2a2a34 !important;
+    color: #d4d4d8 !important;
+  }
+  .add-person:hover {
+    background: rgba(255, 190, 24, 0.08) !important;
+    border-color: #ffbe18 !important;
+    color: #fcd34d !important;
+  }
+  .notice-editor > footer {
+    background: #070709 !important;
+    border-top: 1px solid #1c1c22 !important;
+  }
+  .call-sheet-preview th,
+  .call-sheet-preview td,
+  .schedule-row {
+    border-color: #26262e !important;
+    color: #e4e4e7 !important;
+  }
+  .call-sheet-preview h3 {
+    color: #fafafa !important;
   }
 
   /* Cover Modal, Brand Logo Editor & Sliders */
