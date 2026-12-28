@@ -2491,6 +2491,9 @@ export default function Home() {
   const [imageSizeSetting, setImageSizeSetting] = useState("小");
   const [maxColumns, setMaxColumns] = useState(7);
   const [headerColor, setHeaderColor] = useState("#000000");
+  const [exportZoom, setExportZoom] = useState<number>(0); // 0 = auto fit
+  const [exportFitScale, setExportFitScale] = useState<number>(0.85);
+  const printStageRef = useRef<HTMLElement>(null);
   const [brandLogo, setBrandLogo] = useState("ulefone");
   const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
@@ -3389,6 +3392,26 @@ export default function Home() {
       return () => document.removeEventListener("mousedown", handleClickOutside);
     }
   }, [showAccountMenu]);
+
+  useEffect(() => {
+    if (screen !== "export") return;
+    const el = printStageRef.current;
+    if (!el) return;
+    const updateFit = () => {
+      const pageW = orientation === "竖" ? 794 : 1123;
+      const availW = Math.max(320, el.clientWidth - 48);
+      const next = Math.min(1, Math.max(0.36, Math.floor((availW / pageW) * 100) / 100));
+      setExportFitScale(next);
+    };
+    updateFit();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateFit) : null;
+    if (ro) ro.observe(el);
+    window.addEventListener("resize", updateFit);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", updateFit);
+    };
+  }, [screen, orientation]);
 
   function updateProject(patch: Partial<Project>, recordHistory = true) {
     const curWs = latestWorkspaceRef.current;
@@ -6319,209 +6342,318 @@ export default function Home() {
     </article>
   );
 
-  if (screen === "export") return (
+  if (screen === "export") {
+    const activeZoom = exportZoom === 0 ? exportFitScale : exportZoom;
+    const estPages =
+      exportType === "分镜"
+        ? (project.cover?.enabled ? 1 : 0) + Math.max(1, storyboardPages.length)
+        : exportType === "故事板"
+          ? Math.max(1, storyPages.length)
+          : exportType === "拍摄计划"
+            ? Math.max(1, sceneGroups.filter(([scene]) => effectiveSelectedExportScenes.includes(scene)).length)
+            : Math.max(1, (project.notices || []).length);
+    const shortFormat = exportFormat === "Excel 文件" ? "Excel" : "PDF";
+    const headerColorPresets = ["#000000", "#1e293b", "#b45309", "#1e3a8a"];
+    return (
     <main className="export-screen">
       <aside className="export-sidebar">
-        <header><button onClick={() => { setScreen("project"); syncRouteState("project", project?.id, tab, "push"); }}><ArrowLeft /></button><h2>导出预览</h2></header>
-        <section>
-          <h3>内容选择</h3>
-          {["分镜", "故事板", "拍摄计划", "拍摄通告"].map((type) => (
-            <label className="radio-row" key={type}>
-              <input type="radio" checked={exportType === type} onChange={() => setExportType(type)} />
-              {type}
-            </label>
-          ))}
-          {exportType === "拍摄计划" && (
-            <div className="export-scene-picker">
-              <div className="export-scene-picker-head">
-                <span>选择导出场次 ({effectiveSelectedExportScenes.length})</span>
-                <div>
-                  <button type="button" onClick={() => setSelectedExportScenes(null)}>全选</button>
-                  <button type="button" onClick={() => setSelectedExportScenes([])}>清空</button>
+        <header>
+          <button
+            type="button"
+            className="export-back-btn"
+            onClick={() => { setScreen("project"); syncRouteState("project", project?.id, tab, "push"); }}
+            title="返回项目"
+          >
+            <ArrowLeft weight="bold" />
+          </button>
+          <div>
+            <h2>导出预览</h2>
+            <small className="export-project-sub">{project.name}</small>
+          </div>
+        </header>
+        <div className="export-sidebar-body">
+          <section>
+            <h3>内容选择</h3>
+            <div className="export-type-grid" role="radiogroup" aria-label="导出内容">
+              {[
+                { key: "分镜", sub: `${project.shots.length} 镜` },
+                { key: "故事板", sub: `${orientation === "竖" ? "9" : "15"} 格/页` },
+                { key: "拍摄计划", sub: `${effectiveSelectedExportScenes.length} 场` },
+                { key: "拍摄通告", sub: `${(project.notices || []).length} 份` },
+              ].map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={exportType === item.key}
+                  className={`export-choice ${exportType === item.key ? "active" : ""}`}
+                  onClick={() => setExportType(item.key)}
+                >
+                  <strong>{item.key}</strong>
+                  <span>{item.sub}</span>
+                </button>
+              ))}
+            </div>
+            {exportType === "拍摄计划" && (
+              <div className="export-scene-picker">
+                <div className="export-scene-picker-head">
+                  <span>选择导出场次 ({effectiveSelectedExportScenes.length})</span>
+                  <div>
+                    <button type="button" onClick={() => setSelectedExportScenes(null)}>全选</button>
+                    <button type="button" onClick={() => setSelectedExportScenes([])}>清空</button>
+                  </div>
+                </div>
+                <div className="export-scene-picker-list">
+                  {sceneGroups
+                    .filter(([scene, shots]) => scene !== "未规划镜头" || shots.length > 0)
+                    .map(([scene, shots]) => {
+                      const checked = effectiveSelectedExportScenes.includes(scene);
+                      return (
+                        <label key={scene} className="export-scene-check">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              const base = effectiveSelectedExportScenes;
+                              const next = e.target.checked
+                                ? Array.from(new Set([...base, scene]))
+                                : base.filter((s) => s !== scene);
+                              setSelectedExportScenes(next);
+                            }}
+                          />
+                          <span>{scene}</span>
+                          <small>{shots.length}镜</small>
+                        </label>
+                      );
+                    })}
                 </div>
               </div>
-              <div className="export-scene-picker-list">
-                {sceneGroups
-                  .filter(([scene, shots]) => scene !== "未规划镜头" || shots.length > 0)
-                  .map(([scene, shots]) => {
-                    const checked = effectiveSelectedExportScenes.includes(scene);
-                    return (
-                      <label key={scene} className="export-scene-check">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={(e) => {
-                            const base = effectiveSelectedExportScenes;
-                            const next = e.target.checked
-                              ? Array.from(new Set([...base, scene]))
-                              : base.filter((s) => s !== scene);
-                            setSelectedExportScenes(next);
-                          }}
-                        />
-                        <span>{scene}</span>
-                        <small>{shots.length}镜</small>
-                      </label>
-                    );
-                  })}
-              </div>
-            </div>
-          )}
-        </section>
-        <div className="cover-export-toggle-box">
-          <label className="cover-export-toggle-label">
-            <input
-              type="checkbox"
-              checked={Boolean(project.cover?.enabled)}
-              onChange={(e) => {
-                const nextEnabled = e.target.checked;
-                const baseCover = project.cover || {
-                  enabled: true,
-                  template: "commercial",
-                  title: project.name,
-                  subtitle: "商业广告与短视频创意分镜脚本",
-                  client: project.client || "ulefone",
-                  director: "王文志",
-                  dop: "待定",
-                  producer: "MediaStory Studio",
-                  date: project.createdAt ? formatProjectDate(project.createdAt).replace("创建 ", "") : "2026/11/28",
-                  version: "V1.0",
-                  heroImage: project.shots[0]?.image || fallbackImages[0],
-                };
-                updateProject({ cover: { ...baseCover, enabled: nextEnabled } });
-              }}
-            />
-            <span>包含脚本封面 (第 1 页)</span>
-          </label>
-          {project.cover?.enabled && (
-            <button
-              type="button"
-              className="cover-edit-quick-btn"
-              onClick={() => setShowCoverModal(true)}
-              title="配置封面模板与内容"
-            >
-              <GearSix weight="bold" /> 配置封面
-            </button>
-          )}
-        </div>
-        <section>
-          <h3>导出格式</h3>
-          <AppleSelect
-            variant="field"
-            value={exportFormat}
-            options={[
-              { value: "PDF 文件", label: "PDF 文件" },
-              { value: "Excel 文件", label: "Excel 文件" },
-            ]}
-            onChange={(val) => setExportFormat(val)}
-          />
-        </section>
-        <section>
-          <h3>页面设置</h3>
-          <div className="page-settings-grid">
-            <div className="form-field-wrap">
-              <AppleSelect
-                variant="compact"
-                value={orientation}
-                options={[
-                  { value: "横", label: "横版" },
-                  { value: "竖", label: "竖版" },
-                ]}
-                onChange={(val) => setOrientation(val)}
-              />
-              <span>纸张方向</span>
-            </div>
-            <div className="form-field-wrap">
-              <AppleSelect
-                variant="compact"
-                value={fontSizeSetting}
-                options={[
-                  { value: "小", label: "小号" },
-                  { value: "中", label: "中号" },
-                  { value: "大", label: "大号" },
-                ]}
-                onChange={(val) => setFontSizeSetting(val as any)}
-              />
-              <span>文字大小</span>
-            </div>
-            <div className="form-field-wrap">
-              <AppleSelect
-                variant="compact"
-                value={imageSizeSetting}
-                options={[
-                  { value: "小", label: "小图" },
-                  { value: "中", label: "中图" },
-                  { value: "大", label: "大图" },
-                ]}
-                onChange={(val) => setImageSizeSetting(val)}
-              />
-              <span>图片大小</span>
-            </div>
-            <div className="form-field-wrap">
-              <AppleSelect
-                variant="compact"
-                value={String(maxColumns)}
-                options={[
-                  { value: "7", label: "7 列" },
-                  { value: "8", label: "8 列" },
-                ]}
-                onChange={(val) => setMaxColumns(Number(val))}
-              />
-              <span>最大列数</span>
-            </div>
-          </div>
-          <div className="custom-brand-row">
-            <div className="color-swatch-control">
-              <input type="color" value={headerColor} onChange={(e) => setHeaderColor(e.target.value)} />
-              <span>表头颜色</span>
-            </div>
-            <div className="logo-select-control">
-              <div className="logo-input-combo">
-                <input
-                  type="text"
-                  list="export-brand-presets"
-                  placeholder="输入品牌或选预设"
-                  value={brandLogo}
-                  onChange={(e) => setBrandLogo(e.target.value)}
-                />
-                <datalist id="export-brand-presets">
-                  <option value="ulefone" />
-                  <option value="RugOne" />
-                  <option value="MediaStory" />
-                </datalist>
-                <label className="logo-upload-mini" title="上传自定义品牌 LOGO">
-                  <UploadSimple size={13} weight="bold" />
+            )}
+            {exportType === "分镜" && (
+              <div className="cover-export-toggle-box">
+                <label className="cover-export-toggle-label">
                   <input
-                    type="file"
-                    accept="image/*"
-                    style={{ display: "none" }}
+                    type="checkbox"
+                    checked={Boolean(project.cover?.enabled)}
                     onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (!f || !f.type.startsWith("image/") || f.size > 6_000_000) return;
-                      void compressImageFile(f, { maxDim: 420, quality: 0.88, preserveAlphaPng: true, bypassBytes: 40_000 }).then((url) => {
-                        updateProject({
-                          cover: {
-                            ...(project.cover || { enabled: true, template: "commercial" }),
-                            brandLogoImage: url,
-                          },
-                        });
-                      });
-                      e.target.value = "";
+                      const nextEnabled = e.target.checked;
+                      const baseCover = project.cover || {
+                        enabled: true,
+                        template: "commercial",
+                        title: project.name,
+                        subtitle: "商业广告与短视频创意分镜脚本",
+                        client: project.client || "ulefone",
+                        director: "王文志",
+                        dop: "待定",
+                        producer: "MediaStory Studio",
+                        date: project.createdAt ? formatProjectDate(project.createdAt).replace("创建 ", "") : "2026/11/28",
+                        version: "V1.0",
+                        heroImage: project.shots[0]?.image || fallbackImages[0],
+                      };
+                      updateProject({ cover: { ...baseCover, enabled: nextEnabled } });
                     }}
                   />
+                  <span>包含脚本封面 (第 1 页)</span>
                 </label>
+                {project.cover?.enabled && (
+                  <button
+                    type="button"
+                    className="cover-edit-quick-btn"
+                    onClick={() => setShowCoverModal(true)}
+                    title="配置封面模板与内容"
+                  >
+                    <GearSix weight="bold" /> 配置封面
+                  </button>
+                )}
               </div>
-              <span>品牌名称 / LOGO</span>
+            )}
+          </section>
+          <section>
+            <h3>导出格式</h3>
+            <div className="export-format-toggle" role="radiogroup" aria-label="导出格式">
+              {[
+                { value: "PDF 文件", label: "PDF 文件", sub: "适合打印与发送" },
+                { value: "Excel 文件", label: "Excel 文件", sub: "适合二次编辑" },
+              ].map((fmt) => (
+                <button
+                  key={fmt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={exportFormat === fmt.value}
+                  className={`export-choice ${exportFormat === fmt.value ? "active" : ""}`}
+                  onClick={() => setExportFormat(fmt.value)}
+                >
+                  <strong>{fmt.label}</strong>
+                  <span>{fmt.sub}</span>
+                </button>
+              ))}
             </div>
-          </div>
-        </section>
-        <button className="export-action" onClick={exportCurrent} disabled={exporting}>
-          <DownloadSimple weight="bold" /> {exporting ? "正在生成…" : "导出"}
-        </button>
-      </aside>
-      <section className={`print-stage ${fontSizeSetting === "大" ? "font-size-lg" : fontSizeSetting === "小" ? "font-size-sm" : "font-size-md"} ${imageSizeSetting === "大" ? "img-size-lg" : imageSizeSetting === "中" ? "img-size-md" : "img-size-sm"}`}>
-        <div className="preview-top-banner">
-          导出排版预览（所见即所得：与导出 {exportFormat === "Excel 文件" ? "Excel" : "PDF"} 列序、页数及版式同步）
+          </section>
+          <section>
+            <h3>页面设置</h3>
+            <div className="page-settings-grid">
+              <div className="form-field-wrap">
+                <AppleSelect
+                  variant="compact"
+                  value={orientation}
+                  options={[
+                    { value: "横", label: "横版" },
+                    { value: "竖", label: "竖版" },
+                  ]}
+                  onChange={(val) => setOrientation(val)}
+                />
+                <span>纸张方向</span>
+              </div>
+              <div className="form-field-wrap">
+                <AppleSelect
+                  variant="compact"
+                  value={fontSizeSetting}
+                  options={[
+                    { value: "小", label: "小号" },
+                    { value: "中", label: "中号" },
+                    { value: "大", label: "大号" },
+                  ]}
+                  onChange={(val) => setFontSizeSetting(val as any)}
+                />
+                <span>文字大小</span>
+              </div>
+              <div className="form-field-wrap">
+                <AppleSelect
+                  variant="compact"
+                  value={imageSizeSetting}
+                  options={[
+                    { value: "小", label: "小图" },
+                    { value: "中", label: "中图" },
+                    { value: "大", label: "大图" },
+                  ]}
+                  onChange={(val) => setImageSizeSetting(val)}
+                />
+                <span>图片大小</span>
+              </div>
+              <div className="form-field-wrap">
+                <AppleSelect
+                  variant="compact"
+                  value={String(maxColumns)}
+                  options={[
+                    { value: "7", label: "7 列" },
+                    { value: "8", label: "8 列" },
+                  ]}
+                  onChange={(val) => setMaxColumns(Number(val))}
+                />
+                <span>最大列数</span>
+              </div>
+            </div>
+            <div className="custom-brand-row">
+              <div className="color-swatch-control">
+                <div className="color-preset-row">
+                  <input type="color" value={headerColor} onChange={(e) => setHeaderColor(e.target.value)} title="自定义表头颜色" />
+                  <div className="color-preset-dots">
+                    {headerColorPresets.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        className={`color-preset-dot ${headerColor.toLowerCase() === c ? "active" : ""}`}
+                        style={{ background: c }}
+                        onClick={() => setHeaderColor(c)}
+                        title={c}
+                        aria-label={`选择表头色 ${c}`}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <span>表头颜色</span>
+              </div>
+              <div className="logo-select-control">
+                <div className="logo-input-combo">
+                  <input
+                    type="text"
+                    list="export-brand-presets"
+                    placeholder="输入品牌或选预设"
+                    value={brandLogo}
+                    onChange={(e) => setBrandLogo(e.target.value)}
+                  />
+                  <datalist id="export-brand-presets">
+                    <option value="ulefone" />
+                    <option value="RugOne" />
+                    <option value="MediaStory" />
+                  </datalist>
+                  <label className="logo-upload-mini" title="上传自定义品牌 LOGO">
+                    <UploadSimple size={13} weight="bold" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: "none" }}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (!f || !f.type.startsWith("image/") || f.size > 6_000_000) return;
+                        void compressImageFile(f, { maxDim: 420, quality: 0.88, preserveAlphaPng: true, bypassBytes: 40_000 }).then((url) => {
+                          updateProject({
+                            cover: {
+                              ...(project.cover || { enabled: true, template: "commercial" }),
+                              brandLogoImage: url,
+                            },
+                          });
+                        });
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
+                <span>品牌名称 / LOGO</span>
+              </div>
+            </div>
+          </section>
         </div>
+        <div className="export-sidebar-footer">
+          <div className="export-summary-bar">
+            <span>{exportType}</span>
+            <i>·</i>
+            <span>约 {estPages} 页</span>
+            <i>·</i>
+            <span>A4 {orientation}向</span>
+            <i>·</i>
+            <span>{shortFormat}</span>
+          </div>
+          <button type="button" className="export-action" onClick={exportCurrent} disabled={exporting}>
+            <DownloadSimple weight="bold" /> {exporting ? "正在生成…" : `导出 ${shortFormat}`}
+          </button>
+        </div>
+      </aside>
+      <section ref={printStageRef} className={`print-stage ${fontSizeSetting === "大" ? "font-size-lg" : fontSizeSetting === "小" ? "font-size-sm" : "font-size-md"} ${imageSizeSetting === "大" ? "img-size-lg" : imageSizeSetting === "中" ? "img-size-md" : "img-size-sm"}`}>
+        <div className="preview-top-banner">
+          <span className="preview-banner-label">
+            实时排版预览 · 与导出 {shortFormat} 同步（约 {estPages} 页）
+          </span>
+          <div className="preview-zoom-controls">
+            <button
+              type="button"
+              className="preview-zoom-btn"
+              onClick={() => setExportZoom(Math.max(0.4, Math.round((activeZoom - 0.15) * 100) / 100))}
+              title="缩小预览"
+              aria-label="缩小预览"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              className={`preview-zoom-readout ${exportZoom === 0 ? "is-fit" : ""}`}
+              onClick={() => setExportZoom(exportZoom === 0 ? 1 : 0)}
+              title={exportZoom === 0 ? "当前为自适应宽度，点击切换 100%" : "点击恢复自适应宽度"}
+            >
+              {exportZoom === 0 ? `自适应 ${Math.round(activeZoom * 100)}%` : `${Math.round(activeZoom * 100)}%`}
+            </button>
+            <button
+              type="button"
+              className="preview-zoom-btn"
+              onClick={() => setExportZoom(Math.min(1.25, Math.round((activeZoom + 0.15) * 100) / 100))}
+              title="放大预览"
+              aria-label="放大预览"
+            >
+              +
+            </button>
+          </div>
+        </div>
+        <div className="print-stage-pages" style={{ zoom: activeZoom }}>
         {exportType === "分镜" && project.cover?.enabled && (
           <article className={`print-page ${orientation === "竖" ? "a4-portrait" : "a4-landscape"} print-cover-page`} key="cover-page-1">
             <span className="paper-label">{orientation === "竖" ? "A4 纵向" : "A4 横向"} · 封面 (第 1 页)</span>
@@ -6786,6 +6918,7 @@ export default function Home() {
           });
           return builtPages.map((pg, idx) => previewPage(pg.node, idx + 1, builtPages.length));
         })()}
+        </div>
       </section>
       {exportProgress?.open && (
         <div className="modal-overlay export-progress-overlay">
@@ -6859,7 +6992,8 @@ export default function Home() {
       )}
       {renderTemplateModals()}
     </main>
-  );
+    );
+  }
 
   return (
     <main className="project-shell">
