@@ -394,13 +394,13 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 
 /* Top header ... menu */
 .top-more-popover {
-  top: 48px;
+  top: calc(100% + 6px);
   right: 0;
-  width: 200px;
+  width: 196px;
   padding: 6px;
   border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(0,0,0,0.14);
-  z-index: 50;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+  z-index: 80;
 }
 .top-more-popover button {
   display: flex;
@@ -6495,6 +6495,7 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 }
 .project-header {
   flex-shrink: 0 !important;
+  z-index: 40 !important;
 }
 .flow-page {
   flex: 1 !important;
@@ -6672,6 +6673,10 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   width: 16px;
   height: 16px;
   flex-shrink: 0;
+}
+.project-header .project-tools .header-tool-btn:focus-visible {
+  outline: 2px solid rgba(245, 158, 11, 0.55);
+  outline-offset: 1px;
 }
 .project-header .project-tools .header-tool-btn.is-ghost {
   border: 1px solid transparent;
