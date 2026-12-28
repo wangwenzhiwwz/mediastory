@@ -923,6 +923,34 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   return done;
 }
 
+function excelColLetter(zeroIdx: number): string {
+  let n = zeroIdx + 1;
+  let out = "";
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    out = String.fromCharCode(65 + rem) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out || "A";
+}
+
+function getExcelColWidth(key: string, isPortrait: boolean, imgColChars: number): number {
+  if (key === "image") return imgColChars;
+  switch (key) {
+    case "no": return isPortrait ? 6.5 : 8;
+    case "shotSize": return isPortrait ? 9 : 11;
+    case "movement": return isPortrait ? 11 : 13;
+    case "duration": return isPortrait ? 9 : 11;
+    case "content":
+    case "description": return isPortrait ? 28 : 38;
+    case "note": return isPortrait ? 20 : 26;
+    case "sellingPoint": return isPortrait ? 14 : 18;
+    case "props": return isPortrait ? 14 : 17;
+    case "scene": return isPortrait ? 15 : 18;
+    default: return isPortrait ? 14 : 18;
+  }
+}
+
 async function makeExcel(project: ExportProject, exportType = "分镜", options?: ExportOptions) {
   if (exportType !== "分镜") return makeVisualExcel(project, exportType, options);
   const isPortrait = options?.orientation === "竖";
@@ -944,53 +972,126 @@ async function makeExcel(project: ExportProject, exportType = "分镜", options?
 
   const resolvedCols = resolveColumns(options);
   const brandName = options?.brandLogo || project.client || "ulefone";
+  const projectRatio = parseRatio(project.format);
+  const fitMode = project.storyboardSettings?.imageFit === "适应" || project.storyboardSettings?.imageFit === "contain" ? "contain" : "cover";
+
+  // Exact pt -> px -> Excel character-width geometry so thumbnails NEVER overflow row borders
+  const excelRowH = isPortrait
+    ? (options?.imageSize === "大" ? 88 : options?.imageSize === "中" ? 72 : 60)
+    : (options?.imageSize === "大" ? 104 : options?.imageSize === "中" ? 86 : 72);
+  const maxImgH = Math.max(40, Math.floor(excelRowH * 1.333) - 10);
+  const maxImgW = isPortrait ? 140 : 185;
+  const imgBox = fitAspect(maxImgW, maxImgH, projectRatio);
+  const imgColChars = Math.max(14, Math.ceil((imgBox.width + 14) / 7.5));
 
   sheet.columns = resolvedCols.map((c) => ({
     key: c.key,
-    width: c.key === "image" ? c.width / 5 : c.width / 12,
+    width: getExcelColWidth(c.key, isPortrait, imgColChars),
   }));
 
-  const lastColLetter = String.fromCharCode(65 + resolvedCols.length - 1);
-  sheet.mergeCells("A1:C2");
-  sheet.getCell("A1").value = project.name;
-  sheet.getCell("A1").font = { name: "Noto Sans SC", size: 21, bold: true, color: { argb: "FF111111" } };
-  sheet.getCell("A1").alignment = { vertical: "middle", horizontal: "left" };
-  sheet.mergeCells(`${lastColLetter}1:${lastColLetter}1`);
-  sheet.getCell(`${lastColLetter}1`).value = brandName;
-  sheet.getCell(`${lastColLetter}1`).font = { name: "Noto Sans SC", size: 21, bold: true, italic: true, color: { argb: "FFF3A600" } };
-  sheet.getCell(`${lastColLetter}1`).alignment = { vertical: "middle", horizontal: "right" };
-  const headerRowLetter = String.fromCharCode(65 + Math.min(resolvedCols.length - 1, 5));
-  sheet.mergeCells(`${headerRowLetter}2:${lastColLetter}2`);
-  sheet.getCell(`${headerRowLetter}2`).value =
-    `画幅比  ${project.format || "16:9"}   |   总镜头数 ${project.shots.length}个   |   总时长 ${totalDuration(project)}秒`;
-  sheet.getCell(`${headerRowLetter}2`).font = { name: "Noto Sans SC", size: 10, color: { argb: "FF555555" } };
-  sheet.getCell(`${headerRowLetter}2`).alignment = { vertical: "middle", horizontal: "right" };
+  const colCount = Math.max(1, resolvedCols.length);
+  const lastColLetter = excelColLetter(colCount - 1);
+  const titleEndIdx = Math.min(colCount - 1, Math.max(0, Math.floor(colCount / 2) - 1));
+  const titleEndLetter = excelColLetter(titleEndIdx);
+  const rightStartIdx = Math.min(colCount - 1, titleEndIdx + 1);
+  const rightStartLetter = excelColLetter(rightStartIdx);
+
+  if (colCount >= 2) {
+    sheet.mergeCells(`A1:${titleEndLetter}2`);
+    sheet.mergeCells(`${rightStartLetter}1:${lastColLetter}1`);
+    sheet.mergeCells(`${rightStartLetter}2:${lastColLetter}2`);
+  } else {
+    sheet.mergeCells("A1:A2");
+  }
+
+  const titleCell = sheet.getCell("A1");
+  titleCell.value = project.name;
+  titleCell.font = { name: "Noto Sans SC", size: 20, bold: true, color: { argb: "FF111827" } };
+  titleCell.alignment = { vertical: "middle", horizontal: "left" };
+
+  if (colCount >= 2) {
+    const brandCell = sheet.getCell(`${rightStartLetter}1`);
+    const customLogoBuf = project.cover?.brandLogoImage ? await rawImageBuffer(project.cover.brandLogoImage) : null;
+    if (customLogoBuf) {
+      try {
+        const logoPng = await sharp(customLogoBuf).resize({ width: 220, height: 64, fit: "inside", withoutEnlargement: true }).png().toBuffer();
+        const logoId = workbook.addImage({ buffer: logoPng as unknown as ExcelJS.Buffer, extension: "png" });
+        const metaInfo = await sharp(logoPng).metadata();
+        const lw = Math.min(110, Math.round(((metaInfo.width || 110) / Math.max(1, metaInfo.height || 30)) * 28));
+        // Right-align logo precisely using actual column pixel widths so it never overflows
+        let accPx = 0;
+        let anchorCol = Math.max(0, colCount - 1);
+        for (let ci = colCount - 1; ci >= 0; ci--) {
+          const cw = Number(sheet.columns[ci]?.width || 14);
+          const colPx = cw * 7.5 + 5;
+          if (accPx + colPx >= lw + 8) {
+            const offsetFromRight = lw + 8 - accPx;
+            anchorCol = ci + Math.max(0, (colPx - offsetFromRight) / colPx);
+            break;
+          }
+          accPx += colPx;
+          anchorCol = ci;
+        }
+        sheet.addImage(logoId, {
+          tl: { col: anchorCol, row: 0.12 },
+          ext: { width: lw, height: 28 },
+          editAs: "oneCell",
+        });
+      } catch {
+        brandCell.value = brandName;
+        brandCell.font = { name: "Noto Sans SC", size: 18, bold: true, italic: true, color: { argb: "FFF3A600" } };
+        brandCell.alignment = { vertical: "middle", horizontal: "right" };
+      }
+    } else {
+      brandCell.value = brandName;
+      brandCell.font = { name: "Noto Sans SC", size: 18, bold: true, italic: true, color: { argb: "FFF3A600" } };
+      brandCell.alignment = { vertical: "middle", horizontal: "right" };
+    }
+
+    const metaCell = sheet.getCell(`${rightStartLetter}2`);
+    metaCell.value = `画幅比 ${project.format || "16:9"}   |   总镜头数 ${project.shots.length}个   |   总时长 ${totalDuration(project)}秒`;
+    metaCell.font = { name: "Noto Sans SC", size: 9.5, color: { argb: "FF555555" } };
+    metaCell.alignment = { vertical: "middle", horizontal: "right" };
+  }
+
   sheet.getRow(1).height = 32;
-  sheet.getRow(2).height = 22;
-  sheet.getRow(3).height = 10;
+  sheet.getRow(2).height = 20;
+  sheet.getRow(3).height = 8;
 
   const header = sheet.getRow(4);
   header.values = resolvedCols.map((c) => c.key === "image" ? "画面" : c.label);
   header.height = 28;
-  const headerHex = (options?.headerColor || "#000000").replace("#", "").toUpperCase();
-  const headerArgb = headerHex.length === 6 ? `FF${headerHex}` : "FF000000";
-  header.eachCell((cell) => {
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: headerArgb } };
-    cell.font = { name: "Noto Sans SC", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
-    cell.alignment = { vertical: "middle", horizontal: "center" };
-    cell.border = {
-      bottom: { style: "thin", color: { argb: headerArgb } },
-    };
-  });
+  const rawHeaderHex = (options?.headerColor || "#000000").replace("#", "").toUpperCase();
+  const headerHex = rawHeaderHex.length === 6 ? rawHeaderHex : "000000";
+  const headerArgb = `FF${headerHex}`;
+  const hR = parseInt(headerHex.slice(0, 2), 16);
+  const hG = parseInt(headerHex.slice(2, 4), 16);
+  const hB = parseInt(headerHex.slice(4, 6), 16);
+  const headerFontArgb = (0.299 * hR + 0.587 * hG + 0.114 * hB) / 255 > 0.68 ? "FF111827" : "FFFFFFFF";
 
-  const projectRatio = parseRatio(project.format);
-  const fitMode = project.storyboardSettings?.imageFit === "适应" || project.storyboardSettings?.imageFit === "contain" ? "contain" : "cover";
+  for (let c = 1; c <= colCount; c++) {
+    const cell = header.getCell(c);
+    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: headerArgb } };
+    cell.font = { name: "Noto Sans SC", size: 10.5, bold: true, color: { argb: headerFontArgb } };
+    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+    cell.border = {
+      top: { style: "thin", color: { argb: headerArgb } },
+      bottom: { style: "thin", color: { argb: headerArgb } },
+      left: { style: "thin", color: { argb: headerArgb } },
+      right: { style: "thin", color: { argb: headerArgb } },
+    };
+  }
+
   const images = await Promise.all(project.shots.map((shot) => imageBuffer(shot.image, projectRatio, fitMode)));
-  const excelRowH = options?.imageSize === "大" ? 98 : options?.imageSize === "中" ? 84 : 72;
+  const rowsPerPage = isPortrait
+    ? (options?.imageSize === "大" ? 8 : options?.imageSize === "中" ? 10 : 13)
+    : (options?.imageSize === "大" ? 4 : options?.imageSize === "中" ? 5 : 6);
+  const durationColIdx = resolvedCols.findIndex((c) => c.key === "duration");
+
   project.shots.forEach((shot, index) => {
     const rowNumber = index + 5;
     const row = sheet.getRow(rowNumber);
-    const values: (number | string | null)[] = new Array(resolvedCols.length).fill(null);
+    const values: (number | string | null)[] = new Array(colCount).fill(null);
     let imageColIdx = -1;
 
     resolvedCols.forEach((col, colIdx) => {
@@ -998,48 +1099,90 @@ async function makeExcel(project: ExportProject, exportType = "分镜", options?
         imageColIdx = colIdx;
         return;
       }
+      if (col.key === "no") {
+        values[colIdx] = Number(shot.no) || index + 1;
+        return;
+      }
+      if (col.key === "duration") {
+        values[colIdx] = shot.duration !== undefined && shot.duration !== null && shot.duration !== 0 ? Number(shot.duration) : 0;
+        return;
+      }
       values[colIdx] = getField(shot, col.key);
     });
 
     row.values = values;
     row.height = excelRowH;
-    row.eachCell({ includeEmpty: true }, (cell) => {
-      cell.font = { name: "Noto Sans SC", size: 10.5, color: { argb: "FF000000" } };
-      cell.alignment = {
-        vertical: "middle",
-        horizontal: "center",
-        wrapText: true,
-    };
+    const isOdd = index % 2 === 1;
+    for (let c = 1; c <= colCount; c++) {
+      const cell = row.getCell(c);
+      const isNo = resolvedCols[c - 1]?.key === "no";
+      cell.font = { name: "Noto Sans SC", size: 10, bold: isNo, color: { argb: "FF18181B" } };
+      cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+      if (isOdd) {
+        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF7F8FA" } };
+      }
       cell.border = {
-        top: { style: "thin", color: { argb: "FFB0B5B9" } },
-        left: { style: "thin", color: { argb: "FFB0B5B9" } },
-        bottom: { style: "thin", color: { argb: "FFB0B5B9" } },
-        right: { style: "thin", color: { argb: "FFB0B5B9" } },
-    };
-    });
+        top: { style: "thin", color: { argb: "FF9CA3AF" } },
+        left: { style: "thin", color: { argb: "FF9CA3AF" } },
+        bottom: { style: "thin", color: { argb: "FF9CA3AF" } },
+        right: { style: "thin", color: { argb: "FF9CA3AF" } },
+      };
+    }
+
     const image = images[index];
     if (image && imageColIdx >= 0) {
       const imageId = workbook.addImage({ buffer: image as unknown as ExcelJS.Buffer, extension: "jpeg" });
-      const box = fitAspect(150, 88, projectRatio);
-      const imageColLetter = String.fromCharCode(65 + imageColIdx);
       sheet.addImage(imageId, {
-        tl: { col: imageColIdx + 0.08, row: rowNumber - 0.92 },
-        ext: { width: box.width, height: box.height },
+        tl: { col: imageColIdx + 0.06, row: rowNumber - 0.94 },
+        ext: { width: imgBox.width, height: imgBox.height },
         editAs: "oneCell",
       });
     } else if (imageColIdx >= 0) {
-      const imageColLetter = String.fromCharCode(65 + imageColIdx);
-      sheet.getCell(rowNumber, imageColIdx + 1).value = "未添加图片";
-      sheet.getCell(rowNumber, imageColIdx + 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F5" } };
-      sheet.getCell(rowNumber, imageColIdx + 1).font = { name: "Noto Sans SC", size: 10, color: { argb: "FF999999" } };
+      const imgCell = sheet.getCell(rowNumber, imageColIdx + 1);
+      imgCell.value = "未添加图片";
+      imgCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F5" } };
+      imgCell.font = { name: "Noto Sans SC", size: 9.5, color: { argb: "FF9CA3AF" } };
     }
-    if ((index + 1) % 6 === 0 && index < project.shots.length - 1) row.addPageBreak();
+    if ((index + 1) % rowsPerPage === 0 && index < project.shots.length - 1) row.addPageBreak();
   });
+
+  // Live Excel formula summary row (=SUM for 时长 & count for 镜数)
+  if (project.shots.length > 0) {
+    const sumRowNum = project.shots.length + 5;
+    const sumRow = sheet.getRow(sumRowNum);
+    sumRow.height = 24;
+    for (let c = 1; c <= colCount; c++) {
+      const cell = sumRow.getCell(c);
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } };
+      cell.font = { name: "Noto Sans SC", size: 10, bold: true, color: { argb: "FF18181B" } };
+      cell.alignment = { vertical: "middle", horizontal: "center" };
+      cell.border = {
+        top: { style: "thin", color: { argb: "FF9CA3AF" } },
+        bottom: { style: "thin", color: { argb: "FF9CA3AF" } },
+        left: { style: "thin", color: { argb: "FF9CA3AF" } },
+        right: { style: "thin", color: { argb: "FF9CA3AF" } },
+      };
+    }
+    sumRow.getCell(1).value = "合计";
+    if (durationColIdx >= 0) {
+      const durCol = excelColLetter(durationColIdx);
+      sumRow.getCell(durationColIdx + 1).value = {
+        formula: `SUM(${durCol}5:${durCol}${project.shots.length + 4})`,
+        result: totalDuration(project),
+      };
+      sumRow.getCell(durationColIdx + 1).numFmt = '0.##"秒"';
+    }
+    if (colCount >= 2 && resolvedCols[1]?.key === "image") {
+      sumRow.getCell(2).value = `共 ${project.shots.length} 镜`;
+    }
+    sheet.pageSetup.printArea = `A1:${lastColLetter}${sumRowNum}`;
+  } else {
+    sheet.pageSetup.printArea = `A1:${lastColLetter}4`;
+  }
 
   sheet.autoFilter = { from: "A4", to: `${lastColLetter}${Math.max(4, project.shots.length + 4)}` };
   sheet.headerFooter.oddFooter =
     `&L&KFFC400${brandName}&R${project.name} · 分镜 · &P / &N`;
-  sheet.pageSetup.printArea = `A1:${lastColLetter}${Math.max(4, project.shots.length + 4)}`;
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 

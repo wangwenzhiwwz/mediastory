@@ -116,8 +116,31 @@ function cellToText(val: any): string {
     if (val.text !== undefined) {
       return cellToText(val.text);
     }
+    if (val.hyperlink !== undefined) {
+      return cellToText(val.hyperlink);
+    }
   }
   return String(val || "").trim();
+}
+
+function getWorkbookImage(wb: ExcelJS.Workbook, imageId: string | number) {
+  const numId = Number(imageId);
+  if (typeof (wb as any).getImage === "function" && Number.isFinite(numId)) {
+    try {
+      const retrieved = (wb as any).getImage(numId);
+      if (retrieved?.buffer) return retrieved;
+    } catch {
+      // fall through
+    }
+  }
+  const media = (wb.model as any)?.media;
+  if (Array.isArray(media)) {
+    const byIndex = media.find((m: any) => Number(m?.index) === numId && m?.buffer);
+    if (byIndex) return byIndex;
+    const direct = media[numId];
+    if (direct?.buffer) return direct;
+  }
+  return null;
 }
 
 function extractSheetRowsAndImages(wb: ExcelJS.Workbook, sheet: ExcelJS.Worksheet) {
@@ -139,26 +162,20 @@ function extractSheetRowsAndImages(wb: ExcelJS.Workbook, sheet: ExcelJS.Workshee
   try {
     const images = sheet.getImages();
     for (const img of images) {
-      if (!img.range?.tl) continue;
-      const rowIdx = (img.range.tl as any).nativeRow !== undefined ? (img.range.tl as any).nativeRow : (img.range.tl as any).row;
-      const media = (wb.model as any)?.media;
-      let retrieved = null;
-      if (media && Array.isArray(media)) {
-        const m = media[Number(img.imageId)];
-        if (m?.buffer) retrieved = m;
-      }
-      if (!retrieved && typeof (wb as any).getImage === "function") {
-        try {
-          retrieved = (wb as any).getImage(Number(img.imageId));
-        } catch {
-          // ignore
-        }
-      }
+      const tl: any = img.range?.tl;
+      if (!tl) continue;
+      // 0-based row index; account for slight top padding offset (e.g. 0.08 into row)
+      const rawRow = typeof tl.nativeRow === "number" ? tl.nativeRow : typeof tl.row === "number" ? Math.floor(tl.row + 0.15) : -1;
+      if (rawRow < 0) continue;
+      const retrieved = getWorkbookImage(wb, img.imageId);
       if (retrieved?.buffer) {
-        const ext = retrieved.extension || "jpeg";
-        const mime = ext === "png" ? "image/png" : ext === "gif" ? "image/gif" : "image/jpeg";
+        const ext = String(retrieved.extension || "jpeg").toLowerCase();
+        const mime = ext === "png" ? "image/png" : ext === "gif" ? "image/gif" : ext === "webp" ? "image/webp" : "image/jpeg";
         const dataUrl = `data:${mime};base64,${Buffer.from(retrieved.buffer).toString("base64")}`;
-        rowImages.set(rowIdx, dataUrl);
+        // Prefer the first image mapped to a row so overlapping anchors don't overwrite
+        if (!rowImages.has(rawRow)) {
+          rowImages.set(rawRow, dataUrl);
+        }
       }
     }
   } catch {
@@ -237,32 +254,34 @@ function processRawRows(rawRows: string[][], rowImages: Map<number, string>, fil
 
     if (/^(镜号|序号|no|镜头号|镜头)$/i.test(name)) {
       colMappings.push({ colIdx, field: "no" });
-    } else if (/^(画面|分镜|图片|参考图|shot|image)$/i.test(name)) {
+    } else if (/^(画面|分镜|分镜图|图片|参考图|缩略图|shot|image)$/i.test(name)) {
       colMappings.push({ colIdx, field: "image" });
       columnSettings.push({ key: "image", label: name, width: 240, visible: true });
-    } else if (/^(景别|镜头景别|size|shot size)$/i.test(name)) {
+    } else if (/^(景别|镜头景别|size|shot\s*size)$/i.test(name)) {
       colMappings.push({ colIdx, field: "shotSize" });
-      columnSettings.push({ key: "shotSize", label: name, width: 80, visible: true });
-    } else if (/^(时长|时长（秒）|时长\(秒\)|秒数|时间|duration)$/i.test(name)) {
+      columnSettings.push({ key: "shotSize", label: name, width: 96, visible: true });
+    } else if (/^(运镜|镜头运动|拍摄方式|movement|camera\s*movement)$/i.test(name)) {
+      colMappings.push({ colIdx, field: "movement" });
+      columnSettings.push({ key: "movement", label: name, width: 112, visible: true });
+    } else if (/^(时长|时长[（(]秒[）)]|秒数|时间|duration)$/i.test(name)) {
       colMappings.push({ colIdx, field: "duration" });
-      columnSettings.push({ key: "duration", label: name, width: 85, visible: true });
-    } else if (/^(内容|分镜内容|画面描述|描述|画面内容|剧本|content|description)$/i.test(name)) {
+      columnSettings.push({ key: "duration", label: "时长 (秒)", width: 112, visible: true });
+    } else if (/^(内容|分镜内容|画面描述|镜头描述|描述|画面内容|剧本|content|description)$/i.test(name)) {
       colMappings.push({ colIdx, field: "description" });
       columnSettings.push({ key: "content", label: name, width: 320, visible: true });
     } else if (/^(备注|说明|提示|后期|特效|note)$/i.test(name)) {
       colMappings.push({ colIdx, field: "note" });
       columnSettings.push({ key: "note", label: name, width: 190, visible: true });
-    } else if (/^(卖点|产品卖点|特点|selling point)$/i.test(name)) {
+    } else if (/^(卖点|产品卖点|核心卖点|特点|selling\s*point)$/i.test(name)) {
       colMappings.push({ colIdx, field: "sellingPoint" });
       columnSettings.push({ key: "sellingPoint", label: name, width: 150, visible: true });
-    } else if (/^(道具|服装道具|props)$/i.test(name)) {
+    } else if (/^(道具|服装道具|服化道|props)$/i.test(name)) {
       colMappings.push({ colIdx, field: "props" });
       columnSettings.push({ key: "props", label: name, width: 140, visible: true });
-    } else if (/^(场景|拍摄场景|scene)$/i.test(name)) {
+    } else if (/^(场景|场次|拍摄场景|scene)$/i.test(name)) {
       colMappings.push({ colIdx, field: "scene" });
-    } else if (/^(运镜|镜头运动|movement)$/i.test(name)) {
-      colMappings.push({ colIdx, field: "movement" });
-    } else if (/^(台词|对白|旁白|dialogue)$/i.test(name)) {
+      columnSettings.push({ key: "scene", label: name, width: 140, visible: true });
+    } else if (/^(台词|对白|旁白|声音|音效|dialogue|audio|sound)$/i.test(name)) {
       colMappings.push({ colIdx, field: "dialogue" });
     } else {
       const customKey = `custom_${colIdx}`;
@@ -281,6 +300,9 @@ function processRawRows(rawRows: string[][], rowImages: Map<number, string>, fil
   for (let r = headerRowIndex + 1; r < rawRows.length; r++) {
     const row = rawRows[r];
     if (!row || row.every((c) => !c.trim())) continue;
+    // Skip exported summary/total rows at the bottom (e.g. "合计" / "总计")
+    const firstNonEmpty = row.find((c) => c && c.trim().length > 0)?.trim() || "";
+    if (/^(合计|总计|汇总|total)(\b|\s|:|：|$)/i.test(firstNonEmpty)) continue;
 
     const shot: Shot = {
       id: `shot-${shotIndex}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -301,10 +323,9 @@ function processRawRows(rawRows: string[][], rowImages: Map<number, string>, fil
       customFields: {},
     };
 
+    // Exact 0-based row match — never steal the next row's image
     if (rowImages.has(r)) {
       shot.image = rowImages.get(r);
-    } else if (rowImages.has(r + 1)) {
-      shot.image = rowImages.get(r + 1);
     }
 
     colMappings.forEach(({ colIdx, field, customLabel }) => {
@@ -334,7 +355,9 @@ function processRawRows(rawRows: string[][], rowImages: Map<number, string>, fil
       } else if (field === "dialogue") {
         shot.dialogue = val;
       } else if (field === "image") {
-        if (!shot.image) shot.image = val;
+        if (!shot.image && /^(https?:\/\/|data:image\/|\/api\/media\/)/i.test(val)) {
+          shot.image = val;
+        }
       } else if (customLabel) {
         if (!shot.customFields) shot.customFields = {};
         shot.customFields[customLabel] = val;
@@ -358,6 +381,10 @@ export async function POST(request: NextRequest) {
 
     const parseBuffer = async (buffer: Buffer, fileName: string) => {
       const isZipOrXlsx = buffer.length > 4 && buffer[0] === 0x50 && buffer[1] === 0x4B;
+      const isLegacyXls = buffer.length > 4 && buffer[0] === 0xD0 && buffer[1] === 0xCF && buffer[2] === 0x11 && buffer[3] === 0xE0;
+      if (isLegacyXls) {
+        throw new Error(`「${fileName}」为旧版 .xls 格式，请在 Excel / WPS 中另存为 .xlsx 或 .csv 后再导入`);
+      }
       if (isZipOrXlsx) {
         const sheetItems = await extractAllSheetsFromExcel(buffer, fileName);
         allItems.push(...sheetItems);
