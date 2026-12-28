@@ -2885,6 +2885,33 @@ export default function Home() {
     }
   }, []);
 
+  // Auto-hide scrollbars: reveal briefly while actively scrolling, hide again after idle
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const timers = new WeakMap<Element, number>();
+    const onScroll = (evt: Event) => {
+      const rawTarget = evt.target;
+      const el = rawTarget === document || rawTarget === window
+        ? document.scrollingElement || document.documentElement
+        : rawTarget instanceof Element
+          ? rawTarget
+          : null;
+      if (!el) return;
+      el.setAttribute("data-scrolling", "1");
+      const prev = timers.get(el);
+      if (prev) window.clearTimeout(prev);
+      const next = window.setTimeout(() => {
+        el.removeAttribute("data-scrolling");
+        timers.delete(el);
+      }, 900);
+      timers.set(el, next);
+    };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener("scroll", onScroll, { capture: true });
+    };
+  }, []);
+
   const updateHomeViewMode = (mode: "grid" | "list") => {
     setHomeViewMode(mode);
     if (typeof window !== "undefined") localStorage.setItem("mediastory-home-view", mode);

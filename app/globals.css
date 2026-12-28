@@ -13289,23 +13289,29 @@ button.save-indicator.is-error:hover {
 
   /* ---- Comprehensive Dark-Mode Detail Polish (Pure Black OLED) ---- */
 
-  /* Selection, Autofill & Scrollbars */
+  /* Selection, Autofill & Auto-Hiding Scrollbars */
   ::selection {
     background: rgba(245, 158, 11, 0.32);
     color: #ffffff;
   }
   * {
-    scrollbar-color: #2e2e2e transparent;
+    scrollbar-color: transparent transparent;
+  }
+  *[data-scrolling="1"] {
+    scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
   }
   *::-webkit-scrollbar-track {
     background: transparent;
   }
   *::-webkit-scrollbar-thumb {
-    background: #2b2b2b;
+    background: transparent;
     border-radius: 999px;
   }
+  *[data-scrolling="1"]::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.24);
+  }
   *::-webkit-scrollbar-thumb:hover {
-    background: #404040;
+    background: rgba(255, 255, 255, 0.42);
   }
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
@@ -15234,5 +15240,49 @@ button.save-indicator.is-error:hover {
   }
   .import-progress-track {
     background: #222226;
+  }
+}
+
+/* =========================================================================
+   Auto-Hiding Overlay Scrollbars (Reveal on Scroll or Thumb Hover)
+   ========================================================================= */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+*[data-scrolling="1"] {
+  scrollbar-color: rgba(24, 24, 27, 0.22) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+  transition: background-color 0.2s ease;
+}
+*[data-scrolling="1"]::-webkit-scrollbar-thumb {
+  background: rgba(24, 24, 27, 0.22);
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(24, 24, 27, 0.42);
+}
+@media (prefers-color-scheme: dark) {
+  * {
+    scrollbar-color: transparent transparent;
+  }
+  *[data-scrolling="1"] {
+    scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+  }
+  *[data-scrolling="1"]::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.24);
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.44);
   }
 }
