@@ -2576,7 +2576,44 @@ export default function Home() {
   const [batchFillNote, setBatchFillNote] = useState("");
   const [activeGroupId, setActiveGroupId] = useState<string>("all");
   const [projectSort, setProjectSort] = useState<"recent" | "created" | "name" | "shots">("recent");
+  const [homeViewMode, setHomeViewMode] = useState<"grid" | "list">("grid");
   const [showSortMenu, setShowSortMenu] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const savedView = localStorage.getItem("mediastory-home-view");
+    if (savedView === "grid" || savedView === "list") setHomeViewMode(savedView);
+    const savedSort = localStorage.getItem("mediastory-home-sort");
+    if (savedSort === "recent" || savedSort === "created" || savedSort === "name" || savedSort === "shots") {
+      setProjectSort(savedSort);
+    }
+  }, []);
+
+  const updateHomeViewMode = (mode: "grid" | "list") => {
+    setHomeViewMode(mode);
+    if (typeof window !== "undefined") localStorage.setItem("mediastory-home-view", mode);
+  };
+  const updateProjectSort = (sort: "recent" | "created" | "name" | "shots") => {
+    setProjectSort(sort);
+    if (typeof window !== "undefined") localStorage.setItem("mediastory-home-sort", sort);
+  };
+  const exportWorkspaceBackup = () => {
+    try {
+      const payload = JSON.stringify(latestWorkspaceRef.current, null, 2);
+      const blob = new Blob([payload], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `mediastory-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setToast("已导出工作区 JSON 备份");
+    } catch {
+      setToast("导出备份失败");
+    }
+  };
   const [newProjectDraft, setNewProjectDraft] = useState<{
     name: string;
     client: string;
@@ -4927,6 +4964,15 @@ export default function Home() {
                   </div>
                 </div>
                 <div className="account-field-item">
+                  <label>数据备份</label>
+                  <div className="account-field-val">
+                    <span className="field-hint" style={{ color: "var(--muted)" }}>下载全部项目、文件夹与分镜数据</span>
+                    <button type="button" className="pill-button" style={{ height: 32, padding: "0 12px", fontSize: 12 }} onClick={exportWorkspaceBackup}>
+                      <DownloadSimple weight="bold" /> 导出 JSON 备份
+                    </button>
+                  </div>
+                </div>
+                <div className="account-field-item">
                   <label>网站图标 (Icon)</label>
                   <div className="account-field-val" style={{ display: "flex", alignItems: "center", gap: 10 }}>
                     <MediaStoryLogo size={32} />
@@ -5662,35 +5708,60 @@ export default function Home() {
         <header className="projects-top">
           <div>
             <h1>我的项目</h1>
-            <div className="projects-sort-wrap" onClick={(e) => e.stopPropagation()}>
-              <span>排序</span>
-              <button type="button" className="projects-sort-btn" onClick={() => setShowSortMenu((v) => !v)}>
-                <b>{projectSort === "recent" ? "最近编辑" : projectSort === "created" ? "创建时间" : projectSort === "name" ? "项目名称" : "镜头数量"}</b>
-                <CaretDown weight="bold" />
-              </button>
-              {showSortMenu && (
-                <div className="mini-menu projects-sort-menu">
-                  {[
-                    { key: "recent" as const, label: "最近编辑" },
-                    { key: "created" as const, label: "创建时间" },
-                    { key: "name" as const, label: "项目名称" },
-                    { key: "shots" as const, label: "镜头数量" },
-                  ].map((opt) => (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      className={projectSort === opt.key ? "is-active" : ""}
-                      onClick={() => {
-                        setProjectSort(opt.key);
-                        setShowSortMenu(false);
-                      }}
-                    >
-                      <span>{opt.label}</span>
-                      {projectSort === opt.key && <Check weight="bold" />}
-                    </button>
-                  ))}
-                </div>
-              )}
+            <div className="projects-meta-row">
+              <div className="projects-sort-wrap" onClick={(e) => e.stopPropagation()}>
+                <span>排序</span>
+                <button type="button" className="projects-sort-btn" onClick={() => setShowSortMenu((v) => !v)}>
+                  <b>{projectSort === "recent" ? "最近编辑" : projectSort === "created" ? "创建时间" : projectSort === "name" ? "项目名称" : "镜头数量"}</b>
+                  <CaretDown weight="bold" />
+                </button>
+                {showSortMenu && (
+                  <div className="mini-menu projects-sort-menu">
+                    {[
+                      { key: "recent" as const, label: "最近编辑" },
+                      { key: "created" as const, label: "创建时间" },
+                      { key: "name" as const, label: "项目名称" },
+                      { key: "shots" as const, label: "镜头数量" },
+                    ].map((opt) => (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        className={projectSort === opt.key ? "is-active" : ""}
+                        onClick={() => {
+                          updateProjectSort(opt.key);
+                          setShowSortMenu(false);
+                        }}
+                      >
+                        <span>{opt.label}</span>
+                        {projectSort === opt.key && <Check weight="bold" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="home-view-toggle" role="group" aria-label="视图模式">
+                <button
+                  type="button"
+                  className={homeViewMode === "grid" ? "active" : ""}
+                  onClick={() => updateHomeViewMode("grid")}
+                  title="网格视图"
+                  aria-label="网格视图"
+                >
+                  <SquaresFour weight={homeViewMode === "grid" ? "fill" : "regular"} size={15} />
+                </button>
+                <button
+                  type="button"
+                  className={homeViewMode === "list" ? "active" : ""}
+                  onClick={() => updateHomeViewMode("list")}
+                  title="列表视图"
+                  aria-label="列表视图"
+                >
+                  <List weight={homeViewMode === "list" ? "bold" : "regular"} size={15} />
+                </button>
+              </div>
+              <span className="projects-stats-pill">
+                {projects.length} 个项目{visibleFolders.length > 0 ? ` · ${visibleFolders.length} 个文件夹` : ""}
+              </span>
             </div>
           </div>
           <div className="projects-actions">
@@ -5814,10 +5885,19 @@ export default function Home() {
                 })}
               </nav>
             </div>
+            <button type="button" className="win-new-folder-btn" onClick={handleCreateGroup}>
+              <Folder weight="bold" size={14} /> 新建子文件夹
+            </button>
           </div>
         )}
 
-        <div className="project-grid">
+        {(draggingProjectId || draggingGroupId) && (
+          <div className="drag-move-hint">
+            拖到文件夹卡片、面包屑「我的项目」或右下角回收站以移动或删除
+          </div>
+        )}
+
+        <div className={`project-grid ${homeViewMode === "list" ? "is-list-view" : ""}`}>
           <article className="folder-card new-project-card">
             <button
               className="new-project"
@@ -5858,6 +5938,16 @@ export default function Home() {
                   }}
                 >
                   <FileArrowDown weight="bold" /> 导入 Excel
+                </button>
+                <div className="popover-divider" />
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setNewProjectMenu(false);
+                    exportWorkspaceBackup();
+                  }}
+                >
+                  <DownloadSimple weight="bold" /> 导出 JSON 备份
                 </button>
               </div>
             )}
@@ -5993,6 +6083,13 @@ export default function Home() {
                   </div>
                   <h3>{item.name}</h3>
                   <small>{formatProjectDate(item.createdAt)}{item.format ? ` · ${item.format}` : ""}</small>
+                  {homeViewMode === "list" && (
+                    <span className="list-row-meta">
+                      <em>{item.shots.length} 镜</em>
+                      <em>{item.shots.reduce((sum, s) => sum + Number(s.duration || 0), 0)} 秒</em>
+                      {item.client && <em>{item.client}</em>}
+                    </span>
+                  )}
                   {itemGroup && (
                     <span className="project-folder-badge"><Folder /> {itemGroup.name}</span>
                   )}
@@ -6115,14 +6212,22 @@ export default function Home() {
         {visibleFolders.length === 0 && projects.length === 0 && (
           <div className="projects-empty-hint">
             <FolderOpen />
-            <p>{search.trim() ? "未找到匹配的文件夹或项目" : "此文件夹为空"}</p>
-            <div style={{ display: "flex", gap: 10 }}>
-              <button type="button" className="pill-button" onClick={handleCreateGroup}>
-                <Folder weight="bold" /> 新建文件夹
-              </button>
-              <button type="button" className="yellow-btn" onClick={openNewProjectModal}>
-                <Plus weight="bold" /> 新建项目
-              </button>
+            <p>{search.trim() ? `未找到与“${search.trim()}”匹配的项目或文件夹` : "此文件夹为空"}</p>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
+              {search.trim() ? (
+                <button type="button" className="yellow-btn" onClick={() => setSearch("")}>
+                  <X weight="bold" /> 清空搜索
+                </button>
+              ) : (
+                <>
+                  <button type="button" className="pill-button" onClick={handleCreateGroup}>
+                    <Folder weight="bold" /> 新建文件夹
+                  </button>
+                  <button type="button" className="yellow-btn" onClick={openNewProjectModal}>
+                    <Plus weight="bold" /> 新建项目
+                  </button>
+                </>
+              )}
             </div>
           </div>
         )}
