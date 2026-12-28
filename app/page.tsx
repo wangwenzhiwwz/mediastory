@@ -589,7 +589,7 @@ function AppleSelect({
     const rect = el.getBoundingClientRect();
     const minW = Math.max(
       rect.width,
-      onDeleteOption ? 186 : allowCustom ? 168 : variant === "cell" ? 132 : variant === "compact" ? 116 : rect.width,
+      onDeleteOption ? 148 : allowCustom ? 132 : variant === "cell" ? 112 : variant === "compact" ? 104 : rect.width,
     );
     const estH = Math.min(440, Math.max(1, visibleOptions.length) * 34 + (allowCustom ? 56 : 12) + (onResetOptions ? 28 : 0));
     const openAbove = rect.bottom + estH + 10 > window.innerHeight && rect.top > estH + 10;
@@ -697,7 +697,6 @@ function AppleSelect({
         }}
       >
         <span className="apple-select-value">
-          {!isEmpty && activeTone && <i className={`shot-size-dot is-${activeTone}`} aria-hidden="true" />}
           {selectedOption?.label || value || placeholder}
         </span>
         <CaretDown className="apple-select-caret" size={12} weight="bold" />
@@ -730,6 +729,7 @@ function AppleSelect({
               top: menuPos.top !== undefined ? `${menuPos.top}px` : undefined,
               bottom: menuPos.bottom !== undefined ? `${menuPos.bottom}px` : undefined,
               minWidth: `${menuPos.minWidth}px`,
+              width: allowCustom ? `${menuPos.minWidth}px` : undefined,
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -757,7 +757,6 @@ function AppleSelect({
                       {isSelected && <Check size={12} weight="bold" />}
                     </span>
                     <span className="apple-select-opt-label">
-                      {opt.tone && <i className={`shot-size-dot is-${opt.tone}`} aria-hidden="true" />}
                       {opt.label}
                     </span>
                     {showShortcuts && idx < 9 && (
@@ -8344,7 +8343,7 @@ export default function Home() {
                             allowClear
                             allowCustom
                             showShortcuts
-                            customPlaceholder="自定义景别…"
+                            customPlaceholder="自定义…"
                             toneClass={getShotSizeTone(shot.shotSize)}
                             value={shot.shotSize}
                             placeholder="选择景别"
@@ -8362,7 +8361,7 @@ export default function Home() {
                             variant="cell"
                             allowClear
                             allowCustom
-                            customPlaceholder="新增或输入运镜…"
+                            customPlaceholder="新增运镜…"
                             toneClass={getMovementTone(mvVal)}
                             value={mvVal}
                             placeholder="选择运镜"
@@ -8552,7 +8551,7 @@ export default function Home() {
               e.preventDefault();
               endShotDrag();
             }}
-          ><img src={thumbSrc(imageFor(shot), 480)} alt="" loading="lazy" decoding="async" draggable={false} /><div className="story-tags" onClick={(e) => e.stopPropagation()}><AppleSelect variant="compact" allowClear allowCustom showShortcuts customPlaceholder="自定义景别…" toneClass={getShotSizeTone(shot.shotSize)} value={shot.shotSize} placeholder="景别" options={buildShotSizeOptions(shot.shotSize)} onChange={(val) => updateShot(shot.id, { shotSize: val })} /><span>{shot.duration || 0}s</span></div><h3>{shot.description || "暂无内容"}</h3><footer><span>镜头 {shot.no}</span><button type="button" draggable={false} title="编辑镜头" onClick={(e) => { e.stopPropagation(); setEditingShot(shot.id); }}><PencilSimple /></button></footer></article>)}</div>
+          ><img src={thumbSrc(imageFor(shot), 480)} alt="" loading="lazy" decoding="async" draggable={false} /><div className="story-tags" onClick={(e) => e.stopPropagation()}><AppleSelect variant="compact" allowClear allowCustom showShortcuts customPlaceholder="自定义…" toneClass={getShotSizeTone(shot.shotSize)} value={shot.shotSize} placeholder="景别" options={buildShotSizeOptions(shot.shotSize)} onChange={(val) => updateShot(shot.id, { shotSize: val })} /><span>{shot.duration || 0}s</span></div><h3>{shot.description || "暂无内容"}</h3><footer><span>镜头 {shot.no}</span><button type="button" draggable={false} title="编辑镜头" onClick={(e) => { e.stopPropagation(); setEditingShot(shot.id); }}><PencilSimple /></button></footer></article>)}</div>
         </section>
       )}
 
@@ -9486,7 +9485,6 @@ export default function Home() {
                     onClick={() => updateShot(shot.id, { shotSize: isSelected ? "" : opt.value })}
                     title={isSelected ? "再次点击清空景别" : `设为 ${opt.label}`}
                   >
-                    <i className={`shot-size-dot is-${opt.tone || "custom"}`} aria-hidden="true" />
                     {opt.label}
                   </button>
                 );
@@ -9570,7 +9568,6 @@ export default function Home() {
                   onClick={() => setShotMovement(shot.id, isSelected ? "" : opt.value, "movement", false)}
                   title={isSelected ? "再次点击清空运镜" : `设为 ${opt.label}`}
                 >
-                  <i className={`shot-size-dot is-${opt.tone || "custom"}`} aria-hidden="true" />
                   {opt.label}
                 </button>
               );
@@ -10295,7 +10292,6 @@ export default function Home() {
                         className={`shot-size-chip is-${tone} ${isSelected ? "active" : ""}`}
                         onClick={() => setBatchFillShotSize(isSelected ? "" : s)}
                       >
-                        <i className={`shot-size-dot is-${tone}`} aria-hidden="true" />
                         {s}
                       </button>
                     );
@@ -10329,7 +10325,6 @@ export default function Home() {
                         className={`shot-size-chip is-${tone} ${isSelected ? "active" : ""}`}
                         onClick={() => setBatchFillMovement(isSelected ? "" : m)}
                       >
-                        <i className={`shot-size-dot is-${tone}`} aria-hidden="true" />
                         {m}
                       </button>
                     );

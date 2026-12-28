@@ -4761,11 +4761,11 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   width: 100%;
   border: 0;
   background: transparent;
-  padding: 6px 10px 6px 8px;
-  border-radius: 8px;
+  padding: 5px 8px 5px 6px;
+  border-radius: 7px;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   font-size: 12.5px;
   font-weight: 500;
   color: #1e293b;
@@ -11185,19 +11185,20 @@ button.save-indicator.is-error:hover {
 .apple-select-custom-form {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   margin-top: 4px;
-  padding: 6px 6px 2px;
+  padding: 5px 2px 1px;
   border-top: 1px solid #f1f5f9;
 }
 .apple-select-custom-form input {
+  width: 0;
   flex: 1;
   min-width: 0;
-  height: 28px;
+  height: 26px;
   border: 1px solid #e2e8f0;
   border-radius: 6px;
-  padding: 0 8px;
-  font-size: 12px;
+  padding: 0 7px;
+  font-size: 11.5px;
   background: #f8fafc;
   color: #0f172a;
   outline: none;
@@ -11207,13 +11208,13 @@ button.save-indicator.is-error:hover {
   background: #ffffff;
 }
 .apple-select-custom-form button {
-  height: 28px;
-  padding: 0 9px;
+  height: 26px;
+  padding: 0 7px;
   border: 0;
   border-radius: 6px;
   background: #ffbe18;
   color: #111827;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
