@@ -2813,6 +2813,13 @@ export default function Home() {
     items?: Array<{ projectName: string; shots: Shot[]; columnSettings: ColumnSetting[] }>;
   } | null>(null);
   const [isImporting, setIsImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState<{
+    stage: "uploading" | "parsing" | "saving" | "done" | "error";
+    percent: number;
+    fileLabel: string;
+    sizeLabel: string;
+    detail: string;
+  } | null>(null);
   const excelInputRef = useRef<HTMLInputElement>(null);
   const projectExcelInputRef = useRef<HTMLInputElement>(null);
   const [activeColMenu, setActiveColMenu] = useState<string | null>(null);
@@ -4498,29 +4505,87 @@ export default function Home() {
 
   async function handleFileImport(filesInput: FileList | File[] | File, target: "new" | "current") {
     const fileList = filesInput instanceof File ? [filesInput] : Array.from(filesInput || []);
-    if (!fileList.length) return;
+    if (!fileList.length || isImporting) return;
+
+    const totalBytes = fileList.reduce((acc, f) => acc + f.size, 0);
+    const sizeLabel = totalBytes >= 1024 * 1024
+      ? `${(totalBytes / (1024 * 1024)).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(totalBytes / 1024))} KB`;
+    const fileLabel = fileList.length > 1
+      ? `${fileList[0].name} 等 ${fileList.length} 个文件`
+      : fileList[0].name;
 
     setIsImporting(true);
-    setToast(fileList.length > 1 ? `正在批量解析 ${fileList.length} 个分镜表格…` : "正在解析分镜表格…");
+    setImportProgress({
+      stage: "uploading",
+      percent: 4,
+      fileLabel,
+      sizeLabel,
+      detail: "正在上传表格文件…",
+    });
+
     try {
       const formData = new FormData();
       fileList.forEach((f) => formData.append("files", f));
-      const res = await fetch("/api/import", {
-        method: "POST",
-        headers: { "x-access-key": accessKey },
-        body: formData,
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "导入分镜表格失败");
-      }
-      const data = await res.json() as {
+
+      const data = await new Promise<{
         success: boolean;
         projectName: string;
         shots: Shot[];
         columnSettings: ColumnSetting[];
         items?: Array<{ projectName: string; shots: Shot[]; columnSettings: ColumnSetting[] }>;
-      };
+      }>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/api/import", true);
+        xhr.setRequestHeader("x-access-key", accessKey);
+        xhr.upload.onprogress = (evt) => {
+          if (evt.lengthComputable && evt.total > 0) {
+            const pct = Math.min(99, Math.max(5, Math.round((evt.loaded / evt.total) * 100)));
+            if (pct >= 99) {
+              setImportProgress({
+                stage: "parsing",
+                percent: 100,
+                fileLabel,
+                sizeLabel,
+                detail: "上传完成，正在解析表格与内嵌图片…",
+              });
+            } else {
+              setImportProgress({
+                stage: "uploading",
+                percent: pct,
+                fileLabel,
+                sizeLabel,
+                detail: `正在上传文件 (${pct}%)…`,
+              });
+            }
+          }
+        };
+        xhr.upload.onload = () => {
+          setImportProgress({
+            stage: "parsing",
+            percent: 100,
+            fileLabel,
+            sizeLabel,
+            detail: "正在解析表格与内嵌图片…",
+          });
+        };
+        xhr.onerror = () => reject(new Error("网络错误，上传分镜表格失败"));
+        xhr.onload = () => {
+          let payload: any = {};
+          try {
+            payload = JSON.parse(xhr.responseText || "{}");
+          } catch {
+            // ignore JSON parse error
+          }
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve(payload);
+          } else {
+            reject(new Error(payload?.error || "导入分镜表格失败"));
+          }
+        };
+        xhr.send(formData);
+      });
+
       const items = data.items?.length
         ? data.items.filter((it) => it.shots && it.shots.length > 0)
         : data.shots?.length
@@ -4531,7 +4596,21 @@ export default function Home() {
         throw new Error("表格中未找到分镜镜头数据");
       }
 
+      const importedShotsAll = items.flatMap((it) => it.shots);
+      const importedTotalDur = Math.round(
+        importedShotsAll.reduce((sum, s) => sum + (Number(s.duration) || 0), 0) * 10
+      ) / 10;
+      const durHint = importedTotalDur > 0 ? ` · 总时长 ${importedTotalDur}秒` : "";
+
       if (target === "new" || !project || project.shots.length === 0) {
+        setImportProgress({
+          stage: "saving",
+          percent: 100,
+          fileLabel,
+          sizeLabel,
+          detail: `正在保存 ${importedShotsAll.length} 个镜头到项目…`,
+        });
+
         const now = Date.now();
         const createdProjects: Project[] = items.map((item, idx) => ({
           id: uid("project"),
@@ -4553,27 +4632,38 @@ export default function Home() {
         setEditingShot(null);
         setNoticeDraft(null);
         setSelectedExportScenes(null);
+
+        setImportProgress({
+          stage: "done",
+          percent: 100,
+          fileLabel,
+          sizeLabel,
+          detail: `已导入 ${importedShotsAll.length} 个镜头${durHint}`,
+        });
+        window.setTimeout(() => setImportProgress(null), 1100);
+
         if (createdProjects.length === 1) {
           setColumnSettings(firstProj.columnSettings || defaultColumns);
           setScreen("project");
           setTab("分镜制作");
           syncRouteState("project", firstProj.id, "分镜制作", "push");
-          setToast(`已成功导入项目 “${firstProj.name}”（共 ${firstProj.shots.length} 个镜头）`);
+          setToast(`已成功导入项目 “${firstProj.name}”（共 ${firstProj.shots.length} 个镜头${durHint}）`);
         } else {
-          const totalShots = createdProjects.reduce((sum, p) => sum + p.shots.length, 0);
           setScreen("projects");
           syncRouteState("projects", undefined, undefined, "push");
-          setToast(`已成功批量导入 ${createdProjects.length} 个分镜项目（共 ${totalShots} 个镜头）`);
+          setToast(`已成功批量导入 ${createdProjects.length} 个分镜项目（共 ${importedShotsAll.length} 个镜头${durHint}）`);
         }
       } else {
+        setImportProgress(null);
         setImportModalData({
           projectName: items.length > 1 ? `${items.length} 个分镜表` : items[0].projectName,
-          shots: items.flatMap((it) => it.shots),
+          shots: importedShotsAll,
           columnSettings: items[0].columnSettings,
           items,
         });
       }
     } catch (err: any) {
+      setImportProgress(null);
       setConfirmDialog({
         title: "导入失败",
         message: err?.message || "导入分镜表格失败",
@@ -10641,6 +10731,39 @@ export default function Home() {
               </button>
             </div>
           </section>
+        </div>
+      )}
+      {importProgress && (
+        <div className="import-progress-overlay" role="status" aria-live="polite">
+          <div className={`import-progress-card is-${importProgress.stage}`}>
+            <div className="import-progress-head">
+              <div className="import-progress-icon">
+                {importProgress.stage === "done" ? (
+                  <Check size={18} weight="bold" />
+                ) : (
+                  <span className="import-progress-spinner" aria-hidden="true" />
+                )}
+              </div>
+              <div className="import-progress-meta">
+                <strong>
+                  {importProgress.stage === "done" ? "导入完成" : "正在导入分镜表格"}
+                </strong>
+                <span>
+                  {importProgress.fileLabel} · {importProgress.sizeLabel}
+                </span>
+              </div>
+              {importProgress.stage === "uploading" && (
+                <em className="import-progress-pct">{importProgress.percent}%</em>
+              )}
+            </div>
+            <div className="import-progress-track">
+              <div
+                className={`import-progress-fill ${importProgress.stage === "parsing" || importProgress.stage === "saving" ? "is-indeterminate" : ""}`}
+                style={{ width: `${importProgress.stage === "uploading" ? importProgress.percent : 100}%` }}
+              />
+            </div>
+            <p className="import-progress-detail">{importProgress.detail}</p>
+          </div>
         </div>
       )}
       <input

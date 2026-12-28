@@ -101,26 +101,104 @@ function decodeText(buffer: Buffer): string {
   }
 }
 
-function cellToText(val: any): string {
+function cellToText(val: any, numFmt?: string): string {
   if (val === null || val === undefined) return "";
   if (typeof val === "string") return val.trim();
-  if (typeof val === "number" || typeof val === "boolean") return String(val).trim();
-  if (val instanceof Date) return val.toISOString().slice(0, 10);
+  if (typeof val === "number") {
+    if (!Number.isFinite(val)) return "";
+    // Excel time-only serial fraction (e.g. 0.0000347 formatted as hh:mm:ss or [ss])
+    if (val > 0 && val < 1 && numFmt && /(:|s|ss|mm)/i.test(numFmt) && !/[ymd]/i.test(numFmt)) {
+      const secs = Math.round(val * 86400 * 10) / 10;
+      return `${secs}`;
+    }
+    return String(val).trim();
+  }
+  if (typeof val === "boolean") return String(val).trim();
+  if (val instanceof Date) {
+    // ExcelJS represents time-only cells as Date in year 1899/1900
+    if (val.getUTCFullYear() <= 1900) {
+      const hh = val.getUTCHours();
+      const mm = val.getUTCMinutes();
+      const ss = val.getUTCSeconds();
+      const ms = val.getUTCMilliseconds();
+      const totalSecs = Math.round((hh * 3600 + mm * 60 + ss + ms / 1000) * 10) / 10;
+      return totalSecs > 0 ? String(totalSecs) : "";
+    }
+    return val.toISOString().slice(0, 10);
+  }
   if (typeof val === "object") {
     if (Array.isArray(val.richText)) {
       return val.richText.map((item: any) => item?.text || "").join("").trim();
     }
     if (val.result !== undefined) {
-      return cellToText(val.result);
+      return cellToText(val.result, numFmt);
     }
     if (val.text !== undefined) {
-      return cellToText(val.text);
+      return cellToText(val.text, numFmt);
     }
     if (val.hyperlink !== undefined) {
-      return cellToText(val.hyperlink);
+      return cellToText(val.hyperlink, numFmt);
     }
   }
   return String(val || "").trim();
+}
+
+function parseDurationSeconds(raw: string): number {
+  if (!raw) return 0;
+  // Normalize full-width characters to ASCII
+  const s = raw
+    .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/：/g, ":")
+    .replace(/．/g, ".")
+    .replace(/[′’]/g, "'")
+    .replace(/[″”]/g, '"')
+    .replace(/[～〜—–－]/g, "-")
+    .trim();
+  if (!s) return 0;
+
+  // HH:MM:SS(.ms) or MM:SS(.ms)
+  const clockMatch = s.match(/^(\d{1,2}):(\d{1,2})(?::(\d{1,2}(?:\.\d+)?))?$/);
+  if (clockMatch) {
+    if (clockMatch[3] !== undefined) {
+      const total = Number(clockMatch[1]) * 3600 + Number(clockMatch[2]) * 60 + Number(clockMatch[3]);
+      return Number.isFinite(total) ? Math.round(total * 10) / 10 : 0;
+    }
+    const total = Number(clockMatch[1]) * 60 + Number(clockMatch[2]);
+    return Number.isFinite(total) ? Math.round(total * 10) / 10 : 0;
+  }
+
+  // Milliseconds (e.g. 1500ms / 1500毫秒)
+  const msMatch = s.match(/(\d+(?:\.\d+)?)\s*(ms|毫秒)/i);
+  if (msMatch) {
+    const val = parseFloat(msMatch[1]) / 1000;
+    return Number.isFinite(val) ? Math.round(val * 10) / 10 : 0;
+  }
+
+  // Minutes + optional seconds (e.g. 1分30秒 / 1.5min)
+  const minSecMatch = s.match(/(\d+(?:\.\d+)?)\s*(?:分|分钟|min)\s*(?:(\d+(?:\.\d+)?)\s*(?:秒|s|sec)?)?/i);
+  if (minSecMatch) {
+    const mins = parseFloat(minSecMatch[1]) || 0;
+    const secs = parseFloat(minSecMatch[2]) || 0;
+    return Math.round((mins * 60 + secs) * 10) / 10;
+  }
+
+  // Range like 2-3秒 / 2~3s / 2至3秒 / 2到3秒 -> midpoint rounded to 0.1s
+  const rangeMatch = s.match(/(\d+(?:\.\d+)?)\s*(?:-|至|到|~)\s*(\d+(?:\.\d+)?)/);
+  if (rangeMatch) {
+    const a = parseFloat(rangeMatch[1]);
+    const b = parseFloat(rangeMatch[2]);
+    if (Number.isFinite(a) && Number.isFinite(b) && a >= 0 && b >= 0) {
+      return Math.round(((a + b) / 2) * 10) / 10;
+    }
+  }
+
+  // First numeric token (handles "约2.5秒", "3s", "2.0", "2\"", "3秒钟", "2秒/镜")
+  const numMatch = s.match(/(\d+(?:\.\d+)?)/);
+  if (numMatch) {
+    const num = parseFloat(numMatch[1]);
+    return Number.isFinite(num) && num >= 0 ? Math.round(num * 10) / 10 : 0;
+  }
+  return 0;
 }
 
 function getWorkbookImage(wb: ExcelJS.Workbook, imageId: string | number) {
@@ -153,7 +231,7 @@ function extractSheetRowsAndImages(wb: ExcelJS.Workbook, sheet: ExcelJS.Workshee
     const colCount = Math.max(sheet.columnCount || 0, Array.isArray(row.values) ? row.values.length : 0);
     for (let c = 1; c <= colCount; c++) {
       const cell = row.getCell(c);
-      rowArr.push(cellToText(cell.value));
+      rowArr.push(cellToText(cell.value, cell.numFmt));
     }
     rawRows.push(rowArr);
   });
@@ -209,7 +287,8 @@ function processRawRows(rawRows: string[][], rowImages: Map<number, string>, fil
   let headerRowIndex = -1;
   let maxScore = 0;
   const standardKeywords = [
-    "镜号", "序号", "镜头", "画面", "景别", "时长", "内容", "描述", "备注", "卖点", "道具", "场景", "台词", "运镜",
+    "镜号", "序号", "镜头", "画面", "景别", "时长", "时间", "秒数", "内容", "描述", "备注", "卖点", "道具", "场景", "台词", "运镜",
+    "shot", "image", "size", "duration", "time", "sec", "description", "content", "movement", "note", "scene", "no",
   ];
 
   for (let r = 0; r < Math.min(rawRows.length, 12); r++) {
@@ -217,7 +296,8 @@ function processRawRows(rawRows: string[][], rowImages: Map<number, string>, fil
     let score = 0;
     for (const cell of row) {
       if (!cell || typeof cell !== "string") continue;
-      if (standardKeywords.some((kw) => cell.includes(kw))) {
+      const lower = cell.toLowerCase();
+      if (standardKeywords.some((kw) => lower.includes(kw))) {
         score++;
       }
     }
@@ -248,45 +328,52 @@ function processRawRows(rawRows: string[][], rowImages: Map<number, string>, fil
   const colMappings: Array<{ colIdx: number; field: string; customLabel?: string }> = [];
   const columnSettings: ColumnSetting[] = [];
 
+  const hasDurationMapped = () => colMappings.some((m) => m.field === "duration");
+
   headerRow.forEach((colName, colIdx) => {
     const name = colName.trim();
     if (!name) return;
+    // Strip internal spaces, newlines, NBSP, zero-width chars so "时长\n(秒)" / "时长 (s)" match cleanly
+    const compact = name.replace(/[\s\u00A0\u200B]+/g, "");
 
-    if (/^(镜号|序号|no|镜头号|镜头)$/i.test(name)) {
+    if (/^(镜号|序号|no\.?|镜头号|镜头|编号|#)$/i.test(compact)) {
       colMappings.push({ colIdx, field: "no" });
-    } else if (/^(画面|分镜|分镜图|图片|参考图|缩略图|shot|image)$/i.test(name)) {
+    } else if (/^(画面|分镜|分镜图|图片|参考图|缩略图|示意图|画面预览|shot|image|img|frame)$/i.test(compact)) {
       colMappings.push({ colIdx, field: "image" });
-      columnSettings.push({ key: "image", label: name, width: 240, visible: true });
-    } else if (/^(景别|镜头景别|size|shot\s*size)$/i.test(name)) {
+      columnSettings.push({ key: "image", label: "画面", width: 240, visible: true });
+    } else if (/^(景别|镜头景别|size|shotsize)$/i.test(compact)) {
       colMappings.push({ colIdx, field: "shotSize" });
-      columnSettings.push({ key: "shotSize", label: name, width: 96, visible: true });
-    } else if (/^(运镜|镜头运动|拍摄方式|movement|camera\s*movement)$/i.test(name)) {
+      columnSettings.push({ key: "shotSize", label: name.replace(/\s+/g, " "), width: 96, visible: true });
+    } else if (/^(运镜|镜头运动|运镜方式|拍摄方式|摄影机运动|movement|cameramovement)$/i.test(compact)) {
       colMappings.push({ colIdx, field: "movement" });
-      columnSettings.push({ key: "movement", label: name, width: 112, visible: true });
-    } else if (/^(时长|时长[（(]秒[）)]|秒数|时间|duration)$/i.test(name)) {
+      columnSettings.push({ key: "movement", label: name.replace(/\s+/g, " "), width: 112, visible: true });
+    } else if (
+      /^(时长|镜头时长|预估时长|预计时长|画面时长|片段时长|单镜时长|建议时长|时间|秒数|秒|长度|duration|time|length|sec|seconds?)([:：/_-]?[（(]?(秒|秒钟|s|sec|seconds?)[)）]?)?$/i.test(compact) ||
+      (!hasDurationMapped() && /(时长|duration)/i.test(compact) && !/(总时长|累计|total)/i.test(compact))
+    ) {
       colMappings.push({ colIdx, field: "duration" });
       columnSettings.push({ key: "duration", label: "时长 (秒)", width: 112, visible: true });
-    } else if (/^(内容|分镜内容|画面描述|镜头描述|描述|画面内容|剧本|content|description)$/i.test(name)) {
+    } else if (/^(内容|分镜内容|画面描述|镜头描述|画面内容|拍摄内容|描述|剧本|脚本|content|description|action)$/i.test(compact)) {
       colMappings.push({ colIdx, field: "description" });
-      columnSettings.push({ key: "content", label: name, width: 320, visible: true });
-    } else if (/^(备注|说明|提示|后期|特效|note)$/i.test(name)) {
+      columnSettings.push({ key: "content", label: name.replace(/\s+/g, " "), width: 320, visible: true });
+    } else if (/^(备注|说明|提示|后期|特效|后期备注|note|notes|remark)$/i.test(compact)) {
       colMappings.push({ colIdx, field: "note" });
-      columnSettings.push({ key: "note", label: name, width: 190, visible: true });
-    } else if (/^(卖点|产品卖点|核心卖点|特点|selling\s*point)$/i.test(name)) {
+      columnSettings.push({ key: "note", label: name.replace(/\s+/g, " "), width: 190, visible: true });
+    } else if (/^(卖点|产品卖点|核心卖点|特点|sellingpoint)$/i.test(compact)) {
       colMappings.push({ colIdx, field: "sellingPoint" });
-      columnSettings.push({ key: "sellingPoint", label: name, width: 150, visible: true });
-    } else if (/^(道具|服装道具|服化道|props)$/i.test(name)) {
+      columnSettings.push({ key: "sellingPoint", label: name.replace(/\s+/g, " "), width: 150, visible: true });
+    } else if (/^(道具|服装道具|服化道|props)$/i.test(compact)) {
       colMappings.push({ colIdx, field: "props" });
-      columnSettings.push({ key: "props", label: name, width: 140, visible: true });
-    } else if (/^(场景|场次|拍摄场景|scene)$/i.test(name)) {
+      columnSettings.push({ key: "props", label: name.replace(/\s+/g, " "), width: 140, visible: true });
+    } else if (/^(场景|场次|拍摄场景|scene)$/i.test(compact)) {
       colMappings.push({ colIdx, field: "scene" });
-      columnSettings.push({ key: "scene", label: name, width: 140, visible: true });
-    } else if (/^(台词|对白|旁白|声音|音效|dialogue|audio|sound)$/i.test(name)) {
+      columnSettings.push({ key: "scene", label: name.replace(/\s+/g, " "), width: 140, visible: true });
+    } else if (/^(台词|对白|旁白|声音|音效|解说|口播|dialogue|audio|sound|vo)$/i.test(compact)) {
       colMappings.push({ colIdx, field: "dialogue" });
     } else {
       const customKey = `custom_${colIdx}`;
-      colMappings.push({ colIdx, field: customKey, customLabel: name });
-      columnSettings.push({ key: customKey, label: name, width: 140, visible: true, custom: true });
+      colMappings.push({ colIdx, field: customKey, customLabel: name.replace(/\s+/g, " ") });
+      columnSettings.push({ key: customKey, label: name.replace(/\s+/g, " "), width: 140, visible: true, custom: true });
     }
   });
 
@@ -336,8 +423,7 @@ function processRawRows(rawRows: string[][], rowImages: Map<number, string>, fil
         const parsed = parseInt(val, 10);
         if (!isNaN(parsed)) shot.no = parsed;
       } else if (field === "duration") {
-        const num = parseFloat(val.replace(/[^\d.]/g, ""));
-        shot.duration = isNaN(num) ? 0 : num;
+        shot.duration = parseDurationSeconds(val);
       } else if (field === "description") {
         shot.description = val;
       } else if (field === "shotSize") {

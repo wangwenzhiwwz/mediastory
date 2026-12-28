@@ -15038,3 +15038,146 @@ button.save-indicator.is-error:hover {
     color: #d4d4d8 !important;
   }
 }
+
+/* =========================================================================
+   Import Progress Overlay (Real Upload % + Indeterminate Parsing Shimmer)
+   ========================================================================= */
+.import-progress-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2600;
+  background: rgba(15, 23, 42, 0.28);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.import-progress-card {
+  width: min(400px, 100%);
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 20px 22px 18px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16);
+}
+.import-progress-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.import-progress-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #fef3c7;
+  color: #b45309;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.import-progress-card.is-done .import-progress-icon {
+  background: #dcfce7;
+  color: #15803d;
+}
+.import-progress-spinner {
+  width: 17px;
+  height: 17px;
+  border: 2.2px solid rgba(180, 83, 9, 0.22);
+  border-top-color: #d97706;
+  border-radius: 50%;
+  animation: importSpin 0.72s linear infinite;
+}
+@keyframes importSpin {
+  to { transform: rotate(360deg); }
+}
+.import-progress-meta {
+  min-width: 0;
+  flex: 1;
+}
+.import-progress-meta strong {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #18181b;
+  margin-bottom: 2px;
+}
+.import-progress-meta span {
+  display: block;
+  font-size: 12px;
+  color: #71717a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.import-progress-pct {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 700;
+  color: #18181b;
+  font-variant-numeric: tabular-nums;
+}
+.import-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  overflow: hidden;
+}
+.import-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #ffbe18;
+  transition: width 0.2s ease;
+}
+.import-progress-card.is-done .import-progress-fill {
+  background: #10b981;
+}
+.import-progress-fill.is-indeterminate {
+  width: 100% !important;
+  background: linear-gradient(90deg, #ffbe18 0%, #fde68a 45%, #ffbe18 90%);
+  background-size: 200% 100%;
+  animation: importShimmer 1.15s linear infinite;
+}
+@keyframes importShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+.import-progress-detail {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: #52525b;
+}
+@media (prefers-color-scheme: dark) {
+  .import-progress-overlay {
+    background: rgba(0, 0, 0, 0.65);
+  }
+  .import-progress-card {
+    background: #111114;
+    border-color: #27272a;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+  }
+  .import-progress-icon {
+    background: rgba(255, 190, 24, 0.16);
+    color: #ffbe18;
+  }
+  .import-progress-card.is-done .import-progress-icon {
+    background: rgba(16, 185, 129, 0.18);
+    color: #34d399;
+  }
+  .import-progress-spinner {
+    border-color: rgba(255, 190, 24, 0.25);
+    border-top-color: #ffbe18;
+  }
+  .import-progress-meta strong,
+  .import-progress-pct {
+    color: #f4f4f5;
+  }
+  .import-progress-meta span,
+  .import-progress-detail {
+    color: #a1a1aa;
+  }
+  .import-progress-track {
+    background: #222226;
+  }
+}
