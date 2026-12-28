@@ -4535,41 +4535,59 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 }
 .apple-select-wrap.has-clear .apple-select-trigger.is-field,
 .apple-select-wrap.has-clear .apple-select-trigger.is-compact {
-  padding-right: 30px;
+  padding-right: 28px;
 }
 .apple-select-clear {
   position: absolute;
-  right: 24px;
+  right: 8px;
   top: 50%;
   transform: translateY(-50%);
   width: 16px !important;
   height: 16px !important;
   border: 0 !important;
   border-radius: 50% !important;
-  background: rgba(148, 163, 184, 0.22);
+  background: rgba(148, 163, 184, 0.24);
   color: #475569;
   display: inline-grid;
   place-items: center;
   padding: 0 !important;
   cursor: pointer;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease;
-  z-index: 2;
+  z-index: 3;
 }
 .apple-select-wrap:hover .apple-select-clear,
 .apple-select-wrap:focus-within .apple-select-clear {
   opacity: 1;
+  pointer-events: auto;
+}
+/* Cleanly swap caret out when clear button appears so they NEVER overlap */
+.apple-select-wrap.has-clear:hover .apple-select-caret,
+.apple-select-wrap.has-clear:focus-within .apple-select-caret,
+.apple-select-wrap.has-clear .apple-select-trigger.is-open .apple-select-caret {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+.apple-select-wrap.has-clear .apple-select-trigger.is-open ~ .apple-select-clear {
+  opacity: 1 !important;
+  pointer-events: auto !important;
 }
 .apple-select-clear:hover {
-  background: rgba(15, 23, 42, 0.16);
+  background: rgba(15, 23, 42, 0.18);
   color: #0f172a;
 }
 .apple-select-clear svg {
-  width: 10px !important;
-  height: 10px !important;
+  width: 9px !important;
+  height: 9px !important;
 }
 .apple-select-wrap.is-cell .apple-select-clear {
-  right: 22px;
+  right: 6px;
+}
+.apple-select-wrap.is-compact .apple-select-clear {
+  right: 5px;
+  width: 14px !important;
+  height: 14px !important;
 }
 .apple-select-empty {
   padding: 10px 12px;
@@ -4594,21 +4612,32 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 }
 .apple-select-trigger.is-cell {
   min-height: 36px;
-  padding: 0 10px;
+  padding: 0 22px;
   justify-content: center;
   position: relative;
 }
 .apple-select-trigger.is-cell .apple-select-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .apple-select-trigger.is-cell .apple-select-caret {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
   opacity: 0;
   color: #64748b;
   flex-shrink: 0;
+  pointer-events: none;
   transition: opacity 0.15s ease, transform 0.18s ease;
+}
+.apple-select-trigger.is-cell.is-open .apple-select-caret {
+  transform: translateY(-50%) rotate(180deg);
 }
 .apple-select-trigger.is-cell:hover,
 .apple-select-trigger.is-cell.is-open {
