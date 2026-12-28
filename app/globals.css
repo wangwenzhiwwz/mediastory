@@ -14561,19 +14561,81 @@ button.save-indicator.is-error:hover {
 .shot-row > *:last-child {
   border-right: 0 !important;
 }
-/* Quiet flat text for 景别 & 运镜 at rest; subtle hover pill for editing */
+/* Full-cell Notion/Excel-style editing highlight (zero nested inner boxes!) */
+.shot-row > div:not(.drag-col-cell):not(.shot-no-cell):not(.row-actions):not(.image-col-cell):hover {
+  box-shadow: inset 0 0 0 1px #e2e8f0;
+  background: rgba(255, 255, 255, 0.72);
+  z-index: 2;
+}
+.shot-row > div:not(.drag-col-cell):not(.shot-no-cell):not(.row-actions):not(.image-col-cell):focus-within,
+.shot-row > div.shot-size-cell:has(.apple-select-trigger.is-open),
+.shot-row > div.movement-cell:has(.apple-select-trigger.is-open) {
+  box-shadow: inset 0 0 0 1.5px #ffbe18 !important;
+  background: #ffffff !important;
+  z-index: 4;
+}
+.shot-table .shot-row textarea {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  max-height: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  padding: 12px 10px !important;
+}
+.shot-table .shot-row textarea:hover,
+.shot-table .shot-row textarea:focus,
+.shot-table .shot-row input:not([type="checkbox"]):not([type="radio"]):hover,
+.shot-table .shot-row input:not([type="checkbox"]):not([type="radio"]):focus {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+.shot-table .shot-row .cell-input {
+  width: 100% !important;
+  height: 100% !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  padding: 0 8px !important;
+}
+.shot-table .shot-row .duration-cell-wrap {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+}
+.shot-table .shot-row .duration-cell-wrap .duration-input {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+/* Full-bleed flat AppleSelect inside 景别 & 运镜 cells (borderless inner trigger!) */
+.shot-size-cell .apple-select-wrap.is-cell,
+.movement-cell .apple-select-wrap.is-cell {
+  width: 100%;
+  height: 100%;
+  padding: 0 !important;
+}
 .shot-size-cell .apple-select-trigger.is-cell,
 .movement-cell .apple-select-trigger.is-cell {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  border: 0 !important;
+  border-radius: 0 !important;
   background: transparent !important;
-  border-color: transparent !important;
-  color: #27272a !important;
   box-shadow: none !important;
-}
-.shot-size-cell .apple-select-trigger.is-cell:not(.is-placeholder) .apple-select-value,
-.movement-cell .apple-select-trigger.is-cell:not(.is-placeholder) .apple-select-value {
-  font-weight: 500 !important;
-  font-size: 12.5px !important;
-  color: #27272a !important;
+  outline: none !important;
 }
 .shot-size-cell .apple-select-wrap.is-cell:hover .apple-select-trigger.is-cell,
 .shot-size-cell .apple-select-wrap.is-cell:focus-within .apple-select-trigger.is-cell,
@@ -14581,14 +14643,10 @@ button.save-indicator.is-error:hover {
 .movement-cell .apple-select-wrap.is-cell:hover .apple-select-trigger.is-cell,
 .movement-cell .apple-select-wrap.is-cell:focus-within .apple-select-trigger.is-cell,
 .movement-cell .apple-select-trigger.is-cell.is-open {
-  background: #ffffff !important;
-  border-color: #e2e8f0 !important;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
-}
-.shot-size-cell .apple-select-trigger.is-cell.is-open,
-.movement-cell .apple-select-trigger.is-cell.is-open {
-  border-color: #f59e0b !important;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.16) !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
 /* Soft subtle thumbnail corners with zero heavy box */
 .row-image {
@@ -14640,20 +14698,25 @@ button.save-indicator.is-error:hover {
   .movement-cell .apple-select-trigger.is-cell:not(.is-placeholder) .apple-select-value {
     color: #e4e4e7 !important;
   }
+  .shot-row > div:not(.drag-col-cell):not(.shot-no-cell):not(.row-actions):not(.image-col-cell):hover {
+    box-shadow: inset 0 0 0 1px #2a2a30 !important;
+    background: #141418 !important;
+  }
+  .shot-row > div:not(.drag-col-cell):not(.shot-no-cell):not(.row-actions):not(.image-col-cell):focus-within,
+  .shot-row > div.shot-size-cell:has(.apple-select-trigger.is-open),
+  .shot-row > div.movement-cell:has(.apple-select-trigger.is-open) {
+    box-shadow: inset 0 0 0 1.5px #ffbe18 !important;
+    background: #0d0d10 !important;
+  }
   .shot-size-cell .apple-select-wrap.is-cell:hover .apple-select-trigger.is-cell,
   .shot-size-cell .apple-select-wrap.is-cell:focus-within .apple-select-trigger.is-cell,
   .shot-size-cell .apple-select-trigger.is-cell.is-open,
   .movement-cell .apple-select-wrap.is-cell:hover .apple-select-trigger.is-cell,
   .movement-cell .apple-select-wrap.is-cell:focus-within .apple-select-trigger.is-cell,
   .movement-cell .apple-select-trigger.is-cell.is-open {
-    background: #18181b !important;
-    border-color: #2e2e32 !important;
+    background: transparent !important;
+    border: 0 !important;
     box-shadow: none !important;
-  }
-  .shot-size-cell .apple-select-trigger.is-cell.is-open,
-  .movement-cell .apple-select-trigger.is-cell.is-open {
-    border-color: #f59e0b !important;
-    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2) !important;
   }
   .shot-row textarea::placeholder,
   .shot-row input::placeholder,
