@@ -6713,7 +6713,7 @@ export default function Home() {
                     onClick={() => setShowCoverModal(true)}
                     title="配置封面模板与内容"
                   >
-                    <GearSix weight="bold" /> 配置封面
+                    <GearSix size={14} weight="regular" /> 配置封面
                   </button>
                 )}
               </div>
@@ -6744,6 +6744,7 @@ export default function Home() {
             <h3>页面设置</h3>
             <div className="page-settings-grid">
               <div className="form-field-wrap">
+                <span>纸张方向</span>
                 <AppleSelect
                   variant="compact"
                   value={orientation}
@@ -6753,9 +6754,9 @@ export default function Home() {
                   ]}
                   onChange={(val) => setOrientation(val)}
                 />
-                <span>纸张方向</span>
               </div>
               <div className="form-field-wrap">
+                <span>文字大小</span>
                 <AppleSelect
                   variant="compact"
                   value={fontSizeSetting}
@@ -6766,9 +6767,9 @@ export default function Home() {
                   ]}
                   onChange={(val) => setFontSizeSetting(val as any)}
                 />
-                <span>文字大小</span>
               </div>
               <div className="form-field-wrap">
+                <span>图片大小</span>
                 <AppleSelect
                   variant="compact"
                   value={imageSizeSetting}
@@ -6779,9 +6780,9 @@ export default function Home() {
                   ]}
                   onChange={(val) => setImageSizeSetting(val)}
                 />
-                <span>图片大小</span>
               </div>
               <div className="form-field-wrap">
+                <span>最大列数</span>
                 <AppleSelect
                   variant="compact"
                   value={String(maxColumns)}
@@ -6791,11 +6792,11 @@ export default function Home() {
                   ]}
                   onChange={(val) => setMaxColumns(Number(val))}
                 />
-                <span>最大列数</span>
               </div>
             </div>
-            <div className="custom-brand-row">
-              <div className="color-swatch-control">
+            <div className="export-brand-stack">
+              <div className="export-setting-field">
+                <span>表头颜色</span>
                 <div className="color-preset-row">
                   <input type="color" value={headerColor} onChange={(e) => setHeaderColor(e.target.value)} title="自定义表头颜色" />
                   <div className="color-preset-dots">
@@ -6811,10 +6812,11 @@ export default function Home() {
                       />
                     ))}
                   </div>
+                  <code className="color-hex-badge">{headerColor.toUpperCase()}</code>
                 </div>
-                <span>表头颜色</span>
               </div>
-              <div className="logo-select-control">
+              <div className="export-setting-field">
+                <span>品牌名称 / LOGO</span>
                 <div className="logo-input-combo">
                   <input
                     type="text"
@@ -6828,8 +6830,9 @@ export default function Home() {
                     <option value="RugOne" />
                     <option value="MediaStory" />
                   </datalist>
-                  <label className="logo-upload-mini" title="上传自定义品牌 LOGO">
-                    <UploadSimple size={13} weight="bold" />
+                  <label className="logo-upload-btn" title="上传自定义品牌 LOGO">
+                    <UploadSimple size={14} weight="regular" />
+                    <span>上传</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -6850,7 +6853,6 @@ export default function Home() {
                     />
                   </label>
                 </div>
-                <span>品牌名称 / LOGO</span>
               </div>
             </div>
           </section>

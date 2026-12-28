@@ -11342,11 +11342,107 @@ button.save-indicator.is-error:hover {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
 }
 .export-sidebar-body section {
-  padding: 15px 16px;
+  padding: 14px 16px;
   border-bottom: 1px solid #eef2f6;
+}
+.export-sidebar-body .page-settings-grid {
+  gap: 10px 8px;
+  margin-bottom: 14px;
+}
+.export-sidebar-body .page-settings-grid .form-field-wrap {
+  align-items: stretch;
+  gap: 5px;
+}
+.export-sidebar-body .page-settings-grid .form-field-wrap > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  text-align: left;
+  padding-left: 2px;
+}
+.export-brand-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.export-setting-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.export-setting-field > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  padding-left: 2px;
+}
+.export-setting-field .color-preset-row {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #f8fafc;
+  gap: 8px;
+}
+.color-hex-badge {
+  margin-left: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.export-setting-field .logo-input-combo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.export-setting-field .logo-input-combo input[type="text"] {
+  width: 0;
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  border-radius: 8px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #18181b;
+}
+.export-setting-field .logo-input-combo input[type="text"]:focus {
+  border-color: #f59e0b;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.16);
+}
+.logo-upload-btn {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #3f3f46;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.logo-upload-btn:hover {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #b45309;
 }
 .export-sidebar-body h3 {
   font-size: 11.5px;
@@ -13631,6 +13727,28 @@ button.save-indicator.is-error:hover {
   }
   .color-preset-dot {
     border-color: rgba(255, 255, 255, 0.24) !important;
+  }
+  .export-sidebar-body .page-settings-grid .form-field-wrap > span,
+  .export-setting-field > span {
+    color: #8a8a8f !important;
+  }
+  .export-setting-field .color-preset-row {
+    background: #121212 !important;
+    border-color: #262626 !important;
+  }
+  .color-hex-badge {
+    color: #a1a1aa !important;
+  }
+  .export-setting-field .logo-input-combo input[type="text"],
+  .logo-upload-btn {
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #e5e5e5 !important;
+  }
+  .logo-upload-btn:hover {
+    background: rgba(245, 158, 11, 0.14) !important;
+    border-color: #f59e0b !important;
+    color: #fcd34d !important;
   }
   .export-sidebar-footer {
     background: #080808 !important;
