@@ -591,6 +591,147 @@ function BrandLogoDisplay({
   return <b className={className} style={{ fontSize: `${fontSz}px`, color: invert ? "#FFCE20" : "#0f172a", fontWeight: 800, letterSpacing: "0.02em", verticalAlign: "middle" }}>{logo || "ulefone"}</b>;
 }
 
+const BRAND_PRESETS = [
+  { value: "ulefone", img: "/brands/ulefone.png", label: "ulefone" },
+  { value: "RugOne", img: "/brands/rugone.png", label: "RugOne" },
+  { value: "MediaStory", img: "", label: "MediaStory" },
+] as const;
+
+function BrandLogoEditor({
+  name,
+  logoImage,
+  logoScale = 1,
+  layout = "card",
+  inputRef,
+  onChangeName,
+  onSelectPreset,
+  onUploadFile,
+  onChangeScale,
+  onRemoveImage,
+  onNotify,
+}: {
+  name: string;
+  logoImage?: string;
+  logoScale?: number;
+  layout?: "card" | "inline";
+  inputRef?: React.RefObject<HTMLInputElement | null>;
+  onChangeName: (val: string) => void;
+  onSelectPreset: (val: string) => void;
+  onUploadFile: (url: string) => void;
+  onChangeScale: (scale: number) => void;
+  onRemoveImage: () => void;
+  onNotify?: (msg: string) => void;
+}) {
+  const localRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = inputRef || localRef;
+
+  const handleFile = (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      onNotify?.("请选择图片文件（PNG / JPG / WebP / SVG）");
+      return;
+    }
+    if (file.size > 6_000_000) {
+      onNotify?.("LOGO 图片不能超过 6 MB");
+      return;
+    }
+    void compressImageFile(file, { maxDim: 640, quality: 0.9, preserveAlphaPng: true, bypassBytes: 40_000 })
+      .then((url) => {
+        onUploadFile(url);
+        onNotify?.("已更新自定义品牌 LOGO");
+      })
+      .catch(() => onNotify?.("LOGO 读取失败，请换一张图片重试"));
+  };
+
+  return (
+    <div className={`brand-logo-editor is-${layout}`}>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        style={{ display: "none" }}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) handleFile(f);
+        }}
+      />
+      <div className="export-brand-presets" role="group" aria-label="快捷品牌预设">
+        {BRAND_PRESETS.map((preset) => {
+          const isActive = !logoImage && (name || "").toLowerCase().trim() === preset.value.toLowerCase();
+          return (
+            <button
+              key={preset.value}
+              type="button"
+              className={`export-brand-chip ${isActive ? "active" : ""}`}
+              onClick={() => onSelectPreset(preset.value)}
+              title={`切换为 ${preset.label}`}
+            >
+              {preset.img ? <img src={preset.img} alt={preset.label} /> : <span>{preset.label}</span>}
+            </button>
+          );
+        })}
+      </div>
+      <div className="logo-input-combo">
+        <input
+          type="text"
+          placeholder="输入品牌文字…"
+          title={logoImage ? "当前优先显示图片 LOGO，移除图片后显示此文字" : "输入品牌名称"}
+          value={name}
+          onChange={(e) => onChangeName(e.target.value)}
+        />
+        <button
+          type="button"
+          className={`logo-upload-btn ${logoImage ? "has-image" : ""}`}
+          title="上传自定义品牌 LOGO 图片"
+          onClick={() => fileInputRef.current?.click()}
+        >
+          <UploadSimple size={14} weight="regular" />
+          <span>{logoImage ? "更换" : "上传"}</span>
+        </button>
+      </div>
+      {logoImage && (
+        <div className="export-custom-logo-bar">
+          <span className="cover-logo-thumb-preview" title="当前已上传 LOGO">
+            <img src={thumbSrc(logoImage, 120)} alt="LOGO" />
+          </span>
+          <label className="cover-logo-scale-control" title="调整 LOGO 大小">
+            <input
+              type="range"
+              min={0.6}
+              max={2.2}
+              step={0.05}
+              value={logoScale}
+              onChange={(e) => onChangeScale(parseFloat(e.target.value))}
+            />
+            <em>{Math.round(logoScale * 100)}%</em>
+          </label>
+          {Math.abs(logoScale - 1) > 0.01 && (
+            <button
+              type="button"
+              className="cover-brand-reset-scale"
+              onClick={() => onChangeScale(1)}
+              title="恢复默认大小"
+            >
+              <ArrowCounterClockwise size={12} />
+            </button>
+          )}
+          <button
+            type="button"
+            className="export-logo-remove-btn"
+            title="移除图片 LOGO，切回文字/预设品牌"
+            onClick={() => {
+              onRemoveImage();
+              onNotify?.("已移除图片 LOGO，已切回文字/预设品牌");
+            }}
+          >
+            <X size={12} weight="bold" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AppleSelect({
   value,
   options,
@@ -2004,96 +2145,18 @@ function CoverSettingsModal({
           </div>
           <div className="cover-toolbar-row">
             <span className="cover-toolbar-label">品牌</span>
-            <div className="cover-simple-brands">
-              <input
-                ref={brandLogoInputRef}
-                type="file"
-                accept="image/*"
-                style={{ display: "none" }}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) handleBrandLogoFile(f);
-                  e.target.value = "";
-                }}
-              />
-              <button
-                type="button"
-                className={`cover-brand-chip ${!coverData.brandLogoImage && (coverData.client || "").toLowerCase() === "ulefone" ? "selected" : ""}`}
-                onClick={() => setCoverData((p) => ({ ...p, client: "ulefone", brandLogoImage: undefined }))}
-              >
-                <img src="/brands/ulefone.png" alt="ulefone" style={{ height: 14 }} />
-              </button>
-              <button
-                type="button"
-                className={`cover-brand-chip ${!coverData.brandLogoImage && (coverData.client || "").toLowerCase() === "rugone" ? "selected" : ""}`}
-                onClick={() => setCoverData((p) => ({ ...p, client: "RugOne", brandLogoImage: undefined }))}
-              >
-                <img src="/brands/rugone.png" alt="RugOne" style={{ height: 14 }} />
-              </button>
-              <button
-                type="button"
-                className={`cover-brand-chip ${!coverData.brandLogoImage && (coverData.client || "").toLowerCase() === "mediastory" ? "selected" : ""}`}
-                onClick={() => setCoverData((p) => ({ ...p, client: "MediaStory", brandLogoImage: undefined }))}
-              >
-                MediaStory
-              </button>
-              <span className="cover-toolbar-divider" />
-              <input
-                type="text"
-                className="cover-brand-name-input"
-                placeholder="输入品牌名称…"
-                value={coverData.client || ""}
-                onChange={(e) => setCoverData((p) => ({ ...p, client: e.target.value }))}
-              />
-              <button
-                type="button"
-                className={`cover-brand-chip upload-logo-chip ${coverData.brandLogoImage ? "selected" : ""}`}
-                onClick={() => brandLogoInputRef.current?.click()}
-                title="上传自定义品牌 LOGO 图片（也可直接点击封面左上角 LOGO 更换）"
-              >
-                <UploadSimple size={13} weight="regular" />
-                <span>{coverData.brandLogoImage ? "更换LOGO" : "上传LOGO"}</span>
-              </button>
-              <div className="cover-logo-editor-inline">
-                {coverData.brandLogoImage && (
-                  <span className="cover-logo-thumb-preview" title="当前已上传 LOGO 预览">
-                    <img src={thumbSrc(coverData.brandLogoImage, 120)} alt="LOGO" />
-                  </span>
-                )}
-                <label className="cover-logo-scale-control" title="调整 LOGO 显示大小">
-                  <span>大小</span>
-                  <input
-                    type="range"
-                    min={0.6}
-                    max={2.2}
-                    step={0.05}
-                    value={coverData.logoScale ?? 1}
-                    onChange={(e) => setCoverData((p) => ({ ...p, logoScale: parseFloat(e.target.value) }))}
-                  />
-                  <em>{Math.round((coverData.logoScale ?? 1) * 100)}%</em>
-                </label>
-                {coverData.logoScale && Math.abs(coverData.logoScale - 1) > 0.01 && (
-                  <button
-                    type="button"
-                    className="cover-brand-reset-scale"
-                    onClick={() => setCoverData((p) => ({ ...p, logoScale: 1 }))}
-                    title="恢复默认大小"
-                  >
-                    <ArrowCounterClockwise size={12} />
-                  </button>
-                )}
-                {coverData.brandLogoImage && (
-                  <button
-                    type="button"
-                    className="cover-brand-clear"
-                    onClick={() => setCoverData((p) => ({ ...p, brandLogoImage: undefined, logoScale: 1 }))}
-                    title="清除已上传LOGO"
-                  >
-                    <X size={12} weight="bold" />
-                  </button>
-                )}
-              </div>
-            </div>
+            <BrandLogoEditor
+              layout="inline"
+              inputRef={brandLogoInputRef}
+              name={coverData.client || ""}
+              logoImage={coverData.brandLogoImage}
+              logoScale={coverData.logoScale ?? 1}
+              onChangeName={(val) => setCoverData((p) => ({ ...p, client: val }))}
+              onSelectPreset={(val) => setCoverData((p) => ({ ...p, client: val, brandLogoImage: undefined, logoScale: 1 }))}
+              onUploadFile={(url) => setCoverData((p) => ({ ...p, brandLogoImage: url }))}
+              onChangeScale={(scale) => setCoverData((p) => ({ ...p, logoScale: scale }))}
+              onRemoveImage={() => setCoverData((p) => ({ ...p, brandLogoImage: undefined, logoScale: 1 }))}
+            />
           </div>
         </div>
 
@@ -5297,11 +5360,15 @@ export default function Home() {
         <CoverSettingsModal
           project={project}
           onSave={(cover) => {
-            updateProject({ cover });
+            const nextClient = cover.client || project.client || "ulefone";
+            setBrandLogo(nextClient);
+            updateProject({ cover, client: nextClient });
             setToast("封面设置已更新");
           }}
           onSaveAndExport={screen !== "export" ? (cover) => {
-            updateProject({ cover });
+            const nextClient = cover.client || project.client || "ulefone";
+            setBrandLogo(nextClient);
+            updateProject({ cover, client: nextClient });
             setScreen("export");
             syncRouteState("export", project.id, tab, "push");
             setToast("封面已保存，正在预览导出");
@@ -6988,125 +7055,38 @@ export default function Home() {
               </div>
               <div className="export-setting-field">
                 <span>品牌名称 / LOGO</span>
-                <div className="export-logo-card">
-                  <div className="export-brand-presets" role="group" aria-label="快捷品牌预设">
-                    {[
-                      { value: "ulefone", img: "/brands/ulefone.png", label: "ulefone" },
-                      { value: "RugOne", img: "/brands/rugone.png", label: "RugOne" },
-                      { value: "MediaStory", img: "", label: "MediaStory" },
-                    ].map((preset) => {
-                      const isActive = !project.cover?.brandLogoImage && brandLogo.toLowerCase().trim() === preset.value.toLowerCase();
-                      return (
-                        <button
-                          key={preset.value}
-                          type="button"
-                          className={`export-brand-chip ${isActive ? "active" : ""}`}
-                          onClick={() => {
-                            setBrandLogo(preset.value);
-                            const baseCover = project.cover || { enabled: false, template: "commercial" as CoverTemplateType };
-                            updateProject({
-                              client: preset.value,
-                              cover: { ...baseCover, client: preset.value, brandLogoImage: undefined, logoScale: 1 },
-                            });
-                          }}
-                          title={`切换为 ${preset.label}`}
-                        >
-                          {preset.img ? <img src={preset.img} alt={preset.label} /> : <span>{preset.label}</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="logo-input-combo">
-                    <input
-                      type="text"
-                      placeholder="输入品牌文字…"
-                      value={brandLogo}
-                      onChange={(e) => {
-                        const nextName = e.target.value;
-                        setBrandLogo(nextName);
-                        const baseCover = project.cover || { enabled: false, template: "commercial" as CoverTemplateType };
-                        updateProject({
-                          client: nextName,
-                          cover: { ...baseCover, client: nextName },
-                        });
-                      }}
-                    />
-                    <label className="logo-upload-btn" title="上传自定义品牌 LOGO 图片">
-                      <UploadSimple size={14} weight="regular" />
-                      <span>{project.cover?.brandLogoImage ? "更换" : "上传"}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        style={{ display: "none" }}
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          e.target.value = "";
-                          if (!f) return;
-                          if (!f.type.startsWith("image/")) {
-                            setToast("请选择图片文件（PNG / JPG / WebP / SVG）");
-                            return;
-                          }
-                          if (f.size > 6_000_000) {
-                            setToast("LOGO 图片不能超过 6 MB");
-                            return;
-                          }
-                          void compressImageFile(f, { maxDim: 640, quality: 0.9, preserveAlphaPng: true, bypassBytes: 40_000 })
-                            .then((url) => {
-                              const baseCover = project.cover || { enabled: false, template: "commercial" as CoverTemplateType };
-                              updateProject({
-                                cover: { ...baseCover, brandLogoImage: url },
-                              });
-                              setToast("已更新自定义品牌 LOGO");
-                            })
-                            .catch(() => setToast("LOGO 读取失败，请换一张图片重试"));
-                        }}
-                      />
-                    </label>
-                  </div>
-                  {project.cover?.brandLogoImage && (
-                    <div className="export-custom-logo-bar">
-                      <span className="cover-logo-thumb-preview" title="当前已上传 LOGO">
-                        <img src={thumbSrc(project.cover.brandLogoImage, 120)} alt="LOGO" />
-                      </span>
-                      <label className="cover-logo-scale-control" title="调整 LOGO 大小">
-                        <input
-                          type="range"
-                          min={0.6}
-                          max={2.2}
-                          step={0.05}
-                          value={project.cover.logoScale ?? 1}
-                          onChange={(e) => {
-                            const nextScale = parseFloat(e.target.value);
-                            updateProject({
-                              cover: {
-                                ...(project.cover || { enabled: false, template: "commercial" as CoverTemplateType }),
-                                logoScale: nextScale,
-                              },
-                            });
-                          }}
-                        />
-                        <em>{Math.round((project.cover.logoScale ?? 1) * 100)}%</em>
-                      </label>
-                      <button
-                        type="button"
-                        className="export-logo-remove-btn"
-                        title="移除图片 LOGO，恢复显示品牌文字"
-                        onClick={() => {
-                          updateProject({
-                            cover: {
-                              ...(project.cover || { enabled: false, template: "commercial" as CoverTemplateType }),
-                              brandLogoImage: undefined,
-                              logoScale: 1,
-                            },
-                          });
-                          setToast("已移除图片 LOGO，已切回文字/预设品牌");
-                        }}
-                      >
-                        <X size={12} weight="bold" />
-                      </button>
-                    </div>
-                  )}
-                </div>
+                <BrandLogoEditor
+                  layout="card"
+                  name={brandLogo}
+                  logoImage={project.cover?.brandLogoImage}
+                  logoScale={project.cover?.logoScale ?? 1}
+                  onChangeName={(nextName) => {
+                    setBrandLogo(nextName);
+                    const baseCover = project.cover || { enabled: false, template: "commercial" as CoverTemplateType };
+                    updateProject({ client: nextName, cover: { ...baseCover, client: nextName } });
+                  }}
+                  onSelectPreset={(presetVal) => {
+                    setBrandLogo(presetVal);
+                    const baseCover = project.cover || { enabled: false, template: "commercial" as CoverTemplateType };
+                    updateProject({
+                      client: presetVal,
+                      cover: { ...baseCover, client: presetVal, brandLogoImage: undefined, logoScale: 1 },
+                    });
+                  }}
+                  onUploadFile={(url) => {
+                    const baseCover = project.cover || { enabled: false, template: "commercial" as CoverTemplateType };
+                    updateProject({ cover: { ...baseCover, brandLogoImage: url } });
+                  }}
+                  onChangeScale={(nextScale) => {
+                    const baseCover = project.cover || { enabled: false, template: "commercial" as CoverTemplateType };
+                    updateProject({ cover: { ...baseCover, logoScale: nextScale } });
+                  }}
+                  onRemoveImage={() => {
+                    const baseCover = project.cover || { enabled: false, template: "commercial" as CoverTemplateType };
+                    updateProject({ cover: { ...baseCover, brandLogoImage: undefined, logoScale: 1 } });
+                  }}
+                  onNotify={(msg) => setToast(msg)}
+                />
               </div>
             </div>
           </section>

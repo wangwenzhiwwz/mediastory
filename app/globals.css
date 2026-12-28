@@ -11632,6 +11632,65 @@ button.save-indicator.is-error:hover {
   flex-direction: column;
   gap: 8px;
 }
+.brand-logo-editor.is-card {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2, #fafafa);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.brand-logo-editor.is-inline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.brand-logo-editor.is-inline .export-brand-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.brand-logo-editor.is-inline .export-brand-chip {
+  height: 30px;
+  padding: 0 10px;
+}
+.brand-logo-editor.is-inline .logo-input-combo {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.brand-logo-editor.is-inline .logo-input-combo input[type="text"] {
+  width: 128px;
+  flex: 0 0 128px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #ffffff;
+  color: var(--ink);
+}
+.brand-logo-editor.is-inline .logo-upload-btn {
+  height: 30px;
+}
+.brand-logo-editor.is-inline .export-custom-logo-bar {
+  padding: 3px 6px;
+  height: 30px;
+}
+.brand-logo-editor.is-inline .export-custom-logo-bar .cover-logo-scale-control input[type="range"] {
+  width: 72px;
+}
+.logo-upload-btn.has-image {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+}
 .export-brand-presets {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -14029,6 +14088,20 @@ button.save-indicator.is-error:hover {
   .color-palette-card {
     background: #121212 !important;
     border-color: #262626 !important;
+  }
+  .brand-logo-editor.is-card {
+    background: #121212 !important;
+    border-color: #262626 !important;
+  }
+  .brand-logo-editor.is-inline .logo-input-combo input[type="text"] {
+    background: #121212 !important;
+    border-color: #262626 !important;
+    color: #f4f4f5 !important;
+  }
+  .logo-upload-btn.has-image {
+    background: rgba(245, 158, 11, 0.16) !important;
+    border-color: #f59e0b !important;
+    color: #fcd34d !important;
   }
   .export-logo-card {
     background: #121212 !important;
