@@ -6750,7 +6750,24 @@ export default function Home() {
             ? Math.max(1, sceneGroups.filter(([scene]) => effectiveSelectedExportScenes.includes(scene)).length)
             : Math.max(1, (project.notices || []).length);
     const shortFormat = exportFormat === "Excel 文件" ? "Excel" : "PDF";
-    const headerColorPresets = ["#000000", "#1e293b", "#b45309", "#1e3a8a"];
+    const headerColorPresets = [
+      { hex: "#000000", name: "纯黑" },
+      { hex: "#ff6b9d", name: "珊瑚粉" },
+      { hex: "#f8453c", name: "活力红" },
+      { hex: "#ffb000", name: "琥珀橙" },
+      { hex: "#ffd966", name: "暖阳黄" },
+      { hex: "#6cc236", name: "青草绿" },
+      { hex: "#38ccb8", name: "薄荷青" },
+      { hex: "#64ccff", name: "晴空蓝" },
+      { hex: "#6877d8", name: "靛蓝紫" },
+      { hex: "#b684d4", name: "薰衣草紫" },
+    ];
+    const headerTextColor = (() => {
+      const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(headerColor.trim());
+      if (!m) return "#FFFFFF";
+      const lum = (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) / 255;
+      return lum > 0.68 ? "#111827" : "#FFFFFF";
+    })();
     return (
     <main className="export-screen">
       <aside className="export-sidebar">
@@ -6943,22 +6960,28 @@ export default function Home() {
             <div className="export-brand-stack">
               <div className="export-setting-field">
                 <span>表头颜色</span>
-                <div className="color-preset-row">
-                  <input type="color" value={headerColor} onChange={(e) => setHeaderColor(e.target.value)} title="自定义表头颜色" />
-                  <div className="color-preset-dots">
-                    {headerColorPresets.map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        className={`color-preset-dot ${headerColor.toLowerCase() === c ? "active" : ""}`}
-                        style={{ background: c }}
-                        onClick={() => setHeaderColor(c)}
-                        title={c}
-                        aria-label={`选择表头色 ${c}`}
-                      />
-                    ))}
+                <div className="color-palette-card">
+                  <div className="color-palette-head">
+                    <input type="color" value={headerColor} onChange={(e) => setHeaderColor(e.target.value)} title="自定义表头颜色" />
+                    <code className="color-hex-badge">{headerColor.toUpperCase()}</code>
                   </div>
-                  <code className="color-hex-badge">{headerColor.toUpperCase()}</code>
+                  <div className="color-preset-grid" role="group" aria-label="推荐表头颜色">
+                    {headerColorPresets.map((c) => {
+                      const active = headerColor.toLowerCase() === c.hex;
+                      return (
+                        <button
+                          key={c.hex}
+                          type="button"
+                          className={`color-preset-swatch ${active ? "active" : ""}`}
+                          style={{ background: c.hex }}
+                          onClick={() => setHeaderColor(c.hex)}
+                          title={`${c.name} (${c.hex})`}
+                          aria-label={`选择${c.name}`}
+                          aria-pressed={active}
+                        />
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
               <div className="export-setting-field">
@@ -7062,7 +7085,7 @@ export default function Home() {
           </article>
         )}
         {exportType === "分镜" && storyboardPages.map((shots, pageIndex) => previewPage(<div className={`print-table ${orientation === "竖" ? "is-portrait-density" : ""}`}>
-            <div className="print-table-head" style={{ background: headerColor, gridTemplateColumns: exportGridTemplate }}>
+            <div className="print-table-head" style={{ background: headerColor, color: headerTextColor, gridTemplateColumns: exportGridTemplate }}>
               {exportColumns.map((col) => (
                 <span key={col.key}>{orientation === "竖" && col.key === "duration" ? <>时长<br />(秒)</> : col.label}</span>
               ))}
@@ -7150,7 +7173,7 @@ export default function Home() {
                 key: `plan-${scene}-${cIdx}`,
                 node: (
                   <div className="print-table">
-                    <div className="print-table-head" style={{ background: headerColor, gridTemplateColumns: exportGridTemplate }}>
+                    <div className="print-table-head" style={{ background: headerColor, color: headerTextColor, gridTemplateColumns: exportGridTemplate }}>
                       {exportColumns.map((col) => <span key={col.key}>{col.label}</span>)}
                     </div>
                     <div className="callsheet-scene-banner">{bannerText}</div>
@@ -7281,7 +7304,7 @@ export default function Home() {
                   key: `notice-${notice.id}-scene-${ps.scene}-${pIdx}`,
                   node: (
                     <div className="print-table">
-                      <div className="print-table-head" style={{ background: headerColor, gridTemplateColumns: exportGridTemplate }}>
+                      <div className="print-table-head" style={{ background: headerColor, color: headerTextColor, gridTemplateColumns: exportGridTemplate }}>
                         {exportColumns.map((col) => <span key={col.key}>{col.label}</span>)}
                       </div>
                       <div className="callsheet-scene-banner">{bannerMeta}</div>

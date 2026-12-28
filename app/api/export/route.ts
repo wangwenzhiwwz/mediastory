@@ -638,12 +638,18 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
       );
     }
 
+    const headerTextInk = (() => {
+      const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec((headerBg || "").trim());
+      if (!m) return "#FFFFFF";
+      const lum = (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) / 255;
+      return lum > 0.68 ? "#111827" : "#FFFFFF";
+    })();
     doc.rect(left, curTop, tableWidth, headerHeight).fill(headerBg);
     let x = left;
     headers.forEach((header, index) => {
       drawCell(doc, header, x, curTop, columns[index], headerHeight, {
         size: Math.round((isPortrait ? 8.5 : 10) * fontScale),
-        color: "#FFFFFF",
+        color: headerTextInk,
         align: "center",
         padding: 2,
       });

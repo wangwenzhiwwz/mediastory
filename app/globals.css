@@ -11541,13 +11541,52 @@ button.save-indicator.is-error:hover {
   color: #64748b;
   padding-left: 2px;
 }
-.export-setting-field .color-preset-row {
+.color-palette-card {
   width: 100%;
-  padding: 5px 8px;
+  padding: 8px;
   border: 1px solid #e2e8f0;
-  border-radius: 9px;
+  border-radius: 10px;
   background: #f8fafc;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+}
+.color-palette-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.color-palette-head input[type="color"] {
+  width: 34px;
+  height: 26px;
+  padding: 1px;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  border-radius: 6px;
+  background: #ffffff;
+  cursor: pointer;
+}
+.color-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.color-preset-swatch {
+  width: 100%;
+  aspect-ratio: 1 / 0.86;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 6px;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.color-preset-swatch:hover {
+  transform: scale(1.07);
+}
+.color-preset-swatch.active {
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px #f59e0b;
+}
+.print-table-head > * {
+  color: inherit !important;
 }
 .color-hex-badge {
   margin-left: auto;
@@ -13904,9 +13943,19 @@ button.save-indicator.is-error:hover {
   .export-setting-field > span {
     color: #8a8a8f !important;
   }
-  .export-setting-field .color-preset-row {
+  .color-palette-card {
     background: #121212 !important;
     border-color: #262626 !important;
+  }
+  .color-palette-head input[type="color"] {
+    background: #0a0a0a !important;
+    border-color: rgba(255, 255, 255, 0.2) !important;
+  }
+  .color-preset-swatch {
+    border-color: rgba(255, 255, 255, 0.14) !important;
+  }
+  .color-preset-swatch.active {
+    box-shadow: 0 0 0 2px #121212, 0 0 0 3.5px #f59e0b !important;
   }
   .cover-logo-editor-inline {
     background: #121212 !important;
