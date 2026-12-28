@@ -113,7 +113,33 @@ type Workspace = {
 };
 
 const emptyWorkspace: Workspace = { projects: [], activeProjectId: "" };
-const shotSizes = ["大全景", "全景", "中全景", "中景", "近景", "特写"];
+const shotSizes = ["大全景", "全景", "中全景", "中景", "近景", "特写", "大特写"];
+const SHOT_SIZE_TONE: Record<string, string> = {
+  "大全景": "wide",
+  "全景": "wide",
+  "中全景": "mid",
+  "中景": "mid",
+  "近景": "close",
+  "特写": "tight",
+  "大特写": "tight",
+};
+function getShotSizeTone(val?: string): string {
+  const k = (val || "").trim();
+  if (!k) return "";
+  if (SHOT_SIZE_TONE[k]) return SHOT_SIZE_TONE[k];
+  if (k.includes("全") || k.includes("航拍") || k.includes("远")) return "wide";
+  if (k.includes("特写")) return "tight";
+  if (k.includes("近")) return "close";
+  if (k.includes("中")) return "mid";
+  return "custom";
+}
+function buildShotSizeOptions(current?: string) {
+  const base = shotSizes.map((x) => ({ value: x, label: x, tone: getShotSizeTone(x) }));
+  if (current && !shotSizes.includes(current)) {
+    base.push({ value: current, label: current, tone: getShotSizeTone(current) });
+  }
+  return base;
+}
 const fallbackImages = [
   "https://images.unsplash.com/photo-1604079628040-94301bb21b91?auto=format&fit=crop&w=900&q=82",
   "https://images.unsplash.com/photo-1527960471264-932f39eb5846?auto=format&fit=crop&w=900&q=82",
@@ -459,21 +485,32 @@ function AppleSelect({
   placeholder = "请选择",
   emptyText = "暂无可选项",
   allowClear = false,
+  allowCustom = false,
+  customPlaceholder = "自定义输入，回车确认",
+  showShortcuts = false,
+  toneClass = "",
   variant = "field",
   className = "",
   onChange,
 }: {
   value: string;
-  options: Array<{ value: string; label: string }>;
+  options: Array<{ value: string; label: string; tone?: string }>;
   placeholder?: string;
   emptyText?: string;
   allowClear?: boolean;
+  allowCustom?: boolean;
+  customPlaceholder?: string;
+  showShortcuts?: boolean;
+  toneClass?: string;
   variant?: "cell" | "field" | "compact";
   className?: string;
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
+  const [customInput, setCustomInput] = useState("");
+  const activeIdxRef = useRef(-1);
+  activeIdxRef.current = activeIdx;
   const [menuPos, setMenuPos] = useState<{
     left: number;
     top?: number;
@@ -492,8 +529,11 @@ function AppleSelect({
     const el = triggerRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const minW = Math.max(rect.width, variant === "cell" ? 118 : variant === "compact" ? 104 : rect.width);
-    const estH = Math.min(400, Math.max(1, visibleOptions.length) * 34 + 12);
+    const minW = Math.max(
+      rect.width,
+      allowCustom ? 168 : variant === "cell" ? 132 : variant === "compact" ? 116 : rect.width,
+    );
+    const estH = Math.min(420, Math.max(1, visibleOptions.length) * 34 + (allowCustom ? 56 : 12));
     const openAbove = rect.bottom + estH + 10 > window.innerHeight && rect.top > estH + 10;
     const rawLeft = variant === "cell" ? rect.left + rect.width / 2 - minW / 2 : rect.left;
     const clampedLeft = Math.max(8, Math.min(window.innerWidth - minW - 8, rawLeft));
@@ -517,9 +557,13 @@ function AppleSelect({
   useEffect(() => {
     if (!open) return;
     updatePosition();
+    setCustomInput("");
     const idx = visibleOptions.findIndex((o) => o.value === value);
     setActiveIdx(idx >= 0 ? idx : 0);
+  }, [open, value, visibleOptions.length]);
 
+  useEffect(() => {
+    if (!open) return;
     const onDocDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
@@ -530,19 +574,38 @@ function AppleSelect({
       setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInCustomInput = target && target.tagName === "INPUT" && menuRef.current?.contains(target);
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopPropagation();
         setOpen(false);
         triggerRef.current?.focus();
-      } else if (e.key === "ArrowDown") {
+        return;
+      }
+      if (isInCustomInput) return;
+      if (e.key === "ArrowDown") {
         e.preventDefault();
         setActiveIdx((i) => Math.min(visibleOptions.length - 1, i + 1));
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
         setActiveIdx((i) => Math.max(0, i - 1));
-      } else if (e.key === "Enter" && activeIdx >= 0 && visibleOptions[activeIdx]) {
+      } else if (e.key === "Enter" && activeIdxRef.current >= 0 && visibleOptions[activeIdxRef.current]) {
         e.preventDefault();
-        onChange(visibleOptions[activeIdx].value);
+        onChange(visibleOptions[activeIdxRef.current].value);
+        setOpen(false);
+        triggerRef.current?.focus();
+      } else if (showShortcuts && /^[1-9]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const idx = Number(e.key) - 1;
+        if (visibleOptions[idx]) {
+          e.preventDefault();
+          onChange(visibleOptions[idx].value);
+          setOpen(false);
+          triggerRef.current?.focus();
+        }
+      } else if (allowClear && (e.key === "Backspace" || e.key === "Delete") && value) {
+        e.preventDefault();
+        onChange("");
         setOpen(false);
         triggerRef.current?.focus();
       }
@@ -550,23 +613,24 @@ function AppleSelect({
     window.addEventListener("mousedown", onDocDown);
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", updatePosition);
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("mousedown", onDocDown);
       window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
     };
-  }, [open, activeIdx, value, visibleOptions.length]);
+  }, [open, value, showShortcuts, allowClear, visibleOptions.length]);
 
   const showClear = allowClear && !isEmpty;
+  const activeTone = toneClass || selectedOption?.tone || "";
 
   return (
     <div className={`apple-select-wrap is-${variant} ${showClear ? "has-clear" : ""}`}>
       <button
         ref={triggerRef}
         type="button"
-        className={`apple-select-trigger is-${variant} ${isEmpty ? "is-placeholder" : ""} ${open ? "is-open" : ""} ${className}`}
+        className={`apple-select-trigger is-${variant} ${isEmpty ? "is-placeholder" : ""} ${activeTone ? `tone-${activeTone}` : ""} ${open ? "is-open" : ""} ${className}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={(e) => {
@@ -574,7 +638,10 @@ function AppleSelect({
           setOpen((v) => !v);
         }}
       >
-        <span className="apple-select-value">{selectedOption?.label || value || placeholder}</span>
+        <span className="apple-select-value">
+          {!isEmpty && activeTone && <i className={`shot-size-dot is-${activeTone}`} aria-hidden="true" />}
+          {selectedOption?.label || value || placeholder}
+        </span>
         <CaretDown className="apple-select-caret" size={12} weight="bold" />
       </button>
       {showClear && (
@@ -631,12 +698,41 @@ function AppleSelect({
                     <span className="apple-select-check">
                       {isSelected && <Check size={12} weight="bold" />}
                     </span>
-                    <span className="apple-select-opt-label">{opt.label}</span>
+                    <span className="apple-select-opt-label">
+                      {opt.tone && <i className={`shot-size-dot is-${opt.tone}`} aria-hidden="true" />}
+                      {opt.label}
+                    </span>
+                    {showShortcuts && idx < 9 && (
+                      <kbd className="apple-select-kbd">{idx + 1}</kbd>
+                    )}
                   </button>
                 );
               })
             ) : (
               <div className="apple-select-empty">{emptyText}</div>
+            )}
+            {allowCustom && (
+              <form
+                className="apple-select-custom-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const nextVal = customInput.trim();
+                  if (!nextVal) return;
+                  onChange(nextVal);
+                  setCustomInput("");
+                  setOpen(false);
+                  triggerRef.current?.focus();
+                }}
+              >
+                <input
+                  type="text"
+                  value={customInput}
+                  onChange={(e) => setCustomInput(e.target.value)}
+                  placeholder={customPlaceholder}
+                  maxLength={12}
+                />
+                <button type="submit" disabled={!customInput.trim()} title="确认添加">确定</button>
+              </form>
             )}
           </div>,
           document.body
@@ -7798,20 +7894,18 @@ export default function Home() {
                       );
                     }
                     if (column.key === "shotSize") {
-                      const sizeOptions = [
-                        ...shotSizes.map((x) => ({ value: x, label: x })),
-                        ...(shot.shotSize && !shotSizes.includes(shot.shotSize)
-                          ? [{ value: shot.shotSize, label: shot.shotSize }]
-                          : []),
-                      ];
                       return (
-                        <div key={column.key}>
+                        <div key={column.key} className="shot-size-cell">
                           <AppleSelect
                             variant="cell"
                             allowClear
+                            allowCustom
+                            showShortcuts
+                            customPlaceholder="自定义景别…"
+                            toneClass={getShotSizeTone(shot.shotSize)}
                             value={shot.shotSize}
                             placeholder="选择景别"
-                            options={sizeOptions}
+                            options={buildShotSizeOptions(shot.shotSize)}
                             onChange={(val) => updateShot(shot.id, { shotSize: val })}
                           />
                         </div>
@@ -7993,7 +8087,7 @@ export default function Home() {
               e.preventDefault();
               endShotDrag();
             }}
-          ><img src={thumbSrc(imageFor(shot), 480)} alt="" loading="lazy" decoding="async" draggable={false} /><div className="story-tags"><span>{shot.shotSize || "未设置"}</span><span>{shot.duration || 0}s</span></div><h3>{shot.description || "暂无内容"}</h3><footer><span>镜头 {shot.no}</span><button type="button" draggable={false} title="编辑镜头" onClick={(e) => { e.stopPropagation(); setEditingShot(shot.id); }}><PencilSimple /></button></footer></article>)}</div>
+          ><img src={thumbSrc(imageFor(shot), 480)} alt="" loading="lazy" decoding="async" draggable={false} /><div className="story-tags" onClick={(e) => e.stopPropagation()}><AppleSelect variant="compact" allowClear allowCustom showShortcuts customPlaceholder="自定义景别…" toneClass={getShotSizeTone(shot.shotSize)} value={shot.shotSize} placeholder="景别" options={buildShotSizeOptions(shot.shotSize)} onChange={(val) => updateShot(shot.id, { shotSize: val })} /><span>{shot.duration || 0}s</span></div><h3>{shot.description || "暂无内容"}</h3><footer><span>镜头 {shot.no}</span><button type="button" draggable={false} title="编辑镜头" onClick={(e) => { e.stopPropagation(); setEditingShot(shot.id); }}><PencilSimple /></button></footer></article>)}</div>
         </section>
       )}
 
@@ -8914,21 +9008,34 @@ export default function Home() {
           onDrop={(e) => dropImage(e, shot.id)}
         ><img src={thumbSrc(imageFor(shot), 480)} alt="" decoding="async" /><label className="add-image"><Plus /><input type="file" accept="image/*" onChange={(e) => uploadImage(e, shot.id)} /></label><span className="modal-paste-hint">拖入或 Ctrl+V 粘贴图片</span></div></label>
         <div className="form-grid">
-          <label>景别
-            <AppleSelect
-              variant="field"
-              allowClear
-              value={shot.shotSize}
-              placeholder="请选择"
-              options={[
-                ...shotSizes.map((x) => ({ value: x, label: x })),
-                ...(shot.shotSize && !shotSizes.includes(shot.shotSize)
-                  ? [{ value: shot.shotSize, label: shot.shotSize }]
-                  : []),
-              ]}
-              onChange={(val) => updateShot(shot.id, { shotSize: val })}
+          <div className="modal-shotsize-field">
+            <span>景别</span>
+            <div className="shot-size-chips">
+              {buildShotSizeOptions(shot.shotSize).map((opt) => {
+                const isSelected = shot.shotSize === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    className={`shot-size-chip is-${opt.tone || "custom"} ${isSelected ? "active" : ""}`}
+                    onClick={() => updateShot(shot.id, { shotSize: isSelected ? "" : opt.value })}
+                    title={isSelected ? "再次点击清空景别" : `设为 ${opt.label}`}
+                  >
+                    <i className={`shot-size-dot is-${opt.tone || "custom"}`} aria-hidden="true" />
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              type="text"
+              className="shot-size-custom-input"
+              value={shot.shotSize || ""}
+              placeholder="或直接输入自定义景别（如：空镜 / 航拍）"
+              maxLength={12}
+              onChange={(e) => updateShot(shot.id, { shotSize: e.target.value })}
             />
-          </label>
+          </div>
           <div className="modal-duration-field">
             <span>时长（秒）</span>
             <div className="duration-modal-row">
@@ -9653,17 +9760,40 @@ export default function Home() {
               <button onClick={() => setShowBatchShotsFillModal(false)}><X /></button>
             </header>
             <div style={{ display: "grid", gap: 12, marginTop: 12 }}>
-              <label>
-                统一景别
-                <AppleSelect
-                  variant="field"
-                  allowClear
-                  value={batchFillShotSize}
-                  placeholder="保持原样（不修改）"
-                  options={shotSizes.map((s) => ({ value: s, label: s }))}
-                  onChange={(val) => setBatchFillShotSize(val)}
-                />
-              </label>
+              <div className="modal-shotsize-field">
+                <span>统一景别</span>
+                <div className="shot-size-chips">
+                  <button
+                    type="button"
+                    className={`shot-size-chip is-neutral ${batchFillShotSize === "" ? "active" : ""}`}
+                    onClick={() => setBatchFillShotSize("")}
+                  >
+                    保持原样
+                  </button>
+                  <button
+                    type="button"
+                    className={`shot-size-chip is-clear ${batchFillShotSize === "__CLEAR__" ? "active" : ""}`}
+                    onClick={() => setBatchFillShotSize("__CLEAR__")}
+                  >
+                    清空景别
+                  </button>
+                  {shotSizes.map((s) => {
+                    const tone = getShotSizeTone(s);
+                    const isSelected = batchFillShotSize === s;
+                    return (
+                      <button
+                        key={s}
+                        type="button"
+                        className={`shot-size-chip is-${tone} ${isSelected ? "active" : ""}`}
+                        onClick={() => setBatchFillShotSize(isSelected ? "" : s)}
+                      >
+                        <i className={`shot-size-dot is-${tone}`} aria-hidden="true" />
+                        {s}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <label>
                 统一时长 (秒)
                 <input
@@ -9699,7 +9829,8 @@ export default function Home() {
                 className="yellow-btn"
                 onClick={() => {
                   const patch: Partial<Shot> = {};
-                  if (batchFillShotSize) patch.shotSize = batchFillShotSize;
+                  if (batchFillShotSize === "__CLEAR__") patch.shotSize = "";
+                  else if (batchFillShotSize) patch.shotSize = batchFillShotSize;
                   if (batchFillDuration) patch.duration = Number(batchFillDuration) || 0;
                   if (batchFillContent) patch.description = batchFillContent;
                   if (batchFillNote) patch.note = batchFillNote;

@@ -10707,6 +10707,267 @@ button.save-indicator.is-error:hover {
 }
 
 /* =========================================================================
+   Shot Size (景别) Editing & Visual Rhythm Pills
+   ========================================================================= */
+
+.apple-select-option {
+  display: flex !important;
+  align-items: center !important;
+}
+.apple-select-opt-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+.apple-select-opt-hint {
+  margin-left: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #a1a1aa;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.apple-select-option.is-selected .apple-select-opt-hint {
+  color: #b45309;
+}
+
+.apple-select-custom-row {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.apple-select-custom-row input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  border: 1px solid #e4e4e7;
+  background: #fafafa;
+  border-radius: 7px;
+  padding: 0 8px;
+  font-size: 12px;
+  color: #18181b;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.apple-select-custom-row input:focus {
+  border-color: #f59e0b;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.18);
+}
+.apple-select-custom-row button {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 7px;
+  background: #ffbe18;
+  color: #111827;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s, opacity 0.15s;
+}
+.apple-select-custom-row button:hover:not(:disabled) {
+  background: #f5b400;
+}
+.apple-select-custom-row button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .apple-select-custom-row input {
+    font-size: 16px;
+    height: 36px;
+  }
+  .apple-select-custom-row button {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* Subtle tonal rhythm pills in storyboard table 景别 column */
+.shot-size-cell .apple-select-trigger:not(.is-placeholder) .apple-select-value {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  background: #f4f4f5;
+  color: #27272a;
+}
+.shot-size-cell[data-scale="wide"] .apple-select-trigger:not(.is-placeholder) .apple-select-value {
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
+}
+.shot-size-cell[data-scale="mid"] .apple-select-trigger:not(.is-placeholder) .apple-select-value {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+.shot-size-cell[data-scale="close"] .apple-select-trigger:not(.is-placeholder) .apple-select-value {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+/* =========================================================================
+   Shot Size (景别) Editing Polish: Color Dots, Chips, Shortcuts & Custom Input
+   ========================================================================= */
+.shot-size-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-right: 6px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.shot-size-dot.is-wide { background: #0ea5e9; }
+.shot-size-dot.is-mid { background: #10b981; }
+.shot-size-dot.is-close { background: #f59e0b; }
+.shot-size-dot.is-tight { background: #f97316; }
+.shot-size-dot.is-custom { background: #8b5cf6; }
+
+/* Subtle pill tint on selected shotSize triggers */
+.apple-select-trigger.is-cell.tone-wide { background: rgba(14, 165, 233, 0.08); }
+.apple-select-trigger.is-cell.tone-mid { background: rgba(16, 185, 129, 0.08); }
+.apple-select-trigger.is-cell.tone-close { background: rgba(245, 158, 11, 0.1); }
+.apple-select-trigger.is-cell.tone-tight { background: rgba(249, 115, 22, 0.1); }
+.apple-select-trigger.is-cell.tone-custom { background: rgba(139, 92, 246, 0.09); }
+
+/* Right-aligned number shortcut hints & inline custom input in AppleSelect menu */
+.apple-select-opt-label {
+  display: inline-flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+.apple-select-kbd {
+  margin-left: auto;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.14);
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+.apple-select-custom-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 6px 6px 2px;
+  border-top: 1px solid #f1f5f9;
+}
+.apple-select-custom-form input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 0 8px;
+  font-size: 12px;
+  background: #f8fafc;
+  color: #0f172a;
+  outline: none;
+}
+.apple-select-custom-form input:focus {
+  border-color: #f59e0b;
+  background: #ffffff;
+}
+.apple-select-custom-form button {
+  height: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: #ffbe18;
+  color: #111827;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Inline compact AppleSelect inside Storyboard cards (.story-tags) */
+.story-tags .apple-select-wrap.is-compact {
+  width: auto !important;
+  flex: 0 0 auto;
+}
+.story-tags .apple-select-trigger.is-compact {
+  height: 24px !important;
+  padding: 0 8px !important;
+  border-radius: 6px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  gap: 4px !important;
+}
+
+/* Quick one-tap Shot Size chip grid in Shot Edit & Batch Fill modals */
+.modal-shotsize-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.modal-shotsize-field > span {
+  font-size: 11px;
+  font-weight: 700;
+  color: #747b7e;
+}
+.shot-size-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.shot-size-chip {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+.shot-size-chip .shot-size-dot {
+  margin-right: 5px;
+}
+.shot-size-chip:hover {
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+  color: #0f172a;
+}
+.shot-size-chip.active {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.18);
+}
+.shot-size-chip.is-clear.active {
+  border-color: #ef4444;
+  background: #fef2f2;
+  color: #b91c1c;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.16);
+}
+.shot-size-custom-input {
+  height: 34px !important;
+  font-size: 12.5px !important;
+  margin-top: 0 !important;
+}
+
+/* =========================================================================
    Automatic Dark Mode (@media (prefers-color-scheme: dark))
    ========================================================================= */
 @media (prefers-color-scheme: dark) {
@@ -12403,5 +12664,86 @@ button.save-indicator.is-error:hover {
   }
   .folder-cover-centered-pill {
     border: 1px solid rgba(245, 158, 11, 0.28) !important;
+  }
+
+  /* ---- Shot Size (景别) Polish in Pure Black Dark Mode ---- */
+  .apple-select-opt-hint {
+    color: #737373 !important;
+  }
+  .apple-select-option.is-selected .apple-select-opt-hint {
+    color: #fcd34d !important;
+  }
+  .apple-select-custom-row {
+    border-top-color: rgba(255, 255, 255, 0.1) !important;
+  }
+  .apple-select-custom-row input {
+    background: #080808 !important;
+    border-color: #2e2e2e !important;
+    color: #f5f5f5 !important;
+  }
+  .apple-select-custom-row input:focus {
+    border-color: #f59e0b !important;
+    background: #050505 !important;
+  }
+  .shot-size-cell .apple-select-trigger:not(.is-placeholder) .apple-select-value {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #e5e5e5 !important;
+  }
+  .shot-size-cell[data-scale="wide"] .apple-select-trigger:not(.is-placeholder) .apple-select-value {
+    background: rgba(59, 130, 246, 0.18) !important;
+    color: #93c5fd !important;
+  }
+  .shot-size-cell[data-scale="mid"] .apple-select-trigger:not(.is-placeholder) .apple-select-value {
+    background: rgba(16, 185, 129, 0.16) !important;
+    color: #6ee7b7 !important;
+  }
+  .shot-size-cell[data-scale="close"] .apple-select-trigger:not(.is-placeholder) .apple-select-value {
+    background: rgba(245, 158, 11, 0.18) !important;
+    color: #fcd34d !important;
+  }
+
+  /* ---- Shot Size (景别) Polish in Pure Black Dark Mode ---- */
+  .apple-select-trigger.is-cell.tone-wide { background: rgba(56, 189, 248, 0.1) !important; }
+  .apple-select-trigger.is-cell.tone-mid { background: rgba(52, 211, 153, 0.1) !important; }
+  .apple-select-trigger.is-cell.tone-close { background: rgba(245, 158, 11, 0.12) !important; }
+  .apple-select-trigger.is-cell.tone-tight { background: rgba(249, 115, 22, 0.13) !important; }
+  .apple-select-trigger.is-cell.tone-custom { background: rgba(167, 139, 250, 0.12) !important; }
+  .apple-select-kbd {
+    color: #8a8a8f !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+  }
+  .apple-select-custom-form {
+    border-top-color: rgba(255, 255, 255, 0.09) !important;
+  }
+  .apple-select-custom-form input {
+    background: #0a0a0a !important;
+    border-color: #2e2e2e !important;
+    color: #f5f5f5 !important;
+  }
+  .apple-select-custom-form input:focus {
+    border-color: #f59e0b !important;
+  }
+  .modal-shotsize-field > span {
+    color: #a1a1aa !important;
+  }
+  .shot-size-chip {
+    background: #141414 !important;
+    border-color: #2a2a2a !important;
+    color: #e5e5e5 !important;
+  }
+  .shot-size-chip:hover {
+    background: #1f1f1f !important;
+    border-color: #404040 !important;
+    color: #ffffff !important;
+  }
+  .shot-size-chip.active {
+    background: rgba(245, 158, 11, 0.18) !important;
+    border-color: #f59e0b !important;
+    color: #fcd34d !important;
+  }
+  .shot-size-chip.is-clear.active {
+    background: rgba(239, 68, 68, 0.18) !important;
+    border-color: #f87171 !important;
+    color: #fca5a5 !important;
   }
 }
