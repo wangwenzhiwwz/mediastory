@@ -14884,21 +14884,33 @@ button.save-indicator.is-error:hover {
   padding: 0 4px;
 }
 .editor-flow-page .shot-table {
-  width: fit-content;
-  max-width: calc(100% - 48px);
-  margin: 4px 24px 8px !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 4px 0 6px !important;
+  padding: 0 24px 12px !important;
+  box-sizing: border-box !important;
   max-height: calc(100vh - 156px) !important;
   border: 0 !important;
-  border-radius: 12px !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
   background: #ffffff !important;
+  overflow: auto !important;
 }
 .editor-flow-page .table-head {
+  width: fit-content !important;
   height: 40px !important;
   background: #f5f6f8 !important;
   border-radius: 10px 10px 0 0;
   border-bottom: 0 !important;
   box-shadow: none !important;
+}
+.editor-flow-page .table-wrap,
+.editor-flow-page .shot-row {
+  width: fit-content !important;
+}
+.editor-flow-page .table-top-insert-line {
+  width: fit-content;
+  min-width: 0;
 }
 .editor-flow-page .table-head > span,
 .editor-flow-page .table-head > div {
@@ -14960,9 +14972,10 @@ button.save-indicator.is-error:hover {
     padding: 12px 14px;
   }
   .editor-flow-page .shot-table {
-    width: auto !important;
+    width: 100% !important;
     max-width: none !important;
-    margin: 4px 12px 8px !important;
+    margin: 4px 0 6px !important;
+    padding: 0 12px 12px !important;
   }
   .editor-flow-page .table-summary {
     margin: 6px 14px 4px !important;
