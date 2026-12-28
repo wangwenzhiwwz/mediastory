@@ -2885,17 +2885,74 @@ export default function Home() {
     }
   }, []);
 
-  // Auto-hide scrollbars: reveal briefly while actively scrolling, hide again after idle
+  // Auto-hide scrollbars: reveal on active scroll or when hovering near the scrollbar edge
   useEffect(() => {
     if (typeof document === "undefined") return;
     const timers = new WeakMap<Element, number>();
+    let hoveredEdgeEl: Element | null = null;
+    let isPointerDownOnEdge = false;
+    let rafId = 0;
+    let lastX = -1;
+    let lastY = -1;
+
+    const getScrollTarget = (target: EventTarget | null): Element | null => {
+      if (target === document || target === window) {
+        return document.scrollingElement || document.documentElement;
+      }
+      return target instanceof Element ? target : null;
+    };
+
+    const setEdgeEl = (next: Element | null) => {
+      if (hoveredEdgeEl === next) return;
+      if (hoveredEdgeEl) hoveredEdgeEl.removeAttribute("data-scrollbar-hover");
+      hoveredEdgeEl = next;
+      if (hoveredEdgeEl) hoveredEdgeEl.setAttribute("data-scrollbar-hover", "1");
+    };
+
+    const findEdgeScrollable = (x: number, y: number): Element | null => {
+      let node: Element | null = document.elementFromPoint(x, y);
+      while (node && node !== document.body && node !== document.documentElement) {
+        const hasV = node.scrollHeight > node.clientHeight + 2;
+        const hasH = node.scrollWidth > node.clientWidth + 2;
+        if (hasV || hasH) {
+          const style = window.getComputedStyle(node);
+          const ovY = style.overflowY;
+          const ovX = style.overflowX;
+          const canV = hasV && (ovY === "auto" || ovY === "scroll" || ovY === "overlay");
+          const canH = hasH && (ovX === "auto" || ovX === "scroll" || ovX === "overlay");
+          if (canV || canH) {
+            const rect = node.getBoundingClientRect();
+            const nearRight = canV && x >= rect.right - 28 && x <= rect.right + 4 && y >= rect.top && y <= rect.bottom;
+            const nearBottom = canH && y >= rect.bottom - 24 && y <= rect.bottom + 4 && x >= rect.left && x <= rect.right;
+            if (nearRight || nearBottom) return node;
+          }
+        }
+        node = node.parentElement;
+      }
+      // Fallback: when pointer sits directly on a native scrollbar track, elementFromPoint may return body/html
+      const candidates = document.querySelectorAll(".shot-table, .flow-page, .export-sidebar, .print-stage, .plan-board, .plan-column");
+      for (const el of candidates) {
+        const hasV = el.scrollHeight > el.clientHeight + 2;
+        const hasH = el.scrollWidth > el.clientWidth + 2;
+        if (!hasV && !hasH) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) continue;
+        const nearRight = hasV && x >= rect.right - 28 && x <= rect.right + 6 && y >= rect.top && y <= rect.bottom;
+        const nearBottom = hasH && y >= rect.bottom - 24 && y <= rect.bottom + 6 && x >= rect.left && x <= rect.right;
+        if (nearRight || nearBottom) return el;
+      }
+      // Check window / document root scrollbar edge
+      const docEl = document.scrollingElement || document.documentElement;
+      if (docEl) {
+        const winV = docEl.scrollHeight > window.innerHeight + 2 && x >= window.innerWidth - 28;
+        const winH = docEl.scrollWidth > window.innerWidth + 2 && y >= window.innerHeight - 24;
+        if (winV || winH) return docEl;
+      }
+      return null;
+    };
+
     const onScroll = (evt: Event) => {
-      const rawTarget = evt.target;
-      const el = rawTarget === document || rawTarget === window
-        ? document.scrollingElement || document.documentElement
-        : rawTarget instanceof Element
-          ? rawTarget
-          : null;
+      const el = getScrollTarget(evt.target);
       if (!el) return;
       el.setAttribute("data-scrolling", "1");
       const prev = timers.get(el);
@@ -2906,9 +2963,49 @@ export default function Home() {
       }, 900);
       timers.set(el, next);
     };
+
+    const onPointerMove = (evt: PointerEvent) => {
+      if (isPointerDownOnEdge) return;
+      lastX = evt.clientX;
+      lastY = evt.clientY;
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        setEdgeEl(findEdgeScrollable(lastX, lastY));
+      });
+    };
+
+    const onPointerDown = (evt: PointerEvent) => {
+      const hit = findEdgeScrollable(evt.clientX, evt.clientY);
+      if (hit) {
+        setEdgeEl(hit);
+        isPointerDownOnEdge = true;
+      }
+    };
+
+    const onPointerUp = () => {
+      if (!isPointerDownOnEdge) return;
+      isPointerDownOnEdge = false;
+      setEdgeEl(findEdgeScrollable(lastX, lastY));
+    };
+
+    const onPointerLeave = () => {
+      if (!isPointerDownOnEdge) setEdgeEl(null);
+    };
+
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    document.addEventListener("pointermove", onPointerMove, { passive: true });
+    document.addEventListener("pointerdown", onPointerDown, { passive: true });
+    window.addEventListener("pointerup", onPointerUp, { passive: true });
+    document.documentElement.addEventListener("pointerleave", onPointerLeave, { passive: true });
     return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      setEdgeEl(null);
       document.removeEventListener("scroll", onScroll, { capture: true });
+      document.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointerup", onPointerUp);
+      document.documentElement.removeEventListener("pointerleave", onPointerLeave);
     };
   }, []);
 
