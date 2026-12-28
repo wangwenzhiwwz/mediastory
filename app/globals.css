@@ -6935,16 +6935,16 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   position: relative;
 }
 .flow-nav {
-  height: 36px;
-  padding: 3px;
-  gap: 2px;
-  align-self: center;
+  height: 100%;
+  padding: 0;
+  gap: 0;
+  align-self: stretch;
   display: inline-flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  background: #f3f4f6;
-  border: 1px solid #eceef2;
-  border-radius: 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -6968,32 +6968,39 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   .flow-nav {
     position: absolute;
     left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
+    top: 0;
+    bottom: 0;
+    transform: translateX(-50%);
+    height: 100%;
     z-index: 2;
   }
 }
 .flow-nav button {
   position: relative;
-  flex: 0 0 auto;
-  width: auto;
-  min-width: 84px;
+  flex: 0 0 138px;
+  width: 138px;
+  min-width: 138px;
   height: 100%;
-  padding: 0 16px;
+  padding: 0 24px 0 26px;
   border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: #71717a;
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='62' viewBox='0 0 14 62' preserveAspectRatio='none'%3E%3Cpath d='M0.5 0 L13.2 31 L0.5 62' fill='none' stroke='%23edf0f3' stroke-width='1.1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right center;
+  background-size: 14px 100%;
+  color: #8c8f96;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  clip-path: none;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 14px 50%);
   filter: none;
-  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.1s ease;
+  outline: none;
+  transition: background-color 0.16s ease, color 0.16s ease;
   z-index: 1;
 }
 .flow-nav button > span {
@@ -7002,56 +7009,80 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   white-space: nowrap;
   pointer-events: none;
 }
-.flow-nav button:first-child,
+.flow-nav button:first-child {
+  padding: 0 24px 0 26px;
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 14px 50%);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='62' viewBox='0 0 16 62' preserveAspectRatio='none'%3E%3Cpath d='M1.0 0 L14.8 31 L1.0 62' fill='none' stroke='%23edf0f3' stroke-width='1.1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='62' viewBox='0 0 14 62' preserveAspectRatio='none'%3E%3Cpath d='M0.5 0 L13.2 31 L0.5 62' fill='none' stroke='%23edf0f3' stroke-width='1.1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  background-repeat: no-repeat, no-repeat;
+  background-position: left center, right center;
+  background-size: 16px 100%, 14px 100%;
+}
 .flow-nav button:last-child {
-  padding: 0 16px;
-  border-radius: 7px;
-  clip-path: none;
+  padding: 0 24px 0 26px;
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%, 14px 50%);
 }
 .flow-nav button + button {
-  margin-left: 0;
+  margin-left: -14px;
 }
 .flow-nav button:hover:not(.active) {
-  background: rgba(255, 255, 255, 0.6);
-  color: #18181b;
+  background-color: #f9fafb;
+  color: #3f3f46;
   filter: none;
   z-index: 2;
 }
 .flow-nav button:active {
-  transform: scale(0.98);
+  transform: none;
+}
+.flow-nav button:focus {
+  outline: none;
 }
 .flow-nav button:focus-visible {
-  outline: 2px solid rgba(245, 158, 11, 0.5);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: inset 0 -2px 0 rgba(255, 190, 24, 0.7);
   z-index: 4;
 }
 .flow-nav button.active {
-  background: #ffffff;
+  background-color: #f6f7f9;
   color: #18181b;
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.04);
+  font-weight: 700;
+  box-shadow: none;
   filter: none;
   z-index: 3;
 }
+.flow-nav button.active > span {
+  transform: translateY(-2px);
+}
 .flow-nav button.active:hover {
-  background: #ffffff;
+  background-color: #f2f3f6;
   color: #09090b;
 }
 .flow-nav button.active::after {
-  content: none;
-  display: none;
+  content: "";
+  display: block;
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 4px;
+  border-radius: 999px;
+  background: #ffdb6e;
 }
 @media (max-width: 1050px) {
   .flow-nav button {
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 76px;
-    padding: 0 13px;
-    font-size: 12.5px;
+    flex: 0 0 118px;
+    width: 118px;
+    min-width: 118px;
+    padding: 0 18px 0 20px;
+    font-size: 13px;
   }
   .flow-nav button:first-child,
   .flow-nav button:last-child {
-    padding: 0 13px;
+    padding: 0 18px 0 20px;
   }
 }
 
@@ -8029,10 +8060,10 @@ body.is-dragging-plan-col * {
   }
   .flow-nav {
     grid-column: 1 / -1 !important;
-    height: 36px !important;
-    margin: 4px 0 6px !important;
-    padding: 3px !important;
-    gap: 2px !important;
+    height: 40px !important;
+    margin: 4px 0 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
     overflow-x: auto !important;
     justify-content: flex-start !important;
     scrollbar-width: none;
@@ -8042,14 +8073,29 @@ body.is-dragging-plan-col * {
   }
   .flow-nav button {
     height: 100% !important;
-    min-width: auto !important;
-    padding: 0 14px !important;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 88px !important;
+    padding: 0 18px 0 20px !important;
     white-space: nowrap;
     font-size: 12.5px !important;
+    background-size: 10px 100% !important;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 10px 50%) !important;
   }
-  .flow-nav button:first-child,
+  .flow-nav button:first-child {
+    background-size: 12px 100%, 10px 100% !important;
+    padding: 0 18px 0 20px !important;
+  }
   .flow-nav button:last-child {
-    padding: 0 14px !important;
+    padding: 0 18px 0 20px !important;
+  }
+  .flow-nav button + button {
+    margin-left: -10px !important;
+  }
+  .flow-nav button.active::after {
+    bottom: 5px !important;
+    width: 18px !important;
+    height: 3px !important;
   }
 
   /* Page Toolbar */
@@ -10193,15 +10239,15 @@ select {
   }
   .flow-nav {
     grid-column: 1 / -1 !important;
-    height: 36px !important;
-    margin: 2px 0 8px !important;
+    height: 40px !important;
+    margin: 2px 0 0 !important;
     justify-content: center !important;
   }
   .flow-nav button {
     flex: 0 0 auto !important;
     width: auto !important;
     height: 100% !important;
-    min-width: 78px !important;
+    min-width: 96px !important;
   }
   .page-toolbar {
     padding: 10px 14px !important;
@@ -10261,13 +10307,13 @@ select {
   .flow-nav button {
     flex: 0 0 auto !important;
     width: auto !important;
-    min-width: 72px !important;
-    padding: 0 12px !important;
+    min-width: 82px !important;
+    padding: 0 16px 0 18px !important;
     scroll-snap-align: start;
   }
   .flow-nav button:first-child,
   .flow-nav button:last-child {
-    padding: 0 12px !important;
+    padding: 0 16px 0 18px !important;
   }
 
   /* Keep Settings cascading popover stacked vertically inside phone viewport */
@@ -12528,28 +12574,37 @@ button.save-indicator.is-error:hover {
     background: #262626 !important;
   }
   .flow-nav {
-    background: #111114 !important;
-    border-color: #222226 !important;
+    background: transparent !important;
+    border: 0 !important;
   }
   .flow-nav button {
-    background: transparent !important;
+    background-color: transparent !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='62' viewBox='0 0 14 62' preserveAspectRatio='none'%3E%3Cpath d='M0.5 0 L13.2 31 L0.5 62' fill='none' stroke='%23222226' stroke-width='1.1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") !important;
     color: #8a8a8f !important;
     filter: none !important;
   }
+  .flow-nav button:first-child {
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='62' viewBox='0 0 16 62' preserveAspectRatio='none'%3E%3Cpath d='M1.0 0 L14.8 31 L1.0 62' fill='none' stroke='%23222226' stroke-width='1.1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='62' viewBox='0 0 14 62' preserveAspectRatio='none'%3E%3Cpath d='M0.5 0 L13.2 31 L0.5 62' fill='none' stroke='%23222226' stroke-width='1.1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") !important;
+  }
   .flow-nav button:hover:not(.active) {
-    background: rgba(255, 255, 255, 0.06) !important;
+    background-color: #141418 !important;
     color: #e4e4e7 !important;
     filter: none !important;
   }
   .flow-nav button.active {
-    background: #27272a !important;
+    background-color: #1c1c20 !important;
     color: #fafafa !important;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45) !important;
+    box-shadow: none !important;
     filter: none !important;
   }
   .flow-nav button.active:hover {
-    background: #2d2d32 !important;
+    background-color: #242429 !important;
     color: #ffffff !important;
+  }
+  .flow-nav button.active::after {
+    background: #ffbe18 !important;
   }
 
   /* Page Toolbar */
