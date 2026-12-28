@@ -7252,7 +7252,41 @@ export default function Home() {
       <header className="project-header">
         <button className="back-button" onClick={() => { setScreen("projects"); syncRouteState("projects", undefined, undefined, "push"); }}><ArrowLeft /></button>
         <input className="project-name" value={project.name} onChange={(e) => updateProject({ name: e.target.value })} />
-        <nav className="flow-nav">{flowTabs.map((item) => <button key={item} className={tab === item ? "active" : ""} onClick={() => { setTab(item); syncRouteState(screen, project?.id, item, "replace"); }}>{item}</button>)}</nav>
+        <nav
+          className="flow-nav"
+          aria-label="项目流程导航"
+          onKeyDown={(e) => {
+            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+            const curIdx = flowTabs.indexOf(tab);
+            if (curIdx < 0) return;
+            e.preventDefault();
+            let nextIdx = curIdx;
+            if (e.key === "ArrowRight") nextIdx = (curIdx + 1) % flowTabs.length;
+            else if (e.key === "ArrowLeft") nextIdx = (curIdx - 1 + flowTabs.length) % flowTabs.length;
+            else if (e.key === "Home") nextIdx = 0;
+            else if (e.key === "End") nextIdx = flowTabs.length - 1;
+            const nextTab = flowTabs[nextIdx];
+            setTab(nextTab);
+            syncRouteState(screen, project?.id, nextTab, "replace");
+            const btns = e.currentTarget.querySelectorAll<HTMLButtonElement>("button");
+            btns[nextIdx]?.focus();
+          }}
+        >
+          {flowTabs.map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={tab === item ? "active" : ""}
+              aria-current={tab === item ? "page" : undefined}
+              onClick={() => {
+                setTab(item);
+                syncRouteState(screen, project?.id, item, "replace");
+              }}
+            >
+              <span>{item}</span>
+            </button>
+          ))}
+        </nav>
         <div className="project-tools">
           <button
             type="button"
