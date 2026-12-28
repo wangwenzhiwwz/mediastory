@@ -81,6 +81,26 @@ type ExportProject = {
 const yellow = "#FFD86B";
 const line = "#777777";
 const fontPath = path.join(process.cwd(), "public", "fonts", "NotoSansSC-Regular.otf");
+const rawBoldFontPath = path.join(process.cwd(), "public", "fonts", "NotoSansSC-Bold.otf");
+const fontBoldPath = fs.existsSync(rawBoldFontPath) ? rawBoldFontPath : fontPath;
+
+function drawCenteredPill(
+  doc: PDFKit.PDFDocument,
+  text: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  opts: { bg: string; border?: string; color: string; size: number; bold?: boolean; radius?: number }
+) {
+  const r = opts.radius ?? h / 2;
+  if (opts.border) doc.roundedRect(x, y, w, h, r).lineWidth(0.6).fillAndStroke(opts.bg, opts.border);
+  else doc.roundedRect(x, y, w, h, r).fill(opts.bg);
+  doc.font(opts.bold ? fontBoldPath : fontPath).fontSize(opts.size).fillColor(opts.color);
+  // NotoSansSC OTF has tall ascender (1160/1000); baseline - 0.36*em places glyph center at textY + 0.80*size
+  const textY = y + h / 2 - opts.size * 0.80;
+  doc.text(text, x, textY, { width: w, align: "center", lineBreak: false });
+}
 
 function authorized(request: NextRequest) {
   const expected = process.env.ACCESS_KEY || "wangwenzhi";
@@ -216,12 +236,13 @@ function drawCell(
   const usableHeight = Math.max(10, height - pad * 2);
 
   let size = options.size || 10;
-  doc.font(fontPath).fillColor(options.color || "#000000");
+  const activeFont = options.bold ? fontBoldPath : fontPath;
+  doc.font(activeFont).fillColor(options.color || "#000000");
 
   // Dynamically scale down font size if text would overflow cell vertically or horizontally
   while (size > 6.5) {
     doc.fontSize(size);
-    const measuredHeight = doc.heightOfString(str, { width: usableWidth, lineGap: 2.5 });
+    const measuredHeight = doc.heightOfString(str, { width: usableWidth, lineGap: 2 });
     if (measuredHeight <= usableHeight) break;
     size -= 0.5;
   }
@@ -230,10 +251,11 @@ function drawCell(
   const textOptions: PDFKit.Mixins.TextOptions = {
     width: usableWidth,
     align: options.align || "center",
-    lineGap: 2.5,
+    lineGap: 2,
   };
   const actualHeight = doc.heightOfString(str, textOptions);
-  const startY = y + Math.max(pad, (height - actualHeight) / 2);
+  const opticalLift = size * 0.14;
+  const startY = y + Math.max(pad * 0.6, (height - actualHeight) / 2 - opticalLift);
   doc.text(str, x + pad, startY, textOptions);
 }
 
@@ -504,9 +526,9 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     doc.rect(44, 76, pageWidth - 88, 0.75).fill("#E4E4E7");
     const cTitleY = pageHeight * 0.34;
     doc.roundedRect(44, cTitleY - 18, 42, 3.5, 1.75).fill("#FFBE18");
-    doc.font(fontPath).fillColor("#0F172A").fontSize(34).text(title, 44, cTitleY, { width: pageWidth - 88 });
+    doc.font(fontBoldPath).fillColor("#0F172A").fontSize(34).text(title, 44, cTitleY, { width: pageWidth - 88 });
     const cTitleH = doc.heightOfString(title, { width: pageWidth - 88 });
-    doc.fillColor("#52525B").fontSize(14).text(subtitle, 44, cTitleY + cTitleH + 10, { width: pageWidth - 88 });
+    doc.font(fontPath).fillColor("#52525B").fontSize(14).text(subtitle, 44, cTitleY + cTitleH + 10, { width: pageWidth - 88 });
     if (description) {
       const cSubH = doc.heightOfString(subtitle, { width: pageWidth - 88 });
       doc.fillColor("#71717A").fontSize(11.5).text(description, 44, cTitleY + cTitleH + 10 + cSubH + 10, { width: pageWidth * 0.74 });
@@ -523,7 +545,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
       const isLast = idx === cMeta.length - 1;
       const x = 44 + idx * colW;
       doc.font(fontPath).fillColor("#A1A1AA").fontSize(8.5).text(m.label, x, pageHeight - 95, { width: colW - 8, align: isLast ? "right" : "left" });
-      doc.fillColor("#18181B").fontSize(11.5).text(m.val, x, pageHeight - 79, { width: isLast ? colW + 24 : colW - 8, align: isLast ? "right" : "left", lineBreak: false });
+      doc.font(fontBoldPath).fillColor("#18181B").fontSize(11.5).text(m.val, x, pageHeight - 79, { width: isLast ? colW + 24 : colW - 8, align: isLast ? "right" : "left", lineBreak: false });
     });
     return;
   }
@@ -534,12 +556,11 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     drawBrand(52, 42, 120, 24);
     doc.font(fontPath).fillColor("#A1A1AA").fontSize(9.5).text(`STORYBOARD · ${version}`, pageWidth - 252, 48, { width: 200, align: "right" });
     const tCenterY = pageHeight * 0.35;
-    doc.roundedRect(pageWidth / 2 - 92, tCenterY - 34, 184, 20, 10).fill("#FEF3C7");
-    doc.font(fontPath).fillColor("#B45309").fontSize(8.5).text("CREATIVE SCRIPT & SHOT LIST", pageWidth / 2 - 92, tCenterY - 29, { width: 184, align: "center" });
-    doc.font(fontPath).fillColor("#0F172A").fontSize(34).text(title, 72, tCenterY, { width: pageWidth - 144, align: "center" });
+    drawCenteredPill(doc, "CREATIVE SCRIPT & SHOT LIST", pageWidth / 2 - 96, tCenterY - 34, 192, 20, { bg: "#FEF3C7", color: "#B45309", size: 8.5, bold: true });
+    doc.font(fontBoldPath).fillColor("#0F172A").fontSize(34).text(title, 72, tCenterY, { width: pageWidth - 144, align: "center" });
     const tTitleH = doc.heightOfString(title, { width: pageWidth - 144 });
     doc.roundedRect(pageWidth / 2 - 22, tCenterY + tTitleH + 14, 44, 3, 1.5).fill("#FFBE18");
-    doc.fillColor("#52525B").fontSize(13.5).text(subtitle, 72, tCenterY + tTitleH + 30, { width: pageWidth - 144, align: "center" });
+    doc.font(fontPath).fillColor("#52525B").fontSize(13.5).text(subtitle, 72, tCenterY + tTitleH + 30, { width: pageWidth - 144, align: "center" });
     if (description) {
       const tSubH = doc.heightOfString(subtitle, { width: pageWidth - 144 });
       doc.fillColor("#71717A").fontSize(11).text(description, 120, tCenterY + tTitleH + 30 + tSubH + 12, { width: pageWidth - 240, align: "center" });
@@ -580,29 +601,27 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
       doc.restore();
     }
 
-    doc.roundedRect(rightX, padY + 2, 76, 18, 9).fill("#FEF3C7");
-    doc.font(fontPath).fillColor("#B45309").fontSize(8.5).text("STORYBOARD", rightX, padY + 6, { width: 76, align: "center" });
-    drawBrand(rightX + rightW - 96, padY + 1, 96, 19, "right");
+    drawCenteredPill(doc, "STORYBOARD", rightX, padY + 2, 82, 20, { bg: "#FEF3C7", color: "#B45309", size: 8.5, bold: true });
+    drawBrand(rightX + rightW - 96, padY + 2, 96, 19, "right");
     doc.rect(rightX, padY + 34, rightW, 0.75).fill("#ECECEF");
 
     const centerY = Math.round(pageHeight * 0.36);
     doc.roundedRect(rightX, centerY - 16, 34, 3, 1.5).fill("#FFBE18");
-    doc.font(fontPath).fillColor("#0F172A").fontSize(30).text(title, rightX, centerY, { width: rightW });
+    doc.font(fontBoldPath).fillColor("#0F172A").fontSize(30).text(title, rightX, centerY, { width: rightW });
     const titleH = doc.heightOfString(title, { width: rightW });
-    doc.fillColor("#52525B").fontSize(13).text(subtitle, rightX, centerY + titleH + 10, { width: rightW });
+    doc.font(fontPath).fillColor("#52525B").fontSize(13).text(subtitle, rightX, centerY + titleH + 10, { width: rightW });
     let afterY = centerY + titleH + 10 + doc.heightOfString(subtitle, { width: rightW });
     if (description) {
-      doc.fillColor("#71717A").fontSize(11).text(description, rightX, afterY + 10, { width: rightW });
+      doc.font(fontPath).fillColor("#71717A").fontSize(11).text(description, rightX, afterY + 10, { width: rightW });
       afterY += 10 + doc.heightOfString(description, { width: rightW });
     }
     const specPills = [project.format || "16:9", `${project.shots.length} 镜`, `${totalSec} 秒`];
     let pillX = rightX;
     const pillY = afterY + 16;
-    doc.font(fontPath).fontSize(9.5);
+    doc.font(fontBoldPath).fontSize(9.5);
     specPills.forEach((label) => {
-      const pw = Math.ceil(doc.widthOfString(label)) + 16;
-      doc.roundedRect(pillX, pillY, pw, 20, 10).fillAndStroke("#F4F4F5", "#E4E4E7");
-      doc.fillColor("#52525B").text(label, pillX, pillY + 5, { width: pw, align: "center", lineBreak: false });
+      const pw = Math.ceil(doc.widthOfString(label)) + 18;
+      drawCenteredPill(doc, label, pillX, pillY, pw, 21, { bg: "#F4F4F5", border: "#E4E4E7", color: "#3F3F46", size: 9.5, bold: true });
       pillX += pw + 7;
     });
 
@@ -620,7 +639,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
       const isLast = idx === eMeta.length - 1;
       const w = isLast ? dateColW : otherW;
       doc.font(fontPath).fillColor("#A1A1AA").fontSize(8.5).text(m.label, cursorX, pageHeight - padY - 38, { width: w - 6, align: isLast ? "right" : "left" });
-      doc.fillColor("#18181B").fontSize(10.5).text(m.val, cursorX, pageHeight - padY - 22, { width: w, align: isLast ? "right" : "left", lineBreak: false });
+      doc.font(fontBoldPath).fillColor("#18181B").fontSize(10.5).text(m.val, cursorX, pageHeight - padY - 22, { width: w, align: isLast ? "right" : "left", lineBreak: false });
       cursorX += w;
     });
     return;
@@ -629,8 +648,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   // Commercial
   doc.rect(0, 0, pageWidth, pageHeight).fill("#FFFFFF");
   drawBrand(44, 36, 120, 26);
-  doc.roundedRect(pageWidth - 236, 37, 192, 18, 9).fill("#F4F4F5");
-  doc.font(fontPath).fillColor("#52525B").fontSize(8.5).text("TVC / COMMERCIAL STORYBOARD", pageWidth - 236, 42, { width: 192, align: "center" });
+  drawCenteredPill(doc, "TVC / COMMERCIAL STORYBOARD", pageWidth - 242, 36, 198, 20, { bg: "#F4F4F5", color: "#52525B", size: 8.5, bold: true });
 
   const cHeroW = pageWidth - 88;
   const cHeroH = Math.round(pageHeight * 0.50);
@@ -647,12 +665,12 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   }
 
   const commTextY = 76 + cHeroH + 18;
-  doc.font(fontPath).fillColor("#0F172A").fontSize(26).text(title, 44, commTextY, { width: cHeroW });
+  doc.font(fontBoldPath).fillColor("#0F172A").fontSize(26).text(title, 44, commTextY, { width: cHeroW });
   const commTitleH = doc.heightOfString(title, { width: cHeroW });
-  doc.fillColor("#52525B").fontSize(12.5).text(subtitle, 44, commTextY + commTitleH + 6, { width: cHeroW });
+  doc.font(fontPath).fillColor("#52525B").fontSize(12.5).text(subtitle, 44, commTextY + commTitleH + 6, { width: cHeroW });
   if (description) {
     const commSubH = doc.heightOfString(subtitle, { width: cHeroW });
-    doc.fillColor("#71717A").fontSize(10.5).text(description, 44, commTextY + commTitleH + 6 + commSubH + 6, { width: cHeroW });
+    doc.font(fontPath).fillColor("#71717A").fontSize(10.5).text(description, 44, commTextY + commTitleH + 6 + commSubH + 6, { width: cHeroW });
   }
 
   doc.rect(44, pageHeight - 110, cHeroW, 1).fill("#E2E8F0");
@@ -666,7 +684,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   meta.forEach((m, idx) => {
     const x = 44 + idx * colW;
     doc.font(fontPath).fillColor("#94A3B8").fontSize(9).text(m.label, x, pageHeight - 95);
-    doc.fillColor("#1E293B").fontSize(12).text(m.val, x, pageHeight - 79);
+    doc.font(fontBoldPath).fillColor("#1E293B").fontSize(12).text(m.val, x, pageHeight - 79);
   });
 }
 
@@ -679,7 +697,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     const curTop = isFirstPage ? tableTop : 34;
 
     if (isFirstPage) {
-      doc.font(fontPath).fillColor("#111111").fontSize(isPortrait ? 18 : 20).text(project.name, left, isPortrait ? 24 : 22, { lineGap: 0 });
+      doc.font(fontBoldPath).fillColor("#111111").fontSize(isPortrait ? 18 : 20).text(project.name, left, isPortrait ? 24 : 22, { lineGap: 0 });
       const ulefonePath = path.join(process.cwd(), "public", "brands", "ulefone.png");
       const rugonePath = path.join(process.cwd(), "public", "brands", "rugone.png");
       const normBrand = brandName.toLowerCase().trim();
@@ -728,6 +746,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
       drawCell(doc, header, x, curTop, columns[index], headerHeight, {
         size: Math.round((isPortrait ? 8.5 : 10) * fontScale),
         color: headerTextInk,
+        bold: true,
         align: "center",
         padding: 2,
       });
@@ -738,6 +757,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
       drawCell(doc, sceneBanner, left, curTop + headerHeight, tableWidth, 22, {
         size: Math.round(9.5 * fontScale),
         color: "#FFFFFF",
+        bold: true,
         align: "center",
       });
     }
@@ -809,6 +829,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
       drawCell(doc, value, x, rowY, colW, rowHeight, {
         align: "center",
         size: fontSize,
+        bold: col.key === "no",
         color: "#000000",
         padding: isPortrait ? 3.5 : 5,
       });
