@@ -14522,6 +14522,148 @@ button.save-indicator.is-error:hover {
 }
 
 /* =========================================================================
+   Minimal Storyboard Table (Dashed Vertical Dividers + Soft Zebra Blocks)
+   ========================================================================= */
+.shot-table {
+  border: 0 !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  background: #ffffff !important;
+}
+.table-head {
+  background: #ffffff !important;
+  border-bottom: 1px dashed #e5e7eb !important;
+  box-shadow: none !important;
+}
+.table-head > span,
+.table-head > div {
+  border-right: 1px dashed transparent !important;
+  color: #3f3f46 !important;
+  font-weight: 700 !important;
+}
+.shot-row {
+  border-bottom: 0 !important;
+}
+.shot-row.row-even,
+.table-wrap:nth-child(even) .shot-row {
+  background: #ffffff !important;
+}
+.shot-row.row-odd,
+.table-wrap:nth-child(odd) .shot-row {
+  background: #f7f8fa !important;
+}
+.shot-row:hover {
+  background: #f1f4f8 !important;
+}
+.shot-row > * {
+  border-right: 1px dashed #e5e7eb !important;
+}
+.shot-row > *:last-child {
+  border-right: 0 !important;
+}
+/* Quiet flat text for 景别 & 运镜 at rest; subtle hover pill for editing */
+.shot-size-cell .apple-select-trigger.is-cell,
+.movement-cell .apple-select-trigger.is-cell {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #27272a !important;
+  box-shadow: none !important;
+}
+.shot-size-cell .apple-select-trigger.is-cell:not(.is-placeholder) .apple-select-value,
+.movement-cell .apple-select-trigger.is-cell:not(.is-placeholder) .apple-select-value {
+  font-weight: 500 !important;
+  font-size: 12.5px !important;
+  color: #27272a !important;
+}
+.shot-size-cell .apple-select-wrap.is-cell:hover .apple-select-trigger.is-cell,
+.shot-size-cell .apple-select-wrap.is-cell:focus-within .apple-select-trigger.is-cell,
+.shot-size-cell .apple-select-trigger.is-cell.is-open,
+.movement-cell .apple-select-wrap.is-cell:hover .apple-select-trigger.is-cell,
+.movement-cell .apple-select-wrap.is-cell:focus-within .apple-select-trigger.is-cell,
+.movement-cell .apple-select-trigger.is-cell.is-open {
+  background: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+}
+.shot-size-cell .apple-select-trigger.is-cell.is-open,
+.movement-cell .apple-select-trigger.is-cell.is-open {
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.16) !important;
+}
+/* Soft subtle thumbnail corners with zero heavy box */
+.row-image {
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 6px !important;
+}
+/* Quiet placeholders inside table cells */
+.shot-row textarea::placeholder,
+.shot-row input::placeholder,
+.shot-size-cell .apple-select-trigger.is-placeholder .apple-select-value,
+.movement-cell .apple-select-trigger.is-placeholder .apple-select-value {
+  color: #cbd5e1 !important;
+}
+@media (prefers-color-scheme: dark) {
+  .shot-table {
+    background: #000000 !important;
+    border: 0 !important;
+  }
+  .table-head {
+    background: #050505 !important;
+    border-bottom: 1px dashed #222226 !important;
+  }
+  .table-head > span,
+  .table-head > div {
+    color: #d4d4d8 !important;
+  }
+  .shot-row.row-even,
+  .table-wrap:nth-child(even) .shot-row {
+    background: #000000 !important;
+  }
+  .shot-row.row-odd,
+  .table-wrap:nth-child(odd) .shot-row {
+    background: #0a0a0d !important;
+  }
+  .shot-row:hover {
+    background: #141418 !important;
+  }
+  .shot-row > * {
+    border-right: 1px dashed #1f1f24 !important;
+  }
+  .shot-size-cell .apple-select-trigger.is-cell,
+  .movement-cell .apple-select-trigger.is-cell {
+    background: transparent !important;
+    border-color: transparent !important;
+    color: #e4e4e7 !important;
+  }
+  .shot-size-cell .apple-select-trigger.is-cell:not(.is-placeholder) .apple-select-value,
+  .movement-cell .apple-select-trigger.is-cell:not(.is-placeholder) .apple-select-value {
+    color: #e4e4e7 !important;
+  }
+  .shot-size-cell .apple-select-wrap.is-cell:hover .apple-select-trigger.is-cell,
+  .shot-size-cell .apple-select-wrap.is-cell:focus-within .apple-select-trigger.is-cell,
+  .shot-size-cell .apple-select-trigger.is-cell.is-open,
+  .movement-cell .apple-select-wrap.is-cell:hover .apple-select-trigger.is-cell,
+  .movement-cell .apple-select-wrap.is-cell:focus-within .apple-select-trigger.is-cell,
+  .movement-cell .apple-select-trigger.is-cell.is-open {
+    background: #18181b !important;
+    border-color: #2e2e32 !important;
+    box-shadow: none !important;
+  }
+  .shot-size-cell .apple-select-trigger.is-cell.is-open,
+  .movement-cell .apple-select-trigger.is-cell.is-open {
+    border-color: #f59e0b !important;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2) !important;
+  }
+  .shot-row textarea::placeholder,
+  .shot-row input::placeholder,
+  .shot-size-cell .apple-select-trigger.is-placeholder .apple-select-value,
+  .movement-cell .apple-select-trigger.is-placeholder .apple-select-value {
+    color: #3f3f46 !important;
+  }
+}
+
+/* =========================================================================
    Global UI Design System Unification (Consistent Radii, Controls & Cards)
    ========================================================================= */
 .page-toolbar .yellow-btn,
