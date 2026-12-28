@@ -14802,3 +14802,239 @@ button.save-indicator.is-error:hover {
     border-color: #222222 !important;
   }
 }
+
+/* =========================================================================
+   Storyboard Editor Polish (Reference Layout: Split Pill + Clean Header + Fit Table)
+   ========================================================================= */
+.editor-flow-page {
+  background: #ffffff;
+  padding-bottom: 10px !important;
+}
+.editor-page-toolbar {
+  height: 54px;
+  padding: 0 24px;
+  background: #ffffff;
+  border-bottom: 0;
+}
+.editor-page-toolbar h1 {
+  font-size: 16.5px;
+  font-weight: 700;
+  color: #18181b;
+  letter-spacing: -0.01em;
+}
+.new-shot-split {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border-radius: 999px;
+  background: #ffd65a;
+  color: #18181b;
+  overflow: hidden;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.new-shot-split:hover {
+  background: #ffca28;
+}
+.new-shot-split-main,
+.new-shot-split-caret {
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: #18181b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+.new-shot-split-main {
+  gap: 5px;
+  padding: 0 11px 0 13px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.new-shot-split-caret {
+  width: 28px;
+  padding: 0 6px 0 4px;
+}
+.new-shot-split-main:hover,
+.new-shot-split-caret:hover {
+  background: rgba(17, 24, 39, 0.06);
+}
+.new-shot-split-divider {
+  width: 1px;
+  height: 14px;
+  background: rgba(17, 24, 39, 0.14);
+  flex-shrink: 0;
+}
+.editor-page-toolbar .pill-button.toolbar-pill {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #374151;
+  font-size: 12.5px;
+  font-weight: 500;
+  gap: 5px;
+  box-shadow: none;
+}
+.editor-page-toolbar .pill-button.toolbar-pill:hover,
+.editor-page-toolbar .pill-button.toolbar-pill.active {
+  background: #f8f9fa;
+  border-color: #d1d5db;
+  color: #111827;
+}
+.editor-page-toolbar .pill-button.toolbar-pill svg {
+  width: 15px;
+  height: 15px;
+}
+.editor-page-toolbar .save-indicator {
+  font-size: 11.5px;
+  color: #9ca3af;
+  border: 0;
+  background: transparent;
+  padding: 0 4px;
+}
+.editor-flow-page .shot-table {
+  width: fit-content;
+  max-width: calc(100% - 48px);
+  margin: 4px 24px 8px !important;
+  max-height: calc(100vh - 156px) !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  background: #ffffff !important;
+}
+.editor-flow-page .table-head {
+  height: 40px !important;
+  background: #f5f6f8 !important;
+  border-radius: 10px 10px 0 0;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+}
+.editor-flow-page .table-head > span,
+.editor-flow-page .table-head > div {
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: #18181b !important;
+  border-right: 1px dashed #e5e7eb !important;
+}
+.editor-flow-page .table-head > *:last-child {
+  border-right: 0 !important;
+}
+.editor-flow-page .shot-row.row-even {
+  background: #ffffff !important;
+}
+.editor-flow-page .shot-row.row-odd {
+  background: #f8f9fb !important;
+}
+.editor-flow-page .shot-row:hover {
+  background: #f1f4f8 !important;
+}
+.editor-flow-page .shot-row > * {
+  border-right: 1px dashed #e5e7eb !important;
+}
+.editor-flow-page .shot-row > *:last-child {
+  border-right: 0 !important;
+}
+.editor-flow-page .row-image {
+  border-radius: 4px !important;
+}
+.editor-flow-page .shot-no-cell,
+.editor-flow-page .duration-input {
+  font-variant-numeric: tabular-nums;
+}
+.editor-flow-page .drag-col-cell .drag-button {
+  width: 32px !important;
+  height: 32px !important;
+  border: 1px solid #eef0f3 !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06) !important;
+}
+.editor-flow-page .table-summary {
+  margin: 6px 24px 2px !important;
+  gap: 14px !important;
+}
+.editor-flow-page .table-summary span {
+  background: transparent !important;
+  padding: 0 !important;
+  color: #71717a !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+}
+.editor-flow-page .table-summary b {
+  color: #27272a !important;
+  font-weight: 600 !important;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 768px) {
+  .editor-page-toolbar {
+    height: auto;
+    padding: 12px 14px;
+  }
+  .editor-flow-page .shot-table {
+    width: auto !important;
+    max-width: none !important;
+    margin: 4px 12px 8px !important;
+  }
+  .editor-flow-page .table-summary {
+    margin: 6px 14px 4px !important;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .editor-flow-page,
+  .editor-page-toolbar {
+    background: #000000 !important;
+    border-bottom: 0 !important;
+  }
+  .editor-page-toolbar h1 {
+    color: #f4f4f5 !important;
+  }
+  .new-shot-split {
+    background: #ffbe18 !important;
+    color: #111827 !important;
+  }
+  .new-shot-split:hover {
+    background: #f5b400 !important;
+  }
+  .editor-page-toolbar .pill-button.toolbar-pill {
+    background: #111113 !important;
+    border-color: #27272a !important;
+    color: #d4d4d8 !important;
+  }
+  .editor-page-toolbar .pill-button.toolbar-pill:hover,
+  .editor-page-toolbar .pill-button.toolbar-pill.active {
+    background: #1a1a1e !important;
+    border-color: #3f3f46 !important;
+    color: #ffffff !important;
+  }
+  .editor-flow-page .shot-table {
+    background: #000000 !important;
+  }
+  .editor-flow-page .table-head {
+    background: #111114 !important;
+  }
+  .editor-flow-page .table-head > span,
+  .editor-flow-page .table-head > div {
+    color: #e4e4e7 !important;
+    border-right-color: #222226 !important;
+  }
+  .editor-flow-page .shot-row.row-even {
+    background: #000000 !important;
+  }
+  .editor-flow-page .shot-row.row-odd {
+    background: #0a0a0d !important;
+  }
+  .editor-flow-page .shot-row:hover {
+    background: #141418 !important;
+  }
+  .editor-flow-page .shot-row > * {
+    border-right-color: #1f1f24 !important;
+  }
+  .editor-flow-page .table-summary span {
+    color: #71717a !important;
+  }
+  .editor-flow-page .table-summary b {
+    color: #d4d4d8 !important;
+  }
+}

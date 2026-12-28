@@ -7641,8 +7641,8 @@ export default function Home() {
       </header>
 
       {tab === "分镜制作" && (
-        <section className="flow-page">
-          <div className="page-toolbar">
+        <section className="flow-page editor-flow-page">
+          <div className="page-toolbar editor-page-toolbar">
             <div>
               <h1>制作分镜</h1>
               <div
@@ -7650,9 +7650,32 @@ export default function Home() {
                 onMouseEnter={() => setNewMenu(true)}
                 onMouseLeave={() => setNewMenu(false)}
               >
-                <button className="yellow-btn" onClick={(e) => { e.stopPropagation(); setNewMenu(true); }}>
-                  <Plus weight="bold" /> 新建 <CaretDown />
-                </button>
+                <div className="new-shot-split">
+                  <button
+                    type="button"
+                    className="new-shot-split-main"
+                    onClick={() => {
+                      setNewMenu(false);
+                      addShots(1);
+                    }}
+                    title="新建 1 个分镜"
+                  >
+                    <Plus size={14} weight="bold" />
+                    <span>新建</span>
+                  </button>
+                  <span className="new-shot-split-divider" aria-hidden="true" />
+                  <button
+                    type="button"
+                    className="new-shot-split-caret"
+                    aria-label="更多新建选项"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setNewMenu((v) => !v);
+                    }}
+                  >
+                    <CaretDown size={12} weight="bold" />
+                  </button>
+                </div>
                 {newMenu && (
                   <div className="action-popover new-shot-menu" onClick={(e) => e.stopPropagation()}>
                     <button onClick={() => addShots(1)}><Plus /> 创建分镜</button>
