@@ -588,7 +588,7 @@ function BrandLogoDisplay({
     return <img src="/brands/rugone.png" alt="RugOne" className={className} style={{ height: `${h}px`, width: "auto", objectFit: "contain", verticalAlign: "middle", display: "inline-block", filter: filterStyle }} />;
   }
   const fontSz = Math.round(height * 0.85 * Math.max(0.5, Math.min(2.5, scale)));
-  return <b className={className} style={{ fontSize: `${fontSz}px`, color: invert ? "#FFCE20" : "#0f172a", fontWeight: 800, letterSpacing: "0.02em", verticalAlign: "middle" }}>{logo || "ulefone"}</b>;
+  return <b className={`brand-logo-wordmark ${invert ? "is-invert" : ""} ${className || ""}`.trim()} style={{ fontSize: `${fontSz}px`, fontWeight: 800, letterSpacing: "0.02em", verticalAlign: "middle" }}>{logo || "ulefone"}</b>;
 }
 
 const BRAND_PRESETS = [

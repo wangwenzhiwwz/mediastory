@@ -13363,9 +13363,9 @@ button.save-indicator.is-error:hover {
     color: #f5f5f5 !important;
   }
   .win-crumb.active {
-    background: #171717 !important;
-    border-color: #262626 !important;
-    color: #ffffff !important;
+    background: transparent !important;
+    border-color: transparent !important;
+    color: #fafafa !important;
   }
   .win-folder-count,
   .folder-count-pill {
@@ -15303,5 +15303,296 @@ button.save-indicator.is-error:hover {
   *::-webkit-scrollbar-thumb:active {
     background: rgba(255, 255, 255, 0.46);
     background-clip: content-box;
+  }
+}
+
+/* =========================================================================
+   Comprehensive Pure-Black OLED Dark Mode Polish (All Pages & Components)
+   ========================================================================= */
+.brand-logo-wordmark {
+  color: #0f172a;
+}
+.brand-logo-wordmark.is-invert {
+  color: #ffce20;
+}
+.editor-flow-page .shot-row.is-selected {
+  background: #fefce8 !important;
+  box-shadow: inset 3px 0 0 #ffbe18;
+}
+.editor-flow-page .shot-row.is-selected:hover {
+  background: #fef9c3 !important;
+}
+@media (prefers-color-scheme: dark) {
+  /* Core OLED black surfaces */
+  .project-shell,
+  .flow-page,
+  .notice-page,
+  .story-grid,
+  .plan-board,
+  .projects-main,
+  .projects-body {
+    background: #000000 !important;
+  }
+  .brand-logo-wordmark:not(.is-invert) {
+    color: #f4f4f5;
+  }
+  /* Preserve crisp dark wordmark on white A4 paper export & cover canvases */
+  .print-page .brand-logo-wordmark:not(.is-invert),
+  .cover-card-view .brand-logo-wordmark:not(.is-invert) {
+    color: #0f172a !important;
+  }
+
+  /* Project Header & Workflow Chevron subtle polish */
+  .project-header {
+    background: #070709 !important;
+    border-bottom-color: #1c1c21 !important;
+  }
+  .flow-nav button {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='62' viewBox='0 0 14 62' preserveAspectRatio='none'%3E%3Cpath d='M0.5 0 L13.2 31 L0.5 62' fill='none' stroke='%231f1f24' stroke-width='1.1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") !important;
+    color: #7c7c84 !important;
+  }
+  .flow-nav button:first-child {
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='62' viewBox='0 0 16 62' preserveAspectRatio='none'%3E%3Cpath d='M1.0 0 L14.8 31 L1.0 62' fill='none' stroke='%231f1f24' stroke-width='1.1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='62' viewBox='0 0 14 62' preserveAspectRatio='none'%3E%3Cpath d='M0.5 0 L13.2 31 L0.5 62' fill='none' stroke='%231f1f24' stroke-width='1.1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") !important;
+  }
+  .flow-nav button:hover:not(.active) {
+    background-color: #121216 !important;
+    color: #e4e4e7 !important;
+  }
+  .flow-nav button.active {
+    background-color: #19191e !important;
+    color: #fafafa !important;
+  }
+
+  /* Storyboard Editor: drag handle (fix white border!), selected row, empty slot, placeholders */
+  .editor-flow-page .drag-col-cell .drag-button {
+    background: #141418 !important;
+    border: 1px solid #2a2a30 !important;
+    color: #a1a1aa !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5) !important;
+  }
+  .editor-flow-page .drag-col-cell .drag-button:hover {
+    background: #1f1f25 !important;
+    border-color: #3f3f46 !important;
+    color: #ffffff !important;
+  }
+  .editor-flow-page .shot-row.is-selected,
+  .editor-flow-page .shot-row.row-even.is-selected,
+  .editor-flow-page .shot-row.row-odd.is-selected {
+    background: rgba(255, 190, 24, 0.1) !important;
+    box-shadow: inset 3px 0 0 #ffbe18 !important;
+  }
+  .editor-flow-page .shot-row.is-selected:hover {
+    background: rgba(255, 190, 24, 0.15) !important;
+  }
+  .editor-flow-page .shot-row.is-dragging {
+    background: #18181d !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65) !important;
+  }
+  .editor-flow-page .shot-row .row-image.is-empty {
+    background: #0f0f13 !important;
+    border: 1px dashed #2a2a30 !important;
+    box-shadow: none !important;
+  }
+  .editor-flow-page .shot-row .row-image.is-empty:hover {
+    background: rgba(255, 190, 24, 0.1) !important;
+    border-color: #ffbe18 !important;
+  }
+  .editor-flow-page .empty-img-plus {
+    color: #71717a !important;
+  }
+  .editor-flow-page .row-image.is-empty:hover .empty-img-plus {
+    color: #fcd34d !important;
+  }
+  .editor-flow-page .shot-row textarea::placeholder,
+  .editor-flow-page .shot-row input::placeholder,
+  .editor-flow-page .shot-size-cell .apple-select-trigger.is-placeholder .apple-select-value,
+  .editor-flow-page .movement-cell .apple-select-trigger.is-placeholder .apple-select-value {
+    color: #4f4f58 !important;
+  }
+  .editor-flow-page .shot-no-cell,
+  .editor-flow-page .duration-input,
+  .editor-flow-page .shot-row textarea,
+  .editor-flow-page .shot-row input.cell-input {
+    color: #e4e4e7 !important;
+  }
+  .editor-flow-page .head-add-column-btn {
+    color: #a1a1aa !important;
+  }
+  .editor-flow-page .head-add-column-btn:hover {
+    background: #ffbe18 !important;
+    color: #111827 !important;
+  }
+  .editor-flow-page .empty-table {
+    background: #0a0a0d !important;
+    border: 1px dashed #27272e !important;
+    color: #a1a1aa !important;
+  }
+  .editor-flow-page .empty-table:hover {
+    border-color: #ffbe18 !important;
+    color: #fcd34d !important;
+    background: rgba(255, 190, 24, 0.08) !important;
+  }
+  .editor-page-toolbar .save-indicator {
+    color: #71717a !important;
+  }
+  .editor-page-toolbar .save-indicator.is-saving {
+    color: #fbbf24 !important;
+  }
+  .editor-page-toolbar .save-indicator.is-error {
+    color: #f87171 !important;
+  }
+
+  /* Storyboard Popovers (Settings / Columns / Aspect Picker) */
+  .sb-aspect-item.active {
+    background: rgba(255, 190, 24, 0.14) !important;
+    border-color: #ffbe18 !important;
+    color: #fcd34d !important;
+  }
+  .sb-aspect-item.active .sb-aspect-thumb {
+    border-color: #ffbe18 !important;
+    background: rgba(255, 190, 24, 0.2) !important;
+  }
+  .col-pop-row.is-locked {
+    background: rgba(255, 255, 255, 0.03) !important;
+  }
+  .col-pop-row.is-locked .col-pop-label,
+  .col-pop-row.is-locked .col-pop-lock {
+    color: #71717a !important;
+  }
+  .col-pop-row.is-drop-target {
+    box-shadow: inset 0 -2px 0 #ffbe18 !important;
+  }
+  .col-settings-popover .col-pop-more-btn {
+    color: #d4d4d8 !important;
+  }
+  .col-settings-popover .col-pop-more-btn:hover {
+    background: rgba(255, 190, 24, 0.12) !important;
+    color: #fcd34d !important;
+  }
+
+  /* Storyboard Cards (故事板) */
+  .story-card {
+    background: #0b0b0e !important;
+    border-color: #202026 !important;
+  }
+  .story-card:hover {
+    border-color: #303038 !important;
+  }
+  .story-card .story-img,
+  .story-card-image,
+  .story-image {
+    background: #141418 !important;
+  }
+  .story-card p {
+    color: #a1a1aa !important;
+  }
+
+  /* Shooting Plan (拍摄计划) */
+  .plan-column {
+    background: #0b0b0e !important;
+    border-color: #202026 !important;
+  }
+  .plan-column > header {
+    background: #0b0b0e !important;
+    border-bottom-color: #1c1c22 !important;
+  }
+  .plan-shot {
+    border-bottom-color: #19191f !important;
+  }
+  .plan-shot:hover {
+    background: #141419 !important;
+  }
+  .plan-add-scene,
+  .add-scene-card {
+    background: #0b0b0e !important;
+    border: 1px dashed #27272e !important;
+    color: #a1a1aa !important;
+  }
+  .plan-add-scene:hover,
+  .add-scene-card:hover {
+    border-color: #ffbe18 !important;
+    color: #fcd34d !important;
+    background: rgba(255, 190, 24, 0.08) !important;
+  }
+
+  /* Shooting Notice (拍摄通告) */
+  .create-notice {
+    background: #0b0b0e !important;
+    border: 1px dashed #2a2a32 !important;
+    box-shadow: none !important;
+  }
+  .create-notice:hover {
+    border-color: #ffbe18 !important;
+    background: #111115 !important;
+  }
+  .notice-card,
+  .notice-summary {
+    background: #0b0b0e !important;
+    border-color: #202026 !important;
+    box-shadow: none !important;
+  }
+  .notice-details div {
+    background: #131317 !important;
+    border: 1px solid #1e1e24 !important;
+  }
+  .notice-details small {
+    color: #71717a !important;
+  }
+  .notice-card footer {
+    border-top-color: #1c1c22 !important;
+  }
+
+  /* Cover Modal, Brand Logo Editor & Sliders */
+  .cover-simple-tpl-pill {
+    background: #141418 !important;
+    border-color: #27272e !important;
+    color: #d4d4d8 !important;
+  }
+  .cover-simple-tpl-pill:hover {
+    background: #1c1c22 !important;
+    border-color: #3a3a42 !important;
+    color: #ffffff !important;
+  }
+  .cover-simple-tpl-pill.active {
+    background: rgba(255, 190, 24, 0.14) !important;
+    border-color: #ffbe18 !important;
+    color: #fcd34d !important;
+  }
+  .cover-logo-scale-control input[type="range"],
+  .brand-logo-editor input[type="range"] {
+    accent-color: #ffbe18 !important;
+  }
+  .brand-logo-editor.is-inline .export-custom-logo-bar {
+    background: #121216 !important;
+    border-color: #26262e !important;
+  }
+  .export-logo-thumb-preview,
+  .cover-logo-thumb {
+    background: #1a1a20 !important;
+    border-color: #2e2e36 !important;
+  }
+  .export-drawer-panel {
+    background: transparent !important;
+  }
+
+  /* Top Header More Popover & Home Empty/Hover Consistency */
+  .top-more-popover {
+    background: rgba(18, 18, 22, 0.94) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+  }
+  .projects-rail-divider,
+  .project-rail hr {
+    border-color: #1b1b20 !important;
+  }
+  .folder-open:focus-visible {
+    outline: 2px solid rgba(255, 190, 24, 0.55) !important;
+    outline-offset: 4px;
+    border-radius: 14px;
+  }
+  .home-content,
+  .projects-grid-wrap {
+    background: #000000 !important;
   }
 }
