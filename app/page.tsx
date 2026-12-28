@@ -7250,7 +7250,15 @@ export default function Home() {
   return (
     <main className="project-shell">
       <header className="project-header">
-        <button className="back-button" onClick={() => { setScreen("projects"); syncRouteState("projects", undefined, undefined, "push"); }}><ArrowLeft /></button>
+        <button
+          type="button"
+          className="back-button"
+          title="返回项目列表"
+          aria-label="返回项目列表"
+          onClick={() => { setScreen("projects"); syncRouteState("projects", undefined, undefined, "push"); }}
+        >
+          <ArrowLeft size={18} weight="regular" />
+        </button>
         <input className="project-name" value={project.name} onChange={(e) => updateProject({ name: e.target.value })} />
         <nav
           className="flow-nav"
@@ -7288,6 +7296,93 @@ export default function Home() {
           ))}
         </nav>
         <div className="project-tools">
+          {(tab === "分镜制作" || tab === "故事板") && (
+            <>
+              <button
+                type="button"
+                className="pill-button header-tool-btn is-ghost"
+                onClick={() => setShowScreeningModal(true)}
+                title="播放分镜动态故事板"
+                aria-label="放映"
+              >
+                <Play size={16} weight="regular" />
+                <span>放映</span>
+              </button>
+              <button
+                type="button"
+                className={`pill-button header-tool-btn is-ghost cover-btn ${project.cover?.enabled ? "is-cover-on" : ""}`}
+                onClick={() => setShowCoverModal(true)}
+                title={project.cover?.enabled ? "已启用脚本封面（点击编辑）" : "设置分镜脚本封面"}
+                aria-label="封面"
+              >
+                <FilmSlate size={16} weight="regular" />
+                <span>封面</span>
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="pill-button header-tool-btn is-primary-outline"
+            onClick={() => { setScreen("export"); syncRouteState("export", project?.id, tab, "push"); }}
+            title="导出 PDF / Excel"
+            aria-label="导出"
+          >
+            <Export size={16} weight="regular" />
+            <span>导出</span>
+          </button>
+          <div className="menu-anchor">
+            <button
+              type="button"
+              className="round-button header-tool-btn is-ghost is-icon-only"
+              onClick={(e) => {
+                e.stopPropagation();
+                setTopMoreMenu(!topMoreMenu);
+              }}
+              title="更多操作（撤回 / 重复 / 保存模板）"
+              aria-label="更多操作"
+            >
+              <DotsThree size={18} weight="bold" />
+            </button>
+            {topMoreMenu && (
+              <div className="action-popover top-more-popover" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTopMoreMenu(false);
+                    undo();
+                  }}
+                  disabled={historyIndex <= 0}
+                >
+                  <ArrowUUpLeft size={16} weight="regular" /> <span>撤回</span> <kbd>Ctrl Z</kbd>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTopMoreMenu(false);
+                    redo();
+                  }}
+                  disabled={historyIndex >= history.length - 1}
+                >
+                  <ArrowUUpRight size={16} weight="regular" /> <span>重复</span> <kbd>Ctrl ⇧ Z</kbd>
+                </button>
+                <div className="popover-divider" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTopMoreMenu(false);
+                    saveColumnTemplate();
+                  }}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
+                    <rect x="3" y="4" width="7" height="16" rx="2"/>
+                    <rect x="14" y="4" width="7" height="16" rx="2"/>
+                  </svg>
+                  <span>保存模板</span>
+                </button>
+              </div>
+            )}
+          </div>
+          <span className="header-tools-divider" aria-hidden="true" />
           <button
             type="button"
             className="top-user-avatar-btn"
@@ -7301,82 +7396,10 @@ export default function Home() {
               setShowAccountModal(true);
             }}
             title="WANGWENZHI - 账号设置"
+            aria-label="账号设置"
           >
             <UserWAvatar size={30} />
           </button>
-          <div className="menu-anchor">
-            <button
-              className="round-button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setTopMoreMenu(!topMoreMenu);
-              }}
-              title="更多操作"
-            >
-              <DotsThree weight="bold" />
-            </button>
-            {topMoreMenu && (
-              <div className="action-popover top-more-popover" onClick={(e) => e.stopPropagation()}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTopMoreMenu(false);
-                    undo();
-                  }}
-                  disabled={historyIndex <= 0}
-                >
-                  <ArrowUUpLeft /> <span>撤回</span> <kbd>Ctrl Z</kbd>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTopMoreMenu(false);
-                    redo();
-                  }}
-                  disabled={historyIndex >= history.length - 1}
-                >
-                  <ArrowUUpRight /> <span>重复</span> <kbd>Ctrl ⇧ Z</kbd>
-                </button>
-                <div className="popover-divider" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTopMoreMenu(false);
-                    saveColumnTemplate();
-                  }}
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                    <rect x="3" y="4" width="7" height="16" rx="2"/>
-                    <rect x="14" y="4" width="7" height="16" rx="2"/>
-                  </svg>
-                  <span>保存模板</span>
-                </button>
-              </div>
-            )}
-          </div>
-          {(tab === "分镜制作" || tab === "故事板") && (
-            <>
-              <button
-                type="button"
-                className="pill-button"
-                onClick={() => setShowScreeningModal(true)}
-                title="播放分镜动态故事板"
-              >
-                <Play weight="fill" /> 放映
-              </button>
-              <button
-                type="button"
-                className={`pill-button cover-btn ${project.cover?.enabled ? "active-brand-btn" : ""}`}
-                onClick={() => setShowCoverModal(true)}
-                title="设置分镜脚本固定封面模板"
-              >
-                <FilmSlate weight={project.cover?.enabled ? "fill" : "regular"} />
-                <span>脚本封面</span>
-                {project.cover?.enabled && <span className="active-dot" />}
-              </button>
-            </>
-          )}
-          <button className="pill-button" onClick={() => { setScreen("export"); syncRouteState("export", project?.id, tab, "push"); }}><Export /> 导出</button>
         </div>
       </header>
 
