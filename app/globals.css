@@ -4581,8 +4581,13 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   width: 9px !important;
   height: 9px !important;
 }
+.apple-select-wrap.is-cell {
+  padding: 0 4px;
+}
 .apple-select-wrap.is-cell .apple-select-clear {
-  right: 6px;
+  right: 7px;
+  width: 15px !important;
+  height: 15px !important;
 }
 .apple-select-wrap.is-compact .apple-select-clear {
   right: 5px;
@@ -4611,15 +4616,22 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
 }
 .apple-select-trigger.is-cell {
-  min-height: 36px;
-  padding: 0 22px;
+  min-height: 32px;
+  padding: 0 6px;
   justify-content: center;
   position: relative;
+}
+.apple-select-wrap.is-cell:hover .apple-select-trigger.is-cell,
+.apple-select-wrap.is-cell:focus-within .apple-select-trigger.is-cell,
+.apple-select-trigger.is-cell.is-open {
+  padding: 0 20px 0 6px;
 }
 .apple-select-trigger.is-cell .apple-select-value {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 5px;
+  max-width: 100%;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
@@ -4627,7 +4639,7 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 }
 .apple-select-trigger.is-cell .apple-select-caret {
   position: absolute;
-  right: 7px;
+  right: 5px;
   top: 50%;
   transform: translateY(-50%);
   opacity: 0;
@@ -10871,28 +10883,36 @@ button.save-indicator.is-error:hover {
   }
 }
 
-/* Subtle tonal rhythm pills in storyboard table 景别 column */
+/* Single-layer clean tonal pills in storyboard table 景别 & 运镜 columns (no nested box wasting width) */
 .shot-size-cell .apple-select-trigger:not(.is-placeholder) .apple-select-value {
-  display: inline-block;
-  padding: 3px 9px;
-  border-radius: 6px;
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0;
+  border-radius: 0;
+  font-size: 12.5px;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.25;
   white-space: nowrap;
-  background: #f4f4f5;
-  color: #27272a;
+  background: transparent;
+  color: inherit;
+}
+.shot-size-cell .apple-select-trigger .apple-select-value .shot-size-dot {
+  width: 5px;
+  height: 5px;
+  margin-right: 0;
 }
 .shot-size-cell[data-scale="wide"] .apple-select-trigger:not(.is-placeholder) .apple-select-value {
-  background: rgba(59, 130, 246, 0.12);
-  color: #1d4ed8;
+  background: transparent;
+  color: #0369a1;
 }
 .shot-size-cell[data-scale="mid"] .apple-select-trigger:not(.is-placeholder) .apple-select-value {
-  background: rgba(16, 185, 129, 0.12);
+  background: transparent;
   color: #047857;
 }
 .shot-size-cell[data-scale="close"] .apple-select-trigger:not(.is-placeholder) .apple-select-value {
-  background: rgba(245, 158, 11, 0.16);
+  background: transparent;
   color: #b45309;
 }
 
@@ -10919,17 +10939,17 @@ button.save-indicator.is-error:hover {
 .shot-size-dot.is-move-zoom { background: #8b5cf6; }
 .shot-size-dot.is-move-track { background: #f59e0b; }
 
-/* Subtle pill tint on selected shotSize & movement triggers */
-.apple-select-trigger.is-cell.tone-wide { background: rgba(14, 165, 233, 0.08); }
-.apple-select-trigger.is-cell.tone-mid { background: rgba(16, 185, 129, 0.08); }
-.apple-select-trigger.is-cell.tone-close { background: rgba(245, 158, 11, 0.1); }
-.apple-select-trigger.is-cell.tone-tight { background: rgba(249, 115, 22, 0.1); }
-.apple-select-trigger.is-cell.tone-custom { background: rgba(139, 92, 246, 0.09); }
-.apple-select-trigger.is-cell.tone-move-static { background: rgba(100, 116, 139, 0.1); }
-.apple-select-trigger.is-cell.tone-move-pan { background: rgba(14, 165, 233, 0.08); }
-.apple-select-trigger.is-cell.tone-move-dolly { background: rgba(16, 185, 129, 0.08); }
-.apple-select-trigger.is-cell.tone-move-zoom { background: rgba(139, 92, 246, 0.09); }
-.apple-select-trigger.is-cell.tone-move-track { background: rgba(245, 158, 11, 0.1); }
+/* Subtle pill tint & crisp readable text on selected shotSize & movement triggers */
+.apple-select-trigger.is-cell.tone-wide { background: rgba(14, 165, 233, 0.11); color: #0369a1; }
+.apple-select-trigger.is-cell.tone-mid { background: rgba(16, 185, 129, 0.11); color: #047857; }
+.apple-select-trigger.is-cell.tone-close { background: rgba(245, 158, 11, 0.13); color: #b45309; }
+.apple-select-trigger.is-cell.tone-tight { background: rgba(249, 115, 22, 0.13); color: #c2410c; }
+.apple-select-trigger.is-cell.tone-custom { background: rgba(139, 92, 246, 0.11); color: #6d28d9; }
+.apple-select-trigger.is-cell.tone-move-static { background: rgba(100, 116, 139, 0.11); color: #334155; }
+.apple-select-trigger.is-cell.tone-move-pan { background: rgba(14, 165, 233, 0.11); color: #0369a1; }
+.apple-select-trigger.is-cell.tone-move-dolly { background: rgba(16, 185, 129, 0.11); color: #047857; }
+.apple-select-trigger.is-cell.tone-move-zoom { background: rgba(139, 92, 246, 0.11); color: #6d28d9; }
+.apple-select-trigger.is-cell.tone-move-track { background: rgba(245, 158, 11, 0.13); color: #b45309; }
 
 /* Option row with hover trash button (deletable preset options) */
 .apple-select-option-row {
@@ -13310,33 +13330,33 @@ button.save-indicator.is-error:hover {
     background: #050505 !important;
   }
   .shot-size-cell .apple-select-trigger:not(.is-placeholder) .apple-select-value {
-    background: rgba(255, 255, 255, 0.08) !important;
-    color: #e5e5e5 !important;
+    background: transparent !important;
+    color: inherit !important;
   }
   .shot-size-cell[data-scale="wide"] .apple-select-trigger:not(.is-placeholder) .apple-select-value {
-    background: rgba(59, 130, 246, 0.18) !important;
-    color: #93c5fd !important;
+    background: transparent !important;
+    color: #7dd3fc !important;
   }
   .shot-size-cell[data-scale="mid"] .apple-select-trigger:not(.is-placeholder) .apple-select-value {
-    background: rgba(16, 185, 129, 0.16) !important;
+    background: transparent !important;
     color: #6ee7b7 !important;
   }
   .shot-size-cell[data-scale="close"] .apple-select-trigger:not(.is-placeholder) .apple-select-value {
-    background: rgba(245, 158, 11, 0.18) !important;
+    background: transparent !important;
     color: #fcd34d !important;
   }
 
   /* ---- Shot Size (景别) Polish in Pure Black Dark Mode ---- */
-  .apple-select-trigger.is-cell.tone-wide { background: rgba(56, 189, 248, 0.1) !important; }
-  .apple-select-trigger.is-cell.tone-mid { background: rgba(52, 211, 153, 0.1) !important; }
-  .apple-select-trigger.is-cell.tone-close { background: rgba(245, 158, 11, 0.12) !important; }
-  .apple-select-trigger.is-cell.tone-tight { background: rgba(249, 115, 22, 0.13) !important; }
-  .apple-select-trigger.is-cell.tone-custom { background: rgba(167, 139, 250, 0.12) !important; }
-  .apple-select-trigger.is-cell.tone-move-static { background: rgba(148, 163, 184, 0.12) !important; }
-  .apple-select-trigger.is-cell.tone-move-pan { background: rgba(56, 189, 248, 0.1) !important; }
-  .apple-select-trigger.is-cell.tone-move-dolly { background: rgba(52, 211, 153, 0.1) !important; }
-  .apple-select-trigger.is-cell.tone-move-zoom { background: rgba(167, 139, 250, 0.12) !important; }
-  .apple-select-trigger.is-cell.tone-move-track { background: rgba(245, 158, 11, 0.12) !important; }
+  .apple-select-trigger.is-cell.tone-wide { background: rgba(56, 189, 248, 0.14) !important; color: #7dd3fc !important; }
+  .apple-select-trigger.is-cell.tone-mid { background: rgba(52, 211, 153, 0.14) !important; color: #6ee7b7 !important; }
+  .apple-select-trigger.is-cell.tone-close { background: rgba(245, 158, 11, 0.16) !important; color: #fcd34d !important; }
+  .apple-select-trigger.is-cell.tone-tight { background: rgba(249, 115, 22, 0.16) !important; color: #fdba74 !important; }
+  .apple-select-trigger.is-cell.tone-custom { background: rgba(167, 139, 250, 0.15) !important; color: #c4b5fd !important; }
+  .apple-select-trigger.is-cell.tone-move-static { background: rgba(148, 163, 184, 0.14) !important; color: #cbd5e1 !important; }
+  .apple-select-trigger.is-cell.tone-move-pan { background: rgba(56, 189, 248, 0.14) !important; color: #7dd3fc !important; }
+  .apple-select-trigger.is-cell.tone-move-dolly { background: rgba(52, 211, 153, 0.14) !important; color: #6ee7b7 !important; }
+  .apple-select-trigger.is-cell.tone-move-zoom { background: rgba(167, 139, 250, 0.15) !important; color: #c4b5fd !important; }
+  .apple-select-trigger.is-cell.tone-move-track { background: rgba(245, 158, 11, 0.16) !important; color: #fcd34d !important; }
   .apple-select-opt-delete {
     color: #71717a !important;
   }
