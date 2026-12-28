@@ -14,6 +14,7 @@ type ExportShot = {
   no: number;
   image?: string;
   shotSize?: string;
+  movement?: string;
   duration?: number;
   description?: string;
   note?: string;
@@ -286,6 +287,7 @@ function getField(shot: ExportShot, key: string): string {
   switch (key) {
     case "no": return String(shot.no);
     case "shotSize": return shot.shotSize || "";
+    case "movement": return shot.movement || shot.customFields?.["movement"] || shot.customFields?.["运镜"] || "";
     case "duration": return shot.duration ? String(shot.duration) : "";
     case "content":
     case "description": return shot.description || "";
@@ -296,12 +298,27 @@ function getField(shot: ExportShot, key: string): string {
   }
 }
 
+function getPortraitColWeight(key: string): number {
+  switch (key) {
+    case "no": return 30;
+    case "shotSize": return 38;
+    case "content":
+    case "description": return 138;
+    case "note": return 90;
+    case "duration": return 34;
+    case "sellingPoint": return 64;
+    case "props": return 58;
+    case "movement": return 52;
+    default: return 60;
+  }
+}
+
 async function makePdf(project: ExportProject, exportType = "分镜", options?: ExportOptions) {
   const isPortrait = options?.orientation === "竖";
   if (exportType !== "分镜" && exportType !== "拍摄计划") return makeVisualPdf(project, exportType, options);
   const pageWidth = isPortrait ? 595.28 : 841.89;
   const pageHeight = isPortrait ? 841.89 : 595.28;
-  const left = 30;
+  const left = isPortrait ? 28 : 30;
   const tableWidth = pageWidth - left * 2;
   const doc = new PDFDocument({
     autoFirstPage: false,
@@ -325,32 +342,38 @@ async function makePdf(project: ExportProject, exportType = "分镜", options?: 
   const fitMode = project.storyboardSettings?.imageFit === "适应" || project.storyboardSettings?.imageFit === "contain" ? "contain" : "cover";
   const images = await Promise.all(project.shots.map((shot) => imageBuffer(shot.image, projectRatio, fitMode)));
 
-  const tableTop = 64;
-  const headerHeight = 26;
-  const imgPad = 5;
-  const rowHeight = options?.imageSize === "大" ? 112 : options?.imageSize === "中" ? 90 : 76;
-  const footerY = pageHeight - 36;
-  const availableBodyH = footerY - 10 - (tableTop + headerHeight);
+  const tableTop = isPortrait ? 72 : 64;
+  const headerHeight = isPortrait ? 30 : 26;
+  const imgPad = isPortrait ? 3.5 : 5;
+  const rowHeight = isPortrait
+    ? (options?.imageSize === "大" ? 82 : options?.imageSize === "中" ? 66 : 52)
+    : (options?.imageSize === "大" ? 112 : options?.imageSize === "中" ? 90 : 76);
+  const footerY = pageHeight - (isPortrait ? 34 : 36);
+  const availableBodyH = footerY - (isPortrait ? 14 : 10) - (tableTop + headerHeight);
   const rowsPerPage = Math.max(1, Math.floor(availableBodyH / rowHeight));
   const brandName = options?.brandLogo || project.client || "ulefone";
   const headerBg = options?.headerColor || "#000000";
+  const customHeaderLogoBuf = project.cover?.brandLogoImage ? await rawImageBuffer(project.cover.brandLogoImage) : null;
 
-  // Reserve exact aspect-matched width for image column so top/bottom/left/right padding are identical (5pt)
+  // Reserve exact aspect-matched width for image column so padding stays tight & uniform
   const hasImgCol = resolvedCols.some((c) => c.key === "image");
   const exactImgColW = hasImgCol
-    ? Math.min(Math.round(tableWidth * 0.34), Math.max(54, Math.round((rowHeight - imgPad * 2) * projectRatio + imgPad * 2)))
+    ? Math.min(Math.round(tableWidth * (isPortrait ? 0.24 : 0.34)), Math.max(isPortrait ? 52 : 54, Math.round((rowHeight - imgPad * 2) * projectRatio + imgPad * 2)))
     : 0;
   const remainingTableW = tableWidth - exactImgColW;
+  const colWeight = (c: ExportColumn) => isPortrait ? getPortraitColWeight(c.key) : (c.width || 100);
   const otherRawSum = resolvedCols
     .filter((c) => c.key !== "image")
-    .reduce((sum, c) => sum + (c.width || 100), 0) || 1;
+    .reduce((sum, c) => sum + colWeight(c), 0) || 1;
   const columns = resolvedCols.map((c) =>
-    c.key === "image" ? exactImgColW : Math.round(((c.width || 100) / otherRawSum) * remainingTableW)
+    c.key === "image" ? exactImgColW : Math.round((colWeight(c) / otherRawSum) * remainingTableW)
   );
   const widthDiff = tableWidth - columns.reduce((s, w) => s + w, 0);
   const lastNonImgIdx = columns.findLastIndex((_, idx) => resolvedCols[idx]?.key !== "image");
   if (lastNonImgIdx >= 0) columns[lastNonImgIdx] += widthDiff;
-  const headers = resolvedCols.map((c) => c.label);
+  const headers = resolvedCols.map((c) =>
+    isPortrait && c.key === "duration" ? "时长\n(秒)" : c.label
+  );
 
   
 function formatExportCoverDate(rawDate?: string, fallbackDue?: string) {
@@ -581,26 +604,36 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     const curTop = isFirstPage ? tableTop : 34;
 
     if (isFirstPage) {
-      doc.font(fontPath).fillColor("#111111").fontSize(20).text(project.name, left, 22, { lineGap: 0 });
+      doc.font(fontPath).fillColor("#111111").fontSize(isPortrait ? 18 : 20).text(project.name, left, isPortrait ? 24 : 22, { lineGap: 0 });
       const ulefonePath = path.join(process.cwd(), "public", "brands", "ulefone.png");
       const rugonePath = path.join(process.cwd(), "public", "brands", "rugone.png");
       const normBrand = brandName.toLowerCase().trim();
 
-      if (normBrand === "ulefone" && fs.existsSync(ulefonePath)) {
+      if (customHeaderLogoBuf) {
+        try {
+          const opened = (doc as any).openImage(customHeaderLogoBuf);
+          const ratio = opened && opened.height > 0 ? opened.width / opened.height : 4;
+          const maxH = ratio <= 1.35 ? 28 : 22;
+          const boxW = Math.min(110, Math.round(maxH * ratio));
+          doc.image(opened, left + tableWidth - boxW, ratio <= 1.35 ? 16 : 19, { fit: [boxW, maxH], align: "right" });
+        } catch {
+          doc.image(customHeaderLogoBuf, left + tableWidth - 110, 19, { fit: [110, 22], align: "right" });
+        }
+      } else if (normBrand === "ulefone" && fs.existsSync(ulefonePath)) {
         doc.image(ulefonePath, left + tableWidth - 110, 19, { fit: [110, 22], align: "right" });
       } else if (normBrand === "rugone" && fs.existsSync(rugonePath)) {
         doc.image(rugonePath, left + tableWidth - 110, 19, { fit: [110, 22], align: "right" });
       } else {
-        doc.fillColor("#F3A600").fontSize(20).text(brandName, left + tableWidth - 280, 19, {
+        doc.fillColor("#F3A600").fontSize(isPortrait ? 16 : 20).text(brandName, left + tableWidth - 280, 19, {
           width: 280,
           align: "right",
         });
       }
 
-      doc.fillColor("#555555").fontSize(8.5).text(
+      doc.fillColor("#555555").fontSize(isPortrait ? 8 : 8.5).text(
         `画幅比 ${project.format || "16:9"}  |  总镜头数 ${project.shots.length}个  |  总时长 ${totalDuration(project)}秒`,
         left + tableWidth - 360,
-        47,
+        isPortrait ? 52 : 47,
         { width: 360, align: "right" },
       );
     }
@@ -609,9 +642,10 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     let x = left;
     headers.forEach((header, index) => {
       drawCell(doc, header, x, curTop, columns[index], headerHeight, {
-        size: Math.round(10 * fontScale),
+        size: Math.round((isPortrait ? 8.5 : 10) * fontScale),
         color: "#FFFFFF",
         align: "center",
+        padding: 2,
       });
       x += columns[index];
     });
@@ -630,7 +664,13 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     const ulefonePath = path.join(process.cwd(), "public", "brands", "ulefone.png");
     const rugonePath = path.join(process.cwd(), "public", "brands", "rugone.png");
     const normBrand = brandName.toLowerCase().trim();
-    if (normBrand === "ulefone" && fs.existsSync(ulefonePath)) {
+    if (customHeaderLogoBuf) {
+      try {
+        doc.image(customHeaderLogoBuf, left, footerY - 2, { fit: [72, 18] });
+      } catch {
+        doc.font(fontPath).fillColor("#F3A600").fontSize(9.5).text(brandName, left, footerY + 2);
+      }
+    } else if (normBrand === "ulefone" && fs.existsSync(ulefonePath)) {
       doc.image(ulefonePath, left, footerY, { fit: [80, 16] });
     } else if (normBrand === "rugone" && fs.existsSync(rugonePath)) {
       doc.image(rugonePath, left, footerY, { fit: [80, 16] });
@@ -652,7 +692,7 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
 
     resolvedCols.forEach((col, i) => {
       const colW = columns[i];
-      doc.rect(x, rowY, colW, rowHeight).lineWidth(0.6).strokeColor("#B0B5B9").stroke();
+      doc.rect(x, rowY, colW, rowHeight).lineWidth(isPortrait ? 0.5 : 0.6).strokeColor(isPortrait ? "#9CA3AF" : "#B0B5B9").stroke();
 
       if (col.key === "image") {
         imgX = x;
@@ -662,14 +702,14 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
       }
 
       const value = getField(shot, col.key);
-      let fontSize = Math.round(10 * fontScale);
-      if (col.key === "no") fontSize = Math.round(11 * fontScale);
+      let fontSize = Math.round((isPortrait ? 8 : 10) * fontScale);
+      if (col.key === "no") fontSize = Math.round((isPortrait ? 8.5 : 11) * fontScale);
 
       drawCell(doc, value, x, rowY, colW, rowHeight, {
         align: "center",
         size: fontSize,
         color: "#000000",
-        padding: 5,
+        padding: isPortrait ? 3.5 : 5,
       });
       x += colW;
     });

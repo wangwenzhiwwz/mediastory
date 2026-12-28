@@ -2936,7 +2936,7 @@ export default function Home() {
   const visibleColumnSettings = useMemo(() => columnSettings.filter((column) => column.visible), [columnSettings]);
   const exportRowsPerPage = useMemo(() => {
     if (orientation === "竖") {
-      return imageSizeSetting === "大" ? 6 : imageSizeSetting === "中" ? 7 : 9;
+      return imageSizeSetting === "大" ? 8 : imageSizeSetting === "中" ? 10 : 13;
     }
     return imageSizeSetting === "大" ? 4 : imageSizeSetting === "中" ? 5 : 6;
   }, [orientation, imageSizeSetting]);
@@ -2964,12 +2964,30 @@ export default function Home() {
   }, [visibleColumnSettings, maxColumns]);
   const activeAspect = useMemo(() => parseAspectRatio(project?.format), [project?.format]);
   const exportGridTemplate = useMemo(() => {
-    const rowPx = imageSizeSetting === "大" ? 130 : imageSizeSetting === "中" ? 108 : 90;
-    const imgColPx = Math.min(340, Math.max(60, Math.round((rowPx - 10) * activeAspect.ratio + 10)));
+    const isP = orientation === "竖";
+    const rowPx = isP
+      ? (imageSizeSetting === "大" ? 100 : imageSizeSetting === "中" ? 82 : 68)
+      : (imageSizeSetting === "大" ? 130 : imageSizeSetting === "中" ? 108 : 90);
+    const imgPad = isP ? 4 : 5;
+    const imgColPx = Math.min(isP ? 190 : 340, Math.max(isP ? 64 : 60, Math.round((rowPx - imgPad * 2) * activeAspect.ratio + imgPad * 2)));
+    const pWeight = (k: string) => {
+      switch (k) {
+        case "no": return 38;
+        case "shotSize": return 52;
+        case "content":
+        case "description": return 184;
+        case "note": return 122;
+        case "duration": return 46;
+        case "sellingPoint": return 86;
+        case "props": return 78;
+        case "movement": return 70;
+        default: return 80;
+      }
+    };
     return exportColumns
-      .map((c) => (c.key === "image" ? `${imgColPx}px` : `${Math.max(46, Math.round(c.width || 100))}fr`))
+      .map((c) => (c.key === "image" ? `${imgColPx}px` : `${isP ? pWeight(c.key) : Math.max(46, Math.round(c.width || 100))}fr`))
       .join(" ");
-  }, [exportColumns, imageSizeSetting, activeAspect.ratio]);
+  }, [exportColumns, imageSizeSetting, activeAspect.ratio, orientation]);
   const sbSettings = project?.storyboardSettings || {};
   const sbFontSize = sbSettings.fontSize || "小";
   const sbImageFit = sbSettings.imageFit || "填充";
@@ -7043,10 +7061,10 @@ export default function Home() {
             </div>
           </article>
         )}
-        {exportType === "分镜" && storyboardPages.map((shots, pageIndex) => previewPage(<div className="print-table">
+        {exportType === "分镜" && storyboardPages.map((shots, pageIndex) => previewPage(<div className={`print-table ${orientation === "竖" ? "is-portrait-density" : ""}`}>
             <div className="print-table-head" style={{ background: headerColor, gridTemplateColumns: exportGridTemplate }}>
               {exportColumns.map((col) => (
-                <span key={col.key}>{col.label}</span>
+                <span key={col.key}>{orientation === "竖" && col.key === "duration" ? <>时长<br />(秒)</> : col.label}</span>
               ))}
             </div>
             {shots.map((shot) => (

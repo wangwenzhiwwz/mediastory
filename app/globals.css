@@ -2596,11 +2596,61 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
   padding-top: 38px !important;
 }
 .print-page.a4-portrait {
-  max-width: min(760px, calc(100vw - 360px)) !important;
+  width: 794px !important;
+  min-width: 794px !important;
+  max-width: none !important;
   box-sizing: border-box !important;
-  width: 100% !important;
   height: auto !important;
-  min-height: 1060px;
+  min-height: 1123px !important;
+  padding: 34px 36px 28px !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+.print-page.a4-portrait header {
+  margin-bottom: 12px !important;
+}
+.print-page.a4-portrait footer {
+  margin-top: auto !important;
+  padding-top: 12px !important;
+}
+.print-page.a4-portrait .print-table.is-portrait-density {
+  border: 1px solid #52525b !important;
+}
+.print-page.a4-portrait .print-table.is-portrait-density .print-table-head {
+  height: 36px !important;
+}
+.print-page.a4-portrait .print-table.is-portrait-density .print-table-head > * {
+  font-size: 11.5px !important;
+  line-height: 1.2 !important;
+  padding: 2px 3px !important;
+}
+.print-page.a4-portrait .print-table.is-portrait-density .print-table-row {
+  height: 68px !important;
+  border-top: 1px solid #9ca3af !important;
+}
+.print-stage.img-size-md .print-page.a4-portrait .print-table.is-portrait-density .print-table-row {
+  height: 82px !important;
+}
+.print-stage.img-size-lg .print-page.a4-portrait .print-table.is-portrait-density .print-table-row {
+  height: 100px !important;
+}
+.print-page.a4-portrait .print-table.is-portrait-density .print-table-row > * {
+  border-right: 1px solid #9ca3af !important;
+  padding: 3px 5px !important;
+  font-size: 11px !important;
+  line-height: 1.38 !important;
+}
+.print-page.a4-portrait .print-table.is-portrait-density .print-table-row > *:last-child {
+  border-right: 0 !important;
+}
+.print-page.a4-portrait .print-table.is-portrait-density .print-img-cell {
+  padding: 3px !important;
+}
+.print-page.a4-portrait .print-table.is-portrait-density .print-img-cell img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 1px !important;
 }
 .print-table {
   width: 100% !important;
