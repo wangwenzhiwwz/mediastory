@@ -386,6 +386,62 @@ function formatExportCoverDate(rawDate?: string, fallbackDue?: string) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
+async function prepareCoverHeroForPdf(buf: Buffer | null): Promise<{ buffer: Buffer; isCutout: boolean } | null> {
+  if (!buf) return null;
+  try {
+    const { data, info } = await sharp(buf)
+      .rotate()
+      .resize({ width: 1400, height: 1400, fit: "inside", withoutEnlargement: true })
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+
+    const { width, height, channels } = info;
+    if (width < 4 || height < 4) return { buffer: buf, isCutout: false };
+    const sample = (x: number, y: number) => {
+      const i = (y * width + x) * channels;
+      return [data[i], data[i + 1], data[i + 2], data[i + 3]];
+    };
+    const inset = Math.min(4, Math.floor(Math.min(width, height) / 10));
+    const corners = [
+      sample(inset, inset),
+      sample(width - 1 - inset, inset),
+      sample(inset, height - 1 - inset),
+      sample(width - 1 - inset, height - 1 - inset),
+    ];
+
+    const transparentCorners = corners.filter(([, , , a]) => a < 210).length;
+    if (transparentCorners >= 3) {
+      const out = await sharp(data, { raw: { width, height, channels } })
+        .flatten({ background: { r: 244, g: 244, b: 246 } })
+        .png()
+        .toBuffer();
+      return { buffer: out, isCutout: true };
+    }
+
+    const whiteCorners = corners.filter(([r, g, b, a]) => a >= 210 && r > 234 && g > 234 && b > 234).length;
+    if (whiteCorners >= 3) {
+      // Match CSS mix-blend-mode: multiply against #F4F4F6 pedestal so zero white box shows
+      const outData = Buffer.from(data);
+      for (let i = 0; i < outData.length; i += channels) {
+        outData[i] = Math.round((outData[i] * 244) / 255);
+        outData[i + 1] = Math.round((outData[i + 1] * 244) / 255);
+        outData[i + 2] = Math.round((outData[i + 2] * 246) / 255);
+        outData[i + 3] = 255;
+      }
+      const out = await sharp(outData, { raw: { width, height, channels } })
+        .removeAlpha()
+        .png()
+        .toBuffer();
+      return { buffer: out, isCutout: true };
+    }
+
+    return { buffer: buf, isCutout: false };
+  } catch {
+    return { buffer: buf, isCutout: false };
+  }
+}
+
 async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, heroBuffer: Buffer | null) {
   doc.addPage();
   const cover = project.cover;
@@ -500,6 +556,8 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     return;
   }
 
+  const preparedHero = await prepareCoverHeroForPdf(heroBuffer);
+
   if (t === "editorial") {
     doc.rect(0, 0, pageWidth, pageHeight).fill("#FFFFFF");
     const padX = 40;
@@ -511,16 +569,20 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
     const rightW = pageWidth - padX - rightX;
 
     doc.roundedRect(padX, padY, leftW, leftH, 12).fill("#F4F4F6");
-    if (heroBuffer) {
+    if (preparedHero) {
       doc.save();
       doc.roundedRect(padX, padY, leftW, leftH, 12).clip();
-      doc.image(heroBuffer, padX + 12, padY + 12, { width: leftW - 24, height: leftH - 24, fit: [leftW - 24, leftH - 24], align: "center", valign: "center" });
+      if (preparedHero.isCutout) {
+        doc.image(preparedHero.buffer, padX + 18, padY + 18, { width: leftW - 36, height: leftH - 36, fit: [leftW - 36, leftH - 36], align: "center", valign: "center" });
+      } else {
+        doc.image(preparedHero.buffer, padX, padY, { cover: [leftW, leftH], align: "center", valign: "center" });
+      }
       doc.restore();
     }
 
     doc.roundedRect(rightX, padY + 2, 76, 18, 9).fill("#FEF3C7");
     doc.font(fontPath).fillColor("#B45309").fontSize(8.5).text("STORYBOARD", rightX, padY + 6, { width: 76, align: "center" });
-    drawBrand(rightX + rightW - 110, padY, 110, 22, "right");
+    drawBrand(rightX + rightW - 96, padY + 1, 96, 19, "right");
     doc.rect(rightX, padY + 34, rightW, 0.75).fill("#ECECEF");
 
     const centerY = Math.round(pageHeight * 0.36);
@@ -533,7 +595,16 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
       doc.fillColor("#71717A").fontSize(11).text(description, rightX, afterY + 10, { width: rightW });
       afterY += 10 + doc.heightOfString(description, { width: rightW });
     }
-    doc.fillColor("#52525B").fontSize(10).text(`${project.format || "16:9"}   ·   ${project.shots.length} 镜   ·   ${totalSec} 秒`, rightX, afterY + 16, { width: rightW });
+    const specPills = [project.format || "16:9", `${project.shots.length} 镜`, `${totalSec} 秒`];
+    let pillX = rightX;
+    const pillY = afterY + 16;
+    doc.font(fontPath).fontSize(9.5);
+    specPills.forEach((label) => {
+      const pw = Math.ceil(doc.widthOfString(label)) + 16;
+      doc.roundedRect(pillX, pillY, pw, 20, 10).fillAndStroke("#F4F4F5", "#E4E4E7");
+      doc.fillColor("#52525B").text(label, pillX, pillY + 5, { width: pw, align: "center", lineBreak: false });
+      pillX += pw + 7;
+    });
 
     doc.rect(rightX, pageHeight - padY - 50, rightW, 0.75).fill("#E4E4E7");
     const eMeta = [
@@ -564,10 +635,14 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   const cHeroW = pageWidth - 88;
   const cHeroH = Math.round(pageHeight * 0.50);
   doc.roundedRect(44, 76, cHeroW, cHeroH, 10).fill("#F4F4F6");
-  if (heroBuffer) {
+  if (preparedHero) {
     doc.save();
     doc.roundedRect(44, 76, cHeroW, cHeroH, 10).clip();
-    doc.image(heroBuffer, 44, 76, { width: cHeroW, height: cHeroH, fit: [cHeroW, cHeroH], align: "center", valign: "center" });
+    if (preparedHero.isCutout) {
+      doc.image(preparedHero.buffer, 44 + 14, 76 + 14, { width: cHeroW - 28, height: cHeroH - 28, fit: [cHeroW - 28, cHeroH - 28], align: "center", valign: "center" });
+    } else {
+      doc.image(preparedHero.buffer, 44, 76, { cover: [cHeroW, cHeroH], align: "center", valign: "center" });
+    }
     doc.restore();
   }
 
@@ -784,14 +859,9 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   }
 
   if (project.cover?.enabled) {
-    let heroImgBuf = images[0] || null;
-    if (project.cover.template === "editorial") {
-      const editorialSrc = project.cover.heroImage || project.shots[0]?.image;
-      heroImgBuf = (editorialSrc ? await rawImageBuffer(editorialSrc) : null) || heroImgBuf;
-    } else if (project.cover.heroImage && project.cover.heroImage !== project.shots[0]?.image) {
-      heroImgBuf = (await imageBuffer(project.cover.heroImage)) || heroImgBuf;
-    }
-    await drawCoverPage(doc, project, heroImgBuf);
+    const coverHeroSrc = project.cover.heroImage || project.shots[0]?.image;
+    const rawCoverBuf = coverHeroSrc ? await rawImageBuffer(coverHeroSrc) : null;
+    await drawCoverPage(doc, project, rawCoverBuf || images[0] || null);
   }
 
   let y = pageHeader();
