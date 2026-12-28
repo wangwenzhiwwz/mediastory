@@ -5954,85 +5954,78 @@ export default function Home() {
 
         {currentFolderId && (
           <div className="projects-breadcrumb-bar">
-            <div className="projects-breadcrumb-left">
+            <button
+              type="button"
+              className="win-up-btn"
+              title="返回上一级"
+              aria-label="返回上一级"
+              onClick={() => {
+                const cur = projectGroups.find((g) => g.id === currentFolderId);
+                setActiveGroupId(cur?.parentId || "all");
+              }}
+            >
+              <ArrowLeft size={16} weight="regular" />
+            </button>
+            <nav className="win-breadcrumbs" aria-label="文件夹路径">
               <button
                 type="button"
-                className="win-up-btn"
-                title="返回上一级"
-                onClick={() => {
-                  const cur = projectGroups.find((g) => g.id === currentFolderId);
-                  setActiveGroupId(cur?.parentId || "all");
+                className={`win-crumb ${dropGroupId === "all" ? "is-drop-target" : ""}`}
+                onClick={() => setActiveGroupId("all")}
+                onDragOver={(e) => {
+                  if (!draggingProjectId && !draggingGroupId) return;
+                  e.preventDefault();
+                  setDropGroupId("all");
+                }}
+                onDragLeave={() => {
+                  if (dropGroupId === "all") setDropGroupId(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const pid = draggingProjectId || e.dataTransfer.getData("application/x-project-id");
+                  const gid = draggingGroupId || e.dataTransfer.getData("application/x-group-id");
+                  if (pid) moveProjectToGroup(pid, "");
+                  else if (gid) moveGroupToParent(gid, "");
+                  setDraggingProjectId(null);
+                  setDraggingGroupId(null);
+                  setDropGroupId(null);
                 }}
               >
-                <ArrowLeft weight="bold" />
-                <span>返回上一级</span>
+                <span>我的项目</span>
               </button>
-              <nav className="win-breadcrumbs" aria-label="文件夹路径">
-                <button
-                  type="button"
-                  className={`win-crumb ${dropGroupId === "all" ? "is-drop-target" : ""}`}
-                  onClick={() => setActiveGroupId("all")}
-                  onDragOver={(e) => {
-                    if (!draggingProjectId && !draggingGroupId) return;
-                    e.preventDefault();
-                    setDropGroupId("all");
-                  }}
-                  onDragLeave={() => {
-                    if (dropGroupId === "all") setDropGroupId(null);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const pid = draggingProjectId || e.dataTransfer.getData("application/x-project-id");
-                    const gid = draggingGroupId || e.dataTransfer.getData("application/x-group-id");
-                    if (pid) moveProjectToGroup(pid, "");
-                    else if (gid) moveGroupToParent(gid, "");
-                    setDraggingProjectId(null);
-                    setDraggingGroupId(null);
-                    setDropGroupId(null);
-                  }}
-                >
-                  <FolderOpen />
-                  <span>我的项目</span>
-                </button>
-                {breadcrumbPath.map((crumb, idx) => {
-                  const isLast = idx === breadcrumbPath.length - 1;
-                  return (
-                    <div key={crumb.id} className="win-crumb-item">
-                      <span className="win-crumb-sep">/</span>
-                      <button
-                        type="button"
-                        className={`win-crumb ${isLast ? "active" : ""} ${dropGroupId === crumb.id ? "is-drop-target" : ""}`}
-                        onClick={() => setActiveGroupId(crumb.id)}
-                        onDragOver={(e) => {
-                          if ((!draggingProjectId && !draggingGroupId) || draggingGroupId === crumb.id) return;
-                          e.preventDefault();
-                          setDropGroupId(crumb.id);
-                        }}
-                        onDragLeave={() => {
-                          if (dropGroupId === crumb.id) setDropGroupId(null);
-                        }}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          const pid = draggingProjectId || e.dataTransfer.getData("application/x-project-id");
-                          const gid = draggingGroupId || e.dataTransfer.getData("application/x-group-id");
-                          if (pid) moveProjectToGroup(pid, crumb.id);
-                          else if (gid) moveGroupToParent(gid, crumb.id);
-                          setDraggingProjectId(null);
-                          setDraggingGroupId(null);
-                          setDropGroupId(null);
-                        }}
-                      >
-                        <Folder weight={isLast ? "fill" : "regular"} />
-                        <span>{crumb.name}</span>
-                      </button>
-                    </div>
-                  );
-                })}
-              </nav>
-            </div>
-            <button type="button" className="win-new-folder-btn" onClick={handleCreateGroup}>
-              <Folder weight="bold" size={14} /> 新建子文件夹
-            </button>
+              {breadcrumbPath.map((crumb, idx) => {
+                const isLast = idx === breadcrumbPath.length - 1;
+                return (
+                  <div key={crumb.id} className="win-crumb-item">
+                    <span className="win-crumb-sep">/</span>
+                    <button
+                      type="button"
+                      className={`win-crumb ${isLast ? "active" : ""} ${dropGroupId === crumb.id ? "is-drop-target" : ""}`}
+                      onClick={() => setActiveGroupId(crumb.id)}
+                      onDragOver={(e) => {
+                        if ((!draggingProjectId && !draggingGroupId) || draggingGroupId === crumb.id) return;
+                        e.preventDefault();
+                        setDropGroupId(crumb.id);
+                      }}
+                      onDragLeave={() => {
+                        if (dropGroupId === crumb.id) setDropGroupId(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const pid = draggingProjectId || e.dataTransfer.getData("application/x-project-id");
+                        const gid = draggingGroupId || e.dataTransfer.getData("application/x-group-id");
+                        if (pid) moveProjectToGroup(pid, crumb.id);
+                        else if (gid) moveGroupToParent(gid, crumb.id);
+                        setDraggingProjectId(null);
+                        setDraggingGroupId(null);
+                        setDropGroupId(null);
+                      }}
+                    >
+                      <span>{crumb.name}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </nav>
           </div>
         )}
 
