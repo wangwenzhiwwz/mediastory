@@ -2868,6 +2868,9 @@ export default function Home() {
   const [newTemplateName, setNewTemplateName] = useState<string>("");
   const [resizingColKey, setResizingColKey] = useState<string | null>(null);
   const [topMoreMenu, setTopMoreMenu] = useState(false);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [commandQuery, setCommandQuery] = useState("");
+  const [commandIndex, setCommandIndex] = useState(0);
   const [storyboardSettingsMenu, setStoryboardSettingsMenu] = useState(false);
   const [settingsSubmenu, setSettingsSubmenu] = useState<"fontSize" | "aspect" | "imageFit" | "textAlign" | "shotNo" | "templates" | null>("aspect");
   const [history, setHistory] = useState<Array<{ shots: Shot[]; columnSettings: ColumnSetting[] }>>([]);
@@ -3462,6 +3465,7 @@ export default function Home() {
         setShowTemplatesLibraryModal(false); setShowSaveTemplateModal(false); setShowNewTemplateModal(false);
         setEditingTemplate(null); setTemplateMenuId(null); setShowColumnModal(false); setShowColPopover(false);
         setShowBatchShotsFillModal(false); setShowMovePositionModal(false);
+        setShowCommandPalette(false);
         setPlanModalDraft(null); setEditingShot(null); setConfirmDialog(null);
         setProjectMenu(null); setFolderMenuId(null);
         setFullscreenImage(null);
@@ -3481,10 +3485,21 @@ export default function Home() {
         }
         return;
       }
-      if (((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") || event.key === "/") {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setShowCommandPalette((v) => {
+          if (!v) {
+            setCommandQuery("");
+            setCommandIndex(0);
+          }
+          return !v;
+        });
+        return;
+      }
+      if (event.key === "/") {
         const target = event.target as HTMLElement | null;
         const isTyping = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
-        if (screen === "projects" && (!isTyping || event.key.toLowerCase() === "k")) {
+        if (screen === "projects" && !isTyping) {
           event.preventDefault();
           searchInputRef.current?.focus();
           searchInputRef.current?.select();
@@ -4946,6 +4961,60 @@ export default function Home() {
     }
   }
 
+  function focusAdjacentShotCell(currentEl: HTMLElement, colKey: string, deltaRow: number) {
+    if (!project) return;
+    const rowEl = currentEl.closest("[data-shot-row-idx]") as HTMLElement | null;
+    if (!rowEl) return;
+    const curIdx = Number(rowEl.getAttribute("data-shot-row-idx"));
+    if (Number.isNaN(curIdx)) return;
+    const nextIdx = curIdx + deltaRow;
+    if (nextIdx < 0 || nextIdx >= project.shots.length) return;
+    const target = document.querySelector<HTMLElement>(
+      `[data-shot-row-idx="${nextIdx}"] [data-shot-col="${colKey}"]`
+    );
+    if (target) {
+      target.focus();
+      if (target instanceof HTMLInputElement && target.type === "number") {
+        target.select();
+      }
+    }
+  }
+
+  function handleShotInputKeyDown(e: React.KeyboardEvent<HTMLInputElement>, colKey: string) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      focusAdjacentShotCell(e.currentTarget, colKey, e.shiftKey ? -1 : 1);
+    } else if (e.key === "Escape") {
+      e.currentTarget.blur();
+    }
+  }
+
+  function handleShotTextareaKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>, colKey: string) {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      e.preventDefault();
+      focusAdjacentShotCell(e.currentTarget, colKey, e.shiftKey ? -1 : 1);
+    } else if (e.altKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      focusAdjacentShotCell(e.currentTarget, colKey, e.key === "ArrowDown" ? 1 : -1);
+    } else if (e.key === "Escape") {
+      e.currentTarget.blur();
+    }
+  }
+
+  function fillEmptyDurations(defaultSec = 2) {
+    if (!project) return;
+    const emptyCount = project.shots.filter((s) => !(Number(s.duration) > 0)).length;
+    if (emptyCount === 0) {
+      setToast("所有镜头都已填写时长");
+      return;
+    }
+    const nextShots = project.shots.map((s) =>
+      Number(s.duration) > 0 ? s : { ...s, duration: defaultSec }
+    );
+    updateProject({ shots: nextShots });
+    setToast(`已为 ${emptyCount} 个未填时长的镜头自动填充 ${defaultSec} 秒`);
+  }
+
   function handleAppendImportedShots() {
     if (!importModalData || !project) return;
     const currentCount = project.shots.length;
@@ -4955,13 +5024,15 @@ export default function Home() {
       no: currentCount + idx + 1,
     }));
     const updatedShots = [...project.shots, ...renumberedShots];
+    const addedDur = Math.round(renumberedShots.reduce((sum, s) => sum + (Number(s.duration) || 0), 0) * 10) / 10;
     updateProject({ shots: updatedShots });
-    setToast(`已成功追加 ${renumberedShots.length} 个镜头`);
+    setToast(`已成功追加 ${renumberedShots.length} 个镜头${addedDur > 0 ? ` · 新增时长 ${addedDur}秒` : ""}`);
     setImportModalData(null);
   }
 
   function handleReplaceProjectShots() {
     if (!importModalData || !project) return;
+    const repDur = Math.round(importModalData.shots.reduce((sum, s) => sum + (Number(s.duration) || 0), 0) * 10) / 10;
     updateProject({
       shots: importModalData.shots,
       columnSettings: importModalData.columnSettings?.length ? importModalData.columnSettings : columnSettings,
@@ -4969,7 +5040,7 @@ export default function Home() {
     if (importModalData.columnSettings?.length) {
       setColumnSettings(importModalData.columnSettings);
     }
-    setToast(`已更新当前分镜，共 ${importModalData.shots.length} 个镜头`);
+    setToast(`已更新当前分镜，共 ${importModalData.shots.length} 个镜头${repDur > 0 ? ` · 总时长 ${repDur}秒` : ""}`);
     setImportModalData(null);
   }
 
@@ -7937,8 +8008,17 @@ export default function Home() {
           <button
             type="button"
             className="pill-button header-tool-btn is-primary-outline"
-            onClick={() => { setScreen("export"); syncRouteState("export", project?.id, tab, "push"); }}
-            title="导出 PDF / Excel"
+            onClick={() => {
+              const targetExportType =
+                tab === "故事板" ? "故事板"
+                  : tab === "拍摄计划" ? "拍摄计划"
+                    : tab === "拍摄通告" ? "拍摄通告"
+                      : "分镜";
+              setExportType(targetExportType);
+              setScreen("export");
+              syncRouteState("export", project?.id, tab, "push");
+            }}
+            title={`导出当前${tab === "分镜制作" ? "分镜" : tab} (PDF / Excel)`}
             aria-label="导出"
           >
             <Export size={16} weight="regular" />
@@ -7978,6 +8058,19 @@ export default function Home() {
                   disabled={historyIndex >= history.length - 1}
                 >
                   <ArrowUUpRight size={16} weight="regular" /> <span>重复</span> <kbd>Ctrl ⇧ Z</kbd>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTopMoreMenu(false);
+                    setShowCommandPalette(true);
+                    setCommandQuery("");
+                    setCommandIndex(0);
+                  }}
+                >
+                  <MagnifyingGlass size={16} weight="regular" />
+                  <span>快捷命令</span>
+                  <kbd>⌘K</kbd>
                 </button>
                 <div className="popover-divider" />
                 <button
@@ -8141,6 +8234,15 @@ export default function Home() {
                         }}
                       >
                         <CirclesFour /> 选中已制作镜头
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectionMenu(false);
+                          fillEmptyDurations(2);
+                        }}
+                      >
+                        <Clock weight="regular" /> 填充空白时长 (2秒)
                       </button>
                       <div className="popover-divider" />
                       <button
@@ -8707,7 +8809,7 @@ export default function Home() {
               ))}
             </datalist>
             {project.shots.map((shot, shotIdx) => (
-              <div className="table-wrap" key={shot.id}>
+              <div className="table-wrap" key={shot.id} data-shot-row-idx={shotIdx}>
                 <button
                   type="button"
                   className={`insert-shot insert-shot-before${shotIdx === 0 ? " is-first-row" : ""}`}
@@ -9043,13 +9145,16 @@ export default function Home() {
                             </button>
                             <input
                               className="duration-input"
+                              data-shot-col="duration"
                               type="number"
                               inputMode="decimal"
                               step="any"
                               min="0"
                               value={shot.duration || ""}
                               placeholder="秒数"
+                              title="Enter 跳至下一镜，Shift+Enter 跳至上一镜"
                               onFocus={(e) => e.currentTarget.select()}
+                              onKeyDown={(e) => handleShotInputKeyDown(e, "duration")}
                               onWheel={(e) => e.currentTarget.blur()}
                               onChange={(e) => {
                                 const raw = e.target.value;
@@ -9080,8 +9185,10 @@ export default function Home() {
                       return (
                         <div key={column.key}>
                           <textarea
+                            data-shot-col="content"
                             placeholder="输入内容"
                             value={shot.description}
+                            onKeyDown={(e) => handleShotTextareaKeyDown(e, "content")}
                             onChange={(e) => updateShot(shot.id, { description: e.target.value })}
                           />
                         </div>
@@ -9091,8 +9198,10 @@ export default function Home() {
                       return (
                         <div key={column.key}>
                           <textarea
+                            data-shot-col="note"
                             placeholder="输入备注"
                             value={shot.note || ""}
+                            onKeyDown={(e) => handleShotTextareaKeyDown(e, "note")}
                             onChange={(e) => updateShot(shot.id, { note: e.target.value })}
                           />
                         </div>
@@ -9103,8 +9212,10 @@ export default function Home() {
                       return (
                         <div key={column.key}>
                           <textarea
+                            data-shot-col="sellingPoint"
                             placeholder="输入卖点"
                             value={val}
+                            onKeyDown={(e) => handleShotTextareaKeyDown(e, "sellingPoint")}
                             onChange={(e) => updateShot(shot.id, {
                               sellingPoint: e.target.value,
                               customFields: { ...(shot.customFields || {}), [column.key]: e.target.value, 卖点: e.target.value }
@@ -9118,8 +9229,10 @@ export default function Home() {
                       return (
                         <div key={column.key}>
                           <textarea
+                            data-shot-col="props"
                             placeholder="输入道具"
                             value={val}
+                            onKeyDown={(e) => handleShotTextareaKeyDown(e, "props")}
                             onChange={(e) => updateShot(shot.id, {
                               props: e.target.value,
                               customFields: { ...(shot.customFields || {}), [column.key]: e.target.value, 道具: e.target.value }
@@ -9133,9 +9246,11 @@ export default function Home() {
                         <div key={column.key}>
                           <input
                             className="cell-input"
+                            data-shot-col="scene"
                             list="project-scene-list"
                             placeholder="选择或输入场次"
                             value={shot.scene}
+                            onKeyDown={(e) => handleShotInputKeyDown(e, "scene")}
                             onChange={(e) => updateShot(shot.id, { scene: e.target.value })}
                           />
                         </div>
@@ -11030,6 +11145,101 @@ export default function Home() {
           </section>
         </div>
       )}
+      {showCommandPalette && (() => {
+        const q = commandQuery.trim().toLowerCase();
+        const cmds: Array<{ id: string; group: string; label: string; hint?: string; run: () => void }> = [];
+        if (project) {
+          cmds.push(
+            { id: "tab-edit", group: "当前项目", label: "切换到：分镜制作", hint: "表格编辑", run: () => { setScreen("project"); setTab("分镜制作"); syncRouteState("project", project.id, "分镜制作", "push"); } },
+            { id: "tab-story", group: "当前项目", label: "切换到：故事板", hint: "卡片与放映", run: () => { setScreen("project"); setTab("故事板"); syncRouteState("project", project.id, "故事板", "push"); } },
+            { id: "tab-plan", group: "当前项目", label: "切换到：拍摄计划", hint: "场次分组", run: () => { setScreen("project"); setTab("拍摄计划"); syncRouteState("project", project.id, "拍摄计划", "push"); } },
+            { id: "tab-notice", group: "当前项目", label: "切换到：拍摄通告", hint: "通告单", run: () => { setScreen("project"); setTab("拍摄通告"); syncRouteState("project", project.id, "拍摄通告", "push"); } },
+            { id: "act-add1", group: "快捷操作", label: "新建 1 个分镜", hint: "Alt+N", run: () => { setScreen("project"); setTab("分镜制作"); addShots(1); } },
+            { id: "act-add5", group: "快捷操作", label: "新建 5 个分镜", run: () => { setScreen("project"); setTab("分镜制作"); addShots(5); } },
+            { id: "act-fill-dur", group: "快捷操作", label: "填充空白时长 (2秒)", hint: "仅未填写镜头", run: () => fillEmptyDurations(2) },
+            { id: "act-screen", group: "快捷操作", label: "打开放映模式", hint: "全屏播放", run: () => { setScreen("project"); setTab("故事板"); setShowScreeningModal(true); } },
+            { id: "act-cover", group: "快捷操作", label: "编辑脚本封面", run: () => setShowCoverModal(true) },
+            { id: "act-export", group: "快捷操作", label: `导出当前内容 (${tab === "分镜制作" ? "分镜" : tab})`, hint: "PDF / Excel", run: () => { const t = tab === "故事板" ? "故事板" : tab === "拍摄计划" ? "拍摄计划" : tab === "拍摄通告" ? "拍摄通告" : "分镜"; setExportType(t); setScreen("export"); syncRouteState("export", project.id, tab, "push"); } },
+            { id: "act-import", group: "快捷操作", label: "导入 Excel / CSV 分镜", run: () => projectExcelInputRef.current?.click() },
+          );
+        }
+        cmds.push(
+          { id: "act-home", group: "全局导航", label: "返回项目列表", run: () => { setScreen("projects"); syncRouteState("projects", undefined, undefined, "push"); } },
+          { id: "act-new-proj", group: "全局导航", label: "新建项目", run: () => openNewProjectModal() },
+          { id: "act-backup", group: "全局导航", label: "导出工作区 JSON 备份", run: () => exportWorkspaceBackup() },
+        );
+        workspace.projects.forEach((p) => {
+          cmds.push({
+            id: `proj-${p.id}`,
+            group: "切换项目",
+            label: p.name,
+            hint: `${p.shots.length} 镜`,
+            run: () => openProject(p.id),
+          });
+        });
+        const filtered = q
+          ? cmds.filter((c) => c.label.toLowerCase().includes(q) || c.group.toLowerCase().includes(q) || (c.hint || "").toLowerCase().includes(q))
+          : cmds.slice(0, 14);
+        const safeIdx = filtered.length ? Math.min(commandIndex, filtered.length - 1) : 0;
+        return (
+          <div className="cmd-palette-backdrop" onClick={() => setShowCommandPalette(false)}>
+            <div className="cmd-palette-dialog" role="dialog" aria-label="快捷命令面板" onClick={(e) => e.stopPropagation()}>
+              <div className="cmd-palette-search">
+                <MagnifyingGlass size={16} weight="regular" />
+                <input
+                  autoFocus
+                  value={commandQuery}
+                  onChange={(e) => {
+                    setCommandQuery(e.target.value);
+                    setCommandIndex(0);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setCommandIndex((prev) => (filtered.length ? (prev + 1) % filtered.length : 0));
+                    } else if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setCommandIndex((prev) => (filtered.length ? (prev - 1 + filtered.length) % filtered.length : 0));
+                    } else if (e.key === "Enter" && filtered[safeIdx]) {
+                      e.preventDefault();
+                      const chosen = filtered[safeIdx];
+                      setShowCommandPalette(false);
+                      chosen.run();
+                    } else if (e.key === "Escape") {
+                      e.preventDefault();
+                      setShowCommandPalette(false);
+                    }
+                  }}
+                  placeholder="输入命令、视图或项目名称… (↑↓ 选择，Enter 执行)"
+                />
+                <kbd>Esc</kbd>
+              </div>
+              <div className="cmd-palette-list">
+                {filtered.length === 0 ? (
+                  <div className="cmd-palette-empty">未找到匹配的项目或命令</div>
+                ) : (
+                  filtered.map((item, idx) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`cmd-palette-item ${idx === safeIdx ? "is-active" : ""}`}
+                      onMouseEnter={() => setCommandIndex(idx)}
+                      onClick={() => {
+                        setShowCommandPalette(false);
+                        item.run();
+                      }}
+                    >
+                      <span className="cmd-palette-group">{item.group}</span>
+                      <strong>{item.label}</strong>
+                      {item.hint && <em>{item.hint}</em>}
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {importProgress && (
         <div className="import-progress-overlay" role="status" aria-live="polite">
           <div className={`import-progress-card is-${importProgress.stage}`}>
