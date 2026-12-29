@@ -7247,8 +7247,8 @@ export default function Home() {
                 </div>
               </div>
             )}
-            {exportType === "分镜" && (
-              <div className="cover-export-toggle-box is-compact">
+            {(exportType === "分镜" || exportFormat === "PDF 文件") && (
+              <div className={`cover-export-module ${project.cover?.enabled ? "is-on" : ""}`}>
                 <label className="cover-export-toggle-label">
                   <input
                     type="checkbox"
@@ -7271,18 +7271,18 @@ export default function Home() {
                       updateProject({ cover: { ...baseCover, enabled: nextEnabled } });
                     }}
                   />
-                  <span>包含脚本封面 (第 1 页)</span>
+                  <span>脚本封面</span>
+                  <em className="cover-export-status">{project.cover?.enabled ? "已启用" : "未启用"}</em>
                 </label>
-                {project.cover?.enabled && (
-                  <button
-                    type="button"
-                    className="cover-edit-link-btn"
-                    onClick={() => setShowCoverModal(true)}
-                    title="配置封面模板与内容"
-                  >
-                    配置
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="cover-edit-module-btn"
+                  onClick={() => setShowCoverModal(true)}
+                  title="配置封面模板、主图与文字信息"
+                >
+                  <PencilSimple size={14} weight="regular" />
+                  <span>编辑封面</span>
+                </button>
               </div>
             )}
           </section>
@@ -7466,6 +7466,17 @@ export default function Home() {
           <span className="preview-banner-label">
             实时排版预览 · 与导出 {shortFormat} 同步（约 {estPages} 页）
           </span>
+          {(exportType === "分镜" || exportFormat === "PDF 文件") && (
+            <button
+              type="button"
+              className="preview-cover-quick-btn"
+              onClick={() => setShowCoverModal(true)}
+              title="打开封面编辑器"
+            >
+              <FilmSlate size={14} weight="regular" />
+              <span>编辑封面</span>
+            </button>
+          )}
           <div className="preview-zoom-controls">
             <button
               type="button"
@@ -7886,18 +7897,6 @@ export default function Home() {
           ))}
         </nav>
         <div className="project-tools">
-          {(tab === "分镜制作" || tab === "故事板") && (
-            <button
-              type="button"
-              className={`pill-button header-tool-btn is-ghost cover-btn ${project.cover?.enabled ? "is-cover-on" : ""}`}
-              onClick={() => setShowCoverModal(true)}
-              title={project.cover?.enabled ? "已启用脚本封面（点击编辑）" : "设置分镜脚本封面"}
-              aria-label="封面"
-            >
-              <FilmSlate size={16} weight="regular" />
-              <span>封面</span>
-            </button>
-          )}
           <button
             type="button"
             className="pill-button header-tool-btn is-primary-outline"
@@ -7944,6 +7943,16 @@ export default function Home() {
                   <ArrowUUpRight size={16} weight="regular" /> <span>重复</span> <kbd>Ctrl ⇧ Z</kbd>
                 </button>
                 <div className="popover-divider" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTopMoreMenu(false);
+                    setShowCoverModal(true);
+                  }}
+                >
+                  <FilmSlate size={16} weight="regular" />
+                  <span>编辑脚本封面</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {
