@@ -1,4 +1,4 @@
-:root{--yellow:#ffbe18;--yellow-deep:#f5b400;--accent:#ffbe18;--accent-hover:#f5b400;--accent-soft:#fffbeb;--accent-border:#f59e0b;--accent-ink:#92400e;--ink:#18181b;--ink-2:#3f3f46;--muted:#71717a;--muted-2:#a1a1aa;--line:#e4e4e7;--line-soft:#f1f5f9;--soft:#f4f4f5;--white:#fff;--danger:#ef4444;--radius-sm:6px;--radius-md:9px;--radius-lg:12px;--radius-xl:16px;--shadow-sm:0 1px 2px rgba(15,23,42,.05);--shadow-md:0 8px 24px rgba(15,23,42,.08);--shadow-lg:0 20px 50px rgba(15,23,42,.16)}
+:root{--yellow:#ffbe18;--yellow-deep:#f5b400;--accent:#ffbe18;--accent-hover:#f5b400;--accent-soft:#fffbeb;--accent-border:#f59e0b;--accent-ink:#92400e;--ink:#18181b;--ink-2:#3f3f46;--muted:#71717a;--muted-2:#a1a1aa;--line:#e4e4e7;--line-soft:#f1f5f9;--soft:#f4f4f5;--white:#fff;--danger:#ef4444;--danger-soft:rgba(239,68,68,.12);--bg-canvas:#ffffff;--bg-header:#ffffff;--bg-surface:#ffffff;--bg-subtle:#f7f8fa;--bg-elevated:#f3f4f6;--border-subtle:#eceef2;--border-default:#e4e4e7;--border-strong:#cbd5e1;--text-primary:#18181b;--text-secondary:#3f3f46;--text-muted:#71717a;--paper-bg:#ffffff;--paper-ink:#0f172a;--scrollbar-thumb:rgba(24,24,27,.26);--scrollbar-thumb-hover:rgba(24,24,27,.46);--radius-sm:6px;--radius-md:9px;--radius-lg:12px;--radius-xl:16px;--shadow-sm:0 1px 2px rgba(15,23,42,.05);--shadow-md:0 8px 24px rgba(15,23,42,.08);--shadow-lg:0 20px 50px rgba(15,23,42,.16)}
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;background:#fff;color:var(--ink);font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
 button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid rgba(245,158,11,.5);outline-offset:1px}
@@ -12222,17 +12222,38 @@ button.save-indicator.is-error:hover {
   :root {
     color-scheme: dark;
     --ink: #f5f5f5;
+    --ink-2: #d4d4d8;
     --muted: #a1a1aa;
-    --line: #222222;
+    --muted-2: #71717a;
+    --line: #222226;
+    --line-soft: #1a1a1f;
     --soft: #000000;
-    --white: #0a0a0a;
+    --white: #0a0a0d;
     --danger: #f87171;
+    --danger-soft: rgba(239, 68, 68, 0.16);
+    --accent-soft: rgba(255, 190, 24, 0.14);
+    --accent-ink: #fcd34d;
+    --bg-canvas: #000000;
+    --bg-header: #070709;
+    --bg-surface: #0b0b0e;
+    --bg-subtle: #111115;
+    --bg-elevated: #17171c;
+    --border-subtle: #1c1c22;
+    --border-default: #24242c;
+    --border-strong: #3a3a44;
+    --text-primary: #fafafa;
+    --text-secondary: #d4d4d8;
+    --text-muted: #8a8a93;
+    --paper-bg: #ffffff;
+    --paper-ink: #0f172a;
+    --scrollbar-thumb: rgba(255, 255, 255, 0.28);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.46);
   }
 
   html,
   body {
-    background: #000000 !important;
-    color: #f5f5f5 !important;
+    background: var(--bg-canvas) !important;
+    color: var(--ink) !important;
   }
 
   /* Loading & Login */
@@ -12576,35 +12597,6 @@ button.save-indicator.is-error:hover {
   .flow-nav {
     background: transparent !important;
     border: 0 !important;
-  }
-  .flow-nav button {
-    background-color: transparent !important;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='62' viewBox='0 0 14 62' preserveAspectRatio='none'%3E%3Cpath d='M0.5 0 L13.2 31 L0.5 62' fill='none' stroke='%23222226' stroke-width='1.1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") !important;
-    color: #8a8a8f !important;
-    filter: none !important;
-  }
-  .flow-nav button:first-child {
-    background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='62' viewBox='0 0 16 62' preserveAspectRatio='none'%3E%3Cpath d='M1.0 0 L14.8 31 L1.0 62' fill='none' stroke='%23222226' stroke-width='1.1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='62' viewBox='0 0 14 62' preserveAspectRatio='none'%3E%3Cpath d='M0.5 0 L13.2 31 L0.5 62' fill='none' stroke='%23222226' stroke-width='1.1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") !important;
-  }
-  .flow-nav button:hover:not(.active) {
-    background-color: #141418 !important;
-    color: #e4e4e7 !important;
-    filter: none !important;
-  }
-  .flow-nav button.active {
-    background-color: #1c1c20 !important;
-    color: #fafafa !important;
-    box-shadow: none !important;
-    filter: none !important;
-  }
-  .flow-nav button.active:hover {
-    background-color: #242429 !important;
-    color: #ffffff !important;
-  }
-  .flow-nav button.active::after {
-    background: #ffbe18 !important;
   }
 
   /* Page Toolbar */
@@ -13289,36 +13281,10 @@ button.save-indicator.is-error:hover {
 
   /* ---- Comprehensive Dark-Mode Detail Polish (Pure Black OLED) ---- */
 
-  /* Selection, Autofill & Auto-Hiding Scrollbars */
+  /* Selection & Autofill (scrollbars unified in token block below) */
   ::selection {
     background: rgba(245, 158, 11, 0.32);
     color: #ffffff;
-  }
-  * {
-    scrollbar-color: transparent transparent;
-  }
-  *[data-scrolling="1"],
-  *[data-scrollbar-hover="1"] {
-    scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
-  }
-  *::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  *::-webkit-scrollbar-thumb {
-    background: transparent;
-    border: 2px solid transparent;
-    background-clip: content-box;
-    border-radius: 999px;
-  }
-  *[data-scrolling="1"]::-webkit-scrollbar-thumb,
-  *[data-scrollbar-hover="1"]::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.28);
-    background-clip: content-box;
-  }
-  *::-webkit-scrollbar-thumb:hover,
-  *::-webkit-scrollbar-thumb:active {
-    background: rgba(255, 255, 255, 0.46);
-    background-clip: content-box;
   }
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
@@ -13354,18 +13320,6 @@ button.save-indicator.is-error:hover {
     background: rgba(245, 158, 11, 0.14) !important;
     border-color: rgba(245, 158, 11, 0.5) !important;
     color: #fcd34d !important;
-  }
-  .win-crumb {
-    color: #a1a1aa !important;
-  }
-  .win-crumb:hover {
-    background: #1a1a1a !important;
-    color: #f5f5f5 !important;
-  }
-  .win-crumb.active {
-    background: transparent !important;
-    border-color: transparent !important;
-    color: #fafafa !important;
   }
   .win-folder-count,
   .folder-count-pill {
@@ -15253,13 +15207,37 @@ button.save-indicator.is-error:hover {
 /* =========================================================================
    Auto-Hiding Overlay Scrollbars (Reveal on Scroll or Thumb Hover)
    ========================================================================= */
+/* =========================================================================
+   Token-Driven Auto-Hiding Overlay Scrollbars & Backup Controls
+   ========================================================================= */
+.account-backup-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.account-backup-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-backup-btns .pill-button {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+.account-backup-btns .pill-button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
 * {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
 *[data-scrolling="1"],
 *[data-scrollbar-hover="1"] {
-  scrollbar-color: rgba(24, 24, 27, 0.26) transparent;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 *::-webkit-scrollbar {
   width: 10px;
@@ -15278,32 +15256,13 @@ button.save-indicator.is-error:hover {
 }
 *[data-scrolling="1"]::-webkit-scrollbar-thumb,
 *[data-scrollbar-hover="1"]::-webkit-scrollbar-thumb {
-  background: rgba(24, 24, 27, 0.26);
+  background: var(--scrollbar-thumb);
   background-clip: content-box;
 }
 *::-webkit-scrollbar-thumb:hover,
 *::-webkit-scrollbar-thumb:active {
-  background: rgba(24, 24, 27, 0.46);
+  background: var(--scrollbar-thumb-hover);
   background-clip: content-box;
-}
-@media (prefers-color-scheme: dark) {
-  * {
-    scrollbar-color: transparent transparent;
-  }
-  *[data-scrolling="1"],
-  *[data-scrollbar-hover="1"] {
-    scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
-  }
-  *[data-scrolling="1"]::-webkit-scrollbar-thumb,
-  *[data-scrollbar-hover="1"]::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.28);
-    background-clip: content-box;
-  }
-  *::-webkit-scrollbar-thumb:hover,
-  *::-webkit-scrollbar-thumb:active {
-    background: rgba(255, 255, 255, 0.46);
-    background-clip: content-box;
-  }
 }
 
 /* =========================================================================

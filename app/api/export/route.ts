@@ -923,6 +923,22 @@ async function drawCoverPage(doc: PDFKit.PDFDocument, project: ExportProject, he
   return done;
 }
 
+function headerContrast(inputHex?: string) {
+  const cleaned = (inputHex || "#000000").replace("#", "").toUpperCase();
+  const hex = cleaned.length === 6 ? cleaned : "000000";
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  const isLight = (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.68;
+  return {
+    bg: `#${hex}`,
+    fg: isLight ? "#111827" : "#FFFFFF",
+    argb: `FF${hex}`,
+    fgArgb: isLight ? "FF111827" : "FFFFFFFF",
+    isLight,
+  };
+}
+
 function excelColLetter(zeroIdx: number): string {
   let n = zeroIdx + 1;
   let out = "";
@@ -1289,12 +1305,16 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
       const col = groupIndex % 3;
       const x = 28 + col * 263;
       const y = 96;
-      doc.roundedRect(x, y, 252, 34, 5).fill(yellow);
-      doc.font(fontPath).fillColor("#202427").fontSize(10).text(scene, x + 9, y + 9, { width: 140 });
-      doc.fontSize(6.5).text(`${project.dueDate || "待定"} · ${items.length}镜`, x + 150, y + 11, { width: 92, align: "right" });
+      const contrast = headerContrast(options?.headerColor || yellow);
+      doc.roundedRect(x, y, 252, 34, 5).fill(contrast.bg);
+      doc.font(fontBoldPath).fillColor(contrast.fg).fontSize(10).text(scene, x + 9, y + 9, { width: 140 });
+      doc.font(fontPath).fillColor(contrast.fg).fontSize(6.5).text(`${project.dueDate || "待定"} · ${items.length}镜`, x + 150, y + 11, { width: 92, align: "right" });
       let itemY = y + 34;
-      items.forEach(({ shot, image }) => {
-        doc.rect(x, itemY, 252, 78).lineWidth(0.5).strokeColor("#CDD2D4").stroke();
+      items.forEach(({ shot, image }, itemIdx) => {
+        if (itemIdx % 2 === 1) {
+          doc.rect(x, itemY, 252, 78).fill("#F7F8FA");
+        }
+        doc.rect(x, itemY, 252, 78).lineWidth(0.5).strokeColor("#9CA3AF").stroke();
         if (image) {
           try {
             const box = fitAspect(66, 64, projectRatio);
@@ -1303,9 +1323,9 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
             });
           } catch {}
         } else doc.rect(x + 35, itemY + 7, 66, 64).fill("#F0F2F3");
-        doc.font(fontPath).fillColor("#23282B").fontSize(7).text(`镜头 ${shot.no}`, x + 4, itemY + 31, { width: 28, align: "center" });
-        doc.fontSize(6.5).text(shot.description || "暂无内容", x + 106, itemY + 10, { width: 100, height: 48, ellipsis: true });
-        doc.fillColor("#777D80").fontSize(6).text(shot.shotSize || "未设置", x + 207, itemY + 20, { width: 40, align: "center" });
+        doc.font(fontBoldPath).fillColor("#18181B").fontSize(7.5).text(`镜头 ${shot.no}`, x + 4, itemY + 31, { width: 28, align: "center" });
+        doc.font(fontPath).fillColor("#18181B").fontSize(6.5).text(shot.description || "暂无内容", x + 106, itemY + 10, { width: 100, height: 48, ellipsis: true });
+        doc.fillColor("#71717A").fontSize(6).text(shot.shotSize || "未设置", x + 207, itemY + 20, { width: 40, align: "center" });
         doc.text(`${shot.duration || 0}秒`, x + 207, itemY + 42, { width: 40, align: "center" });
         itemY += 78;
       });
@@ -1323,14 +1343,15 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
       const tableCols = resolvedCols.map((c) => Math.round(((c.width || 100) / rawSum) * innerW));
       const diff = innerW - tableCols.reduce((s, w) => s + w, 0);
       if (tableCols.length > 0) tableCols[tableCols.length - 1] += diff;
-      const headerBg = options?.headerColor || "#000000";
+      const contrast = headerContrast(options?.headerColor);
+      const headerBg = contrast.bg;
+      const headerFg = contrast.fg;
 
       notices.forEach((notice, nIdx) => {
         if (nIdx > 0) {
           footer();
           page();
         }
-        // Update page title header to notice title when notice has one
         let curY = 84;
         const director =
           notice.people?.find((p) => p.role.includes("导演") && p.name)?.name ||
@@ -1347,29 +1368,31 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
         ];
         infoRows.forEach(([l1, v1, l2, v2]) => {
           const rh = 24;
-          doc.rect(marginX, curY, colW1, rh).lineWidth(0.6).strokeColor("#94A3B8").stroke();
-          drawCell(doc, l1, marginX, curY, colW1, rh, { align: "left", size: 8.5, color: "#334155", padding: 6 });
-          doc.rect(marginX + colW1, curY, colW2, rh).lineWidth(0.6).strokeColor("#94A3B8").stroke();
+          doc.rect(marginX, curY, colW1, rh).fill("#F7F8FA");
+          doc.rect(marginX + colW1 + colW2, curY, colW1, rh).fill("#F7F8FA");
+          doc.rect(marginX, curY, colW1, rh).lineWidth(0.5).strokeColor("#9CA3AF").stroke();
+          drawCell(doc, l1, marginX, curY, colW1, rh, { align: "left", size: 8.5, color: "#334155", bold: true, padding: 6 });
+          doc.rect(marginX + colW1, curY, colW2, rh).lineWidth(0.5).strokeColor("#9CA3AF").stroke();
           drawCell(doc, v1, marginX + colW1, curY, colW2, rh, { align: "left", size: 8.5, color: "#0F172A", padding: 6 });
-          doc.rect(marginX + colW1 + colW2, curY, colW1, rh).lineWidth(0.6).strokeColor("#94A3B8").stroke();
-          drawCell(doc, l2, marginX + colW1 + colW2, curY, colW1, rh, { align: "left", size: 8.5, color: "#334155", padding: 6 });
-          doc.rect(marginX + colW1 * 2 + colW2, curY, colW2, rh).lineWidth(0.6).strokeColor("#94A3B8").stroke();
+          doc.rect(marginX + colW1 + colW2, curY, colW1, rh).lineWidth(0.5).strokeColor("#9CA3AF").stroke();
+          drawCell(doc, l2, marginX + colW1 + colW2, curY, colW1, rh, { align: "left", size: 8.5, color: "#334155", bold: true, padding: 6 });
+          doc.rect(marginX + colW1 * 2 + colW2, curY, colW2, rh).lineWidth(0.5).strokeColor("#9CA3AF").stroke();
           drawCell(doc, v2, marginX + colW1 * 2 + colW2, curY, colW2, rh, { align: "left", size: 8.5, color: "#0F172A", padding: 6 });
           curY += rh;
         });
 
         const drawPairTable = (title: string, headers: [string, string, string], items: Array<{ name: string; callTime: string; location: string }>) => {
           curY += 12;
-          doc.font(fontPath).fillColor("#0F172A").fontSize(11).text(title, marginX, curY, { width: innerW, align: "center" });
+          doc.font(fontBoldPath).fillColor("#0F172A").fontSize(11).text(title, marginX, curY, { width: innerW, align: "center" });
           curY += 18;
           const halfW = innerW / 2;
           const cWidths = [halfW * 0.28, halfW * 0.24, halfW * 0.48];
           const hh = 22;
-          doc.rect(marginX, curY, innerW, hh).fill("#0F172A");
+          doc.rect(marginX, curY, innerW, hh).fill(headerBg);
           let cx = marginX;
           [0, 1].forEach(() => {
             headers.forEach((h, i) => {
-              drawCell(doc, h, cx, curY, cWidths[i], hh, { size: 8.5, color: "#FFFFFF", align: "center" });
+              drawCell(doc, h, cx, curY, cWidths[i], hh, { size: 8.5, color: headerFg, bold: true, align: "center" });
               cx += cWidths[i];
             });
           });
@@ -1382,13 +1405,14 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
               page();
               curY = 84;
             }
+            if (r % 2 === 1) doc.rect(marginX, curY, innerW, rh).fill("#F7F8FA");
             const leftItem = items[r * 2];
             const rightItem = items[r * 2 + 1];
             let rx = marginX;
             [leftItem, rightItem].forEach((it) => {
               const vals = [it?.name || "", it?.callTime || "", it?.location || ""];
               vals.forEach((val, i) => {
-                doc.rect(rx, curY, cWidths[i], rh).lineWidth(0.5).strokeColor("#94A3B8").stroke();
+                doc.rect(rx, curY, cWidths[i], rh).lineWidth(0.5).strokeColor("#9CA3AF").stroke();
                 drawCell(doc, val, rx, curY, cWidths[i], rh, { align: "left", size: 8, color: "#0F172A", padding: 5 });
                 rx += cWidths[i];
               });
@@ -1421,15 +1445,15 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
         ].sort((a, b) => a.startSort.localeCompare(b.startSort));
 
         curY += 12;
-        doc.font(fontPath).fillColor("#0F172A").fontSize(11).text("拍摄与日程 Schedule", marginX, curY, { width: innerW, align: "center" });
+        doc.font(fontBoldPath).fillColor("#0F172A").fontSize(11).text("拍摄与日程 Schedule", marginX, curY, { width: innerW, align: "center" });
         curY += 18;
         const schCols = [innerW * 0.12, innerW * 0.22, innerW * 0.10, innerW * 0.10, innerW * 0.46];
         const schHeaders = ["时间", "场次", "日/夜", "内/外景", "备注"];
         const drawScheduleHeader = () => {
-          doc.rect(marginX, curY, innerW, 22).fill("#0F172A");
+          doc.rect(marginX, curY, innerW, 22).fill(headerBg);
           let sx = marginX;
           schHeaders.forEach((h, i) => {
-            drawCell(doc, h, sx, curY, schCols[i], 22, { size: 8.5, color: "#FFFFFF", align: "center" });
+            drawCell(doc, h, sx, curY, schCols[i], 22, { size: 8.5, color: headerFg, bold: true, align: "center" });
             sx += schCols[i];
           });
           curY += 22;
@@ -1438,7 +1462,7 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
         const rowsToDraw = scheduleRows.length
           ? scheduleRows
           : [{ time: "", scene: "暂未选择拍摄计划或日程", timeOfDay: "", interior: "", note: "", startSort: "" }];
-        rowsToDraw.forEach((sr) => {
+        rowsToDraw.forEach((sr, srIdx) => {
           const rh = 20;
           if (curY + rh > pageHeight - 48) {
             footer();
@@ -1446,9 +1470,10 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
             curY = 84;
             drawScheduleHeader();
           }
+          if (srIdx % 2 === 1) doc.rect(marginX, curY, innerW, rh).fill("#F7F8FA");
           let sx = marginX;
           [sr.time, sr.scene, sr.timeOfDay, sr.interior, sr.note].forEach((val, i) => {
-            doc.rect(sx, curY, schCols[i], rh).lineWidth(0.5).strokeColor("#94A3B8").stroke();
+            doc.rect(sx, curY, schCols[i], rh).lineWidth(0.5).strokeColor("#9CA3AF").stroke();
             drawCell(doc, val, sx, curY, schCols[i], rh, { align: "left", size: 8, color: "#0F172A", padding: 5 });
             sx += schCols[i];
           });
@@ -1489,27 +1514,28 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
             doc.rect(marginX, ty, innerW, 24).fill(headerBg);
             let hx = marginX;
             resolvedCols.forEach((col, i) => {
-              drawCell(doc, col.label, hx, ty, tableCols[i], 24, { size: 9, color: "#FFFFFF", align: "center" });
+              drawCell(doc, col.label, hx, ty, tableCols[i], 24, { size: 9, color: headerFg, bold: true, align: "center" });
               hx += tableCols[i];
             });
             ty += 24;
             doc.rect(marginX, ty, innerW, 22).fill("#2D3136");
-            drawCell(doc, bannerMeta, marginX, ty, innerW, 22, { size: 9, color: "#FFFFFF", align: "center" });
+            drawCell(doc, bannerMeta, marginX, ty, innerW, 22, { size: 9, color: "#FFFFFF", bold: true, align: "center" });
             return ty + 22;
     };
 
           let sy = drawSceneHeader();
           const rowH = 68;
-          sceneShots.forEach(({ shot, image }) => {
+          sceneShots.forEach(({ shot, image }, sIdx) => {
             if (sy + rowH > pageHeight - 46) {
               sy = drawSceneHeader();
             }
+            if (sIdx % 2 === 1) doc.rect(marginX, sy, innerW, rowH).fill("#F7F8FA");
             let cx = marginX;
             let imgX = marginX;
             let imgW = 110;
             resolvedCols.forEach((col, i) => {
               const colW = tableCols[i];
-              doc.rect(cx, sy, colW, rowH).lineWidth(0.6).strokeColor("#B0B5B9").stroke();
+              doc.rect(cx, sy, colW, rowH).lineWidth(0.5).strokeColor("#9CA3AF").stroke();
               if (col.key === "image") {
                 imgX = cx;
                 imgW = colW;
@@ -1519,7 +1545,8 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
               drawCell(doc, getField(shot, col.key), cx, sy, colW, rowH, {
                 align: "center",
                 size: col.key === "no" ? 10 : 9,
-                color: "#000000",
+                color: "#18181B",
+                bold: col.key === "no",
                 padding: 4,
               });
               cx += colW;
@@ -1550,7 +1577,8 @@ async function makeVisualPdf(project: ExportProject, exportType: string, options
 
 async function makeVisualExcel(project: ExportProject, exportType: string, options?: ExportOptions) {
   const isPortrait = options?.orientation === "竖";
-  const brandName = options?.brandLogo || project.client || "MediaStory";
+  const brandName = options?.brandLogo || project.client || "ulefone";
+  const contrast = headerContrast(options?.headerColor);
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "MediaStory";
   const sheet = workbook.addWorksheet(exportType, {
@@ -1559,28 +1587,87 @@ async function makeVisualExcel(project: ExportProject, exportType: string, optio
       margins: { left: 0.25, right: 0.25, top: 0.35, bottom: 0.35, header: 0.15, footer: 0.15 },
       printTitlesRow: "1:2",
     },
-    views: [{ state: "frozen", ySplit: 4, showGridLines: false }],
+    views: [{ state: "frozen", ySplit: 3, showGridLines: false }],
   });
-  sheet.mergeCells("A1:C2");
+
+  const colCount = exportType === "故事板" ? (isPortrait ? 4 : 5) : exportType === "拍摄计划" ? 9 : 8;
+  const lastColLetter = excelColLetter(colCount - 1);
+  const titleEndLetter = excelColLetter(Math.max(0, Math.floor(colCount / 2) - 1));
+  const rightStartLetter = excelColLetter(Math.min(colCount - 1, Math.floor(colCount / 2)));
+
+  sheet.columns = exportType === "拍摄计划"
+    ? [
+        { width: 17 }, { width: 28 }, { width: 13 },
+        { width: 17 }, { width: 28 }, { width: 13 },
+        { width: 17 }, { width: 28 }, { width: 13 },
+      ]
+    : exportType === "故事板"
+      ? Array.from({ length: colCount }, () => ({ width: isPortrait ? 25 : 28 }))
+      : [{ width: 11 }, { width: 24 }, { width: 13 }, { width: 13 }, { width: 32 }, { width: 22 }, { width: 18 }, { width: 18 }];
+
+  sheet.mergeCells(`A1:${titleEndLetter}2`);
   sheet.getCell("A1").value = project.name;
-  sheet.getCell("A1").font = { name: "Noto Sans SC", size: 22, bold: true };
-  sheet.mergeCells("F1:H1");
-  sheet.getCell("F1").value = brandName;
-  sheet.getCell("F1").font = { name: "Noto Sans SC", size: 22, bold: true, italic: true, color: { argb: "FFFFC400" } };
-  sheet.getCell("F1").alignment = { horizontal: "right" };
-  sheet.mergeCells("E2:H2");
-  sheet.getCell("E2").value = `画幅比 ${project.format || "16:9"} | 总镜头数 ${project.shots.length}个 | 总时长 ${totalDuration(project)}秒`;
-  sheet.getCell("E2").alignment = { horizontal: "right" };
+  sheet.getCell("A1").font = { name: "Noto Sans SC", size: 20, bold: true, color: { argb: "FF111827" } };
+  sheet.getCell("A1").alignment = { vertical: "middle", horizontal: "left" };
+
+  sheet.mergeCells(`${rightStartLetter}1:${lastColLetter}1`);
+  sheet.mergeCells(`${rightStartLetter}2:${lastColLetter}2`);
+  const brandCell = sheet.getCell(`${rightStartLetter}1`);
+  const customLogoBuf = project.cover?.brandLogoImage ? await rawImageBuffer(project.cover.brandLogoImage) : null;
+  let embeddedLogo = false;
+  if (customLogoBuf) {
+    try {
+      const logoPng = await sharp(customLogoBuf).resize({ width: 220, height: 64, fit: "inside", withoutEnlargement: true }).png().toBuffer();
+      const logoId = workbook.addImage({ buffer: logoPng as unknown as ExcelJS.Buffer, extension: "png" });
+      const metaInfo = await sharp(logoPng).metadata();
+      const lw = Math.min(110, Math.round(((metaInfo.width || 110) / Math.max(1, metaInfo.height || 30)) * 28));
+      let accPx = 0;
+      let anchorCol = Math.max(0, colCount - 1);
+      for (let ci = colCount - 1; ci >= 0; ci--) {
+        const colPx = Number(sheet.columns[ci]?.width || 14) * 7.5 + 5;
+        if (accPx + colPx >= lw + 8) {
+          anchorCol = ci + Math.max(0, (colPx - (lw + 8 - accPx)) / colPx);
+          break;
+        }
+        accPx += colPx;
+        anchorCol = ci;
+      }
+      sheet.addImage(logoId, { tl: { col: anchorCol, row: 0.12 }, ext: { width: lw, height: 28 }, editAs: "oneCell" });
+      embeddedLogo = true;
+    } catch {}
+  }
+  if (!embeddedLogo) {
+    brandCell.value = brandName;
+    brandCell.font = { name: "Noto Sans SC", size: 18, bold: true, italic: true, color: { argb: "FFF3A600" } };
+    brandCell.alignment = { vertical: "middle", horizontal: "right" };
+  }
+  const metaCell = sheet.getCell(`${rightStartLetter}2`);
+  metaCell.value = `画幅比 ${project.format || "16:9"}   |   总镜头数 ${project.shots.length}个   |   总时长 ${totalDuration(project)}秒`;
+  metaCell.font = { name: "Noto Sans SC", size: 9.5, color: { argb: "FF555555" } };
+  metaCell.alignment = { vertical: "middle", horizontal: "right" };
+  sheet.getRow(1).height = 32;
+  sheet.getRow(2).height = 20;
+  sheet.getRow(3).height = 8;
+
   const projectRatio = parseRatio(project.format);
   const fitMode = project.storyboardSettings?.imageFit === "适应" || project.storyboardSettings?.imageFit === "contain" ? "contain" : "cover";
   const images = await Promise.all(project.shots.map((shot) => imageBuffer(shot.image, projectRatio, fitMode)));
 
+  const thinBorder = {
+    top: { style: "thin" as const, color: { argb: "FF9CA3AF" } },
+    left: { style: "thin" as const, color: { argb: "FF9CA3AF" } },
+    bottom: { style: "thin" as const, color: { argb: "FF9CA3AF" } },
+    right: { style: "thin" as const, color: { argb: "FF9CA3AF" } },
+  };
+  const headerBorder = {
+    top: { style: "thin" as const, color: { argb: contrast.argb } },
+    left: { style: "thin" as const, color: { argb: contrast.argb } },
+    bottom: { style: "thin" as const, color: { argb: contrast.argb } },
+    right: { style: "thin" as const, color: { argb: contrast.argb } },
+  };
+
   if (exportType === "拍摄计划") {
-    sheet.columns = [
-      { width: 17 }, { width: 28 }, { width: 14 },
-      { width: 17 }, { width: 28 }, { width: 14 },
-      { width: 17 }, { width: 28 }, { width: 14 },
-    ];
+    const planContrast = headerContrast(options?.headerColor || yellow);
     const filteredGroups = buildOrderedPlanGroups(project, images, options?.selectedScenes);
     const blocks = filteredGroups.flatMap(([scene, items]) =>
       Array.from({ length: Math.max(1, Math.ceil(items.length / 5)) }, (_, index) => ({
@@ -1593,65 +1680,129 @@ async function makeVisualExcel(project: ExportProject, exportType: string, optio
     );
     pages.forEach((pageBlocks, pageIndex) => {
       const startRow = 4 + pageIndex * 7;
+      sheet.getRow(startRow).height = 28;
       pageBlocks.forEach((block, blockIndex) => {
         const startCol = 1 + blockIndex * 3;
         sheet.mergeCells(startRow, startCol, startRow, startCol + 2);
-        const headerCell = sheet.getCell(startRow, startCol);
-        headerCell.value = `${block.scene}　${project.dueDate || "待定"}　${block.items.length}镜`;
-        headerCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFD86B" } };
-        headerCell.font = { name: "Noto Sans SC", bold: true, color: { argb: "FF7B5B18" } };
+        const hc = sheet.getCell(startRow, startCol);
+        hc.value = `${block.scene}  ·  ${project.dueDate || "待定"}  ·  ${block.items.length}镜`;
+        hc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: planContrast.argb } };
+        hc.font = { name: "Noto Sans SC", size: 10.5, bold: true, color: { argb: planContrast.fgArgb } };
+        hc.alignment = { vertical: "middle", horizontal: "center" };
+        hc.border = headerBorder;
         block.items.forEach(({ shot, image }, itemIndex) => {
           const rowNo = startRow + itemIndex + 1;
           const row = sheet.getRow(rowNo);
-          row.height = 70;
-          sheet.getCell(rowNo, startCol).value = "";
-          sheet.getCell(rowNo, startCol + 1).value = `镜头 ${shot.no}\n${shot.description || "暂无内容"}`;
-          sheet.getCell(rowNo, startCol + 2).value = `${shot.shotSize || "未设置"}\n${shot.duration || 0}秒\n${shot.status || "待拍摄"}`;
+          row.height = 72;
+          const isOdd = itemIndex % 2 === 1;
+          const cImg = sheet.getCell(rowNo, startCol);
+          const cDesc = sheet.getCell(rowNo, startCol + 1);
+          const cMeta = sheet.getCell(rowNo, startCol + 2);
+          cDesc.value = `镜头 ${shot.no}\n${shot.description || "暂无内容"}`;
+          cMeta.value = `${shot.shotSize || "未设置"}\n${Number(shot.duration) || 0}秒\n${shot.status || "待拍摄"}`;
+          [cImg, cDesc, cMeta].forEach((cell) => {
+            cell.font = { name: "Noto Sans SC", size: 9.5, color: { argb: "FF18181B" } };
+            cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+            cell.border = thinBorder;
+            if (isOdd) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF7F8FA" } };
+          });
           if (image) {
             const imageId = workbook.addImage({ buffer: image as unknown as ExcelJS.Buffer, extension: "jpeg" });
-            const box = fitAspect(105, 78, projectRatio);
+            const box = fitAspect(116, 84, projectRatio);
             sheet.addImage(imageId, {
-              tl: { col: startCol - 0.92 + (105 - box.width) / 105 / 2, row: rowNo - 0.92 + (78 - box.height) / 78 / 2 },
+              tl: { col: startCol - 0.94, row: rowNo - 0.94 },
               ext: { width: box.width, height: box.height }, editAs: "oneCell",
             });
+          } else {
+            cImg.value = "未添加图片";
+            cImg.font = { name: "Noto Sans SC", size: 9, color: { argb: "FF9CA3AF" } };
+            cImg.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F5" } };
           }
         });
       });
       if (pageIndex < pages.length - 1) sheet.getRow(startRow + 5).addPageBreak();
     });
   } else if (exportType === "故事板") {
-    sheet.columns = Array.from({ length: 5 }, () => ({ width: 28 }));
+    const imgBox = fitAspect(isPortrait ? 168 : 192, isPortrait ? 96 : 108, projectRatio);
+    const perPage = isPortrait ? 12 : 15;
     project.shots.forEach((shot, index) => {
-      const col = (index % 5) + 1;
-      const block = Math.floor(index / 5);
+      const col = (index % colCount) + 1;
+      const block = Math.floor(index / colCount);
       const imageRow = 4 + block * 4;
-      sheet.getRow(imageRow).height = 92;
-      sheet.getRow(imageRow + 1).height = 24;
-      sheet.getRow(imageRow + 2).height = 42;
-      sheet.getCell(imageRow + 1, col).value = `${shot.shotSize || "未设置"} · ${shot.duration || 0}秒`;
-      sheet.getCell(imageRow + 2, col).value = shot.description || "暂无内容";
-      sheet.getCell(imageRow + 3, col).value = `镜头 ${shot.no}`;
+      sheet.getRow(imageRow).height = isPortrait ? 82 : 94;
+      sheet.getRow(imageRow + 1).height = 22;
+      sheet.getRow(imageRow + 2).height = 44;
+      sheet.getRow(imageRow + 3).height = 22;
+
+      const cImg = sheet.getCell(imageRow, col);
+      const cMeta = sheet.getCell(imageRow + 1, col);
+      const cDesc = sheet.getCell(imageRow + 2, col);
+      const cNo = sheet.getCell(imageRow + 3, col);
+
+      cMeta.value = `${shot.shotSize || "未设置"} · ${Number(shot.duration) || 0}秒`;
+      cDesc.value = shot.description || "暂无内容";
+      cNo.value = `镜头 ${shot.no}`;
+
+      cImg.border = thinBorder;
+      cMeta.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF7F8FA" } };
+      cMeta.font = { name: "Noto Sans SC", size: 9.5, color: { argb: "FF52525B" } };
+      cMeta.alignment = { vertical: "middle", horizontal: "center" };
+      cMeta.border = thinBorder;
+
+      cDesc.font = { name: "Noto Sans SC", size: 9.5, color: { argb: "FF18181B" } };
+      cDesc.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+      cDesc.border = thinBorder;
+
+      cNo.fill = { type: "pattern", pattern: "solid", fgColor: { argb: contrast.argb } };
+      cNo.font = { name: "Noto Sans SC", size: 9.5, bold: true, color: { argb: contrast.fgArgb } };
+      cNo.alignment = { vertical: "middle", horizontal: "center" };
+      cNo.border = headerBorder;
+
       if (images[index]) {
         const imageId = workbook.addImage({ buffer: images[index] as unknown as ExcelJS.Buffer, extension: "jpeg" });
-        const box = fitAspect(188, 105, projectRatio);
         sheet.addImage(imageId, {
-          tl: { col: col - 0.92 + (188 - box.width) / 188 / 2, row: imageRow - 0.92 + (105 - box.height) / 105 / 2 },
-          ext: { width: box.width, height: box.height }, editAs: "oneCell",
+          tl: { col: col - 0.94, row: imageRow - 0.94 },
+          ext: { width: imgBox.width, height: imgBox.height }, editAs: "oneCell",
         });
+      } else {
+        cImg.value = "未添加图片";
+        cImg.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F5" } };
+        cImg.font = { name: "Noto Sans SC", size: 9, color: { argb: "FF9CA3AF" } };
+        cImg.alignment = { vertical: "middle", horizontal: "center" };
       }
-      if ((index + 1) % 15 === 0 && index < project.shots.length - 1) sheet.getRow(imageRow + 3).addPageBreak();
+      if ((index + 1) % perPage === 0 && index < project.shots.length - 1) sheet.getRow(imageRow + 3).addPageBreak();
     });
   } else {
-    sheet.columns = [{ width: 20 }, { width: 26 }, { width: 16 }, { width: 16 }, { width: 26 }, { width: 24 }, { width: 22 }, { width: 22 }];
     let rowNo = 4;
     (project.notices || []).forEach((notice) => {
       sheet.mergeCells(rowNo, 1, rowNo, 8);
-      sheet.getCell(rowNo, 1).value = notice.title;
-      sheet.getCell(rowNo, 1).font = { size: 16, bold: true };
-      sheet.getRow(rowNo).height = 32;
-      sheet.getRow(rowNo + 1).values = ["拍摄日期", notice.date, "第一镜时间", notice.firstRoll || "待定", "拍摄地点", notice.location || "待定", "天气", notice.weather || "待定"];
+      const tCell = sheet.getCell(rowNo, 1);
+      tCell.value = notice.title;
+      tCell.font = { name: "Noto Sans SC", size: 14, bold: true, color: { argb: contrast.fgArgb } };
+      tCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: contrast.argb } };
+      tCell.alignment = { vertical: "middle", horizontal: "center" };
+      tCell.border = headerBorder;
+      sheet.getRow(rowNo).height = 30;
+
+      const infoRow = sheet.getRow(rowNo + 1);
+      infoRow.height = 24;
+      infoRow.values = ["拍摄日期", notice.date || "待定", "第一镜时间", notice.firstRoll || "待定", "拍摄地点", notice.location || "待定", "天气", notice.weather || "待定"];
+      for (let c = 1; c <= 8; c++) {
+        const cell = infoRow.getCell(c);
+        const isLabel = c % 2 === 1;
+        cell.font = { name: "Noto Sans SC", size: 9.5, bold: isLabel, color: { argb: isLabel ? "FF334155" : "FF18181B" } };
+        cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+        cell.border = thinBorder;
+        if (isLabel) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF7F8FA" } };
+      }
+
       sheet.mergeCells(rowNo + 2, 1, rowNo + 2, 8);
-      sheet.getCell(rowNo + 2, 1).value = notice.note || "";
+      const noteCell = sheet.getCell(rowNo + 2, 1);
+      noteCell.value = notice.note ? `备注：${notice.note}` : "";
+      noteCell.font = { name: "Noto Sans SC", size: 9.5, color: { argb: "FF475569" } };
+      noteCell.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+      noteCell.border = thinBorder;
+      sheet.getRow(rowNo + 2).height = notice.note ? 26 : 10;
       rowNo += 4;
 
       const scheduleRows = [
@@ -1674,38 +1825,95 @@ async function makeVisualExcel(project: ExportProject, exportType: string, optio
       ].sort((a, b) => a.startSort.localeCompare(b.startSort));
 
       if (scheduleRows.length) {
-        sheet.getRow(rowNo).values = ["时间", "场次", "日/夜", "内/外景", "备注"];
+        const sh = sheet.getRow(rowNo);
+        sh.height = 24;
+        sh.values = ["时间", "场次", "日/夜", "内/外景", "备注", "", "", ""];
+        sheet.mergeCells(rowNo, 5, rowNo, 8);
+        for (let c = 1; c <= 8; c++) {
+          const cell = sh.getCell(c);
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: contrast.argb } };
+          cell.font = { name: "Noto Sans SC", size: 10, bold: true, color: { argb: contrast.fgArgb } };
+          cell.alignment = { vertical: "middle", horizontal: "center" };
+          cell.border = headerBorder;
+        }
         rowNo += 1;
-        scheduleRows.forEach((sr) => {
-          sheet.getRow(rowNo).values = [sr.time, sr.scene, sr.timeOfDay, sr.interior, sr.note];
+        scheduleRows.forEach((sr, idx) => {
+          const r = sheet.getRow(rowNo);
+          r.height = 22;
+          r.values = [sr.time, sr.scene, sr.timeOfDay, sr.interior, sr.note, "", "", ""];
+          sheet.mergeCells(rowNo, 5, rowNo, 8);
+          for (let c = 1; c <= 8; c++) {
+            const cell = r.getCell(c);
+            cell.font = { name: "Noto Sans SC", size: 9.5, color: { argb: "FF18181B" } };
+            cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+            cell.border = thinBorder;
+            if (idx % 2 === 1) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF7F8FA" } };
+          }
           rowNo += 1;
         });
         rowNo += 1;
       }
 
       const attachedPlans = (notice.planSchedules || []).filter((ps) => ps.scene?.trim());
+      const shotImgBox = fitAspect(142, 82, projectRatio);
       attachedPlans.forEach((ps) => {
         const sceneShots = project.shots
           .map((shot, idx) => ({ shot, image: images[idx] }))
           .filter(({ shot }) => shot.scene === ps.scene);
         if (!sceneShots.length) return;
         sheet.mergeCells(rowNo, 1, rowNo, 8);
-        sheet.getCell(rowNo, 1).value = `拍摄计划：${ps.scene} ${ps.startTime || ""}`;
+        const banner = sheet.getCell(rowNo, 1);
+        banner.value = `拍摄计划：${ps.scene}  ${ps.startTime || ""}`.trim();
+        banner.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF2D3136" } };
+        banner.font = { name: "Noto Sans SC", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+        banner.alignment = { vertical: "middle", horizontal: "center" };
+        banner.border = thinBorder;
+        sheet.getRow(rowNo).height = 24;
         rowNo += 1;
-        sheet.getRow(rowNo).values = ["镜号", "画面", "景别", "时长 (秒)", "内容", "备注", "卖点", "道具"];
+
+        const th = sheet.getRow(rowNo);
+        th.height = 24;
+        th.values = ["镜号", "画面", "景别", "时长 (秒)", "内容", "备注", "卖点", "道具"];
+        for (let c = 1; c <= 8; c++) {
+          const cell = th.getCell(c);
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: contrast.argb } };
+          cell.font = { name: "Noto Sans SC", size: 10, bold: true, color: { argb: contrast.fgArgb } };
+          cell.alignment = { vertical: "middle", horizontal: "center" };
+          cell.border = headerBorder;
+        }
         rowNo += 1;
-        sceneShots.forEach(({ shot, image }) => {
+        sceneShots.forEach(({ shot, image }, sIdx) => {
           const r = sheet.getRow(rowNo);
           r.height = 72;
-          r.values = [shot.no, "", shot.shotSize || "", shot.duration || "", shot.description || "", shot.note || "", shot.sellingPoint || "", shot.props || ""];
+          r.values = [
+            Number(shot.no) || sIdx + 1,
+            "",
+            shot.shotSize || "",
+            shot.duration !== undefined && shot.duration !== null ? Number(shot.duration) || 0 : 0,
+            shot.description || "",
+            shot.note || "",
+            shot.sellingPoint || "",
+            shot.props || "",
+          ];
+          for (let c = 1; c <= 8; c++) {
+            const cell = r.getCell(c);
+            cell.font = { name: "Noto Sans SC", size: 9.5, bold: c === 1, color: { argb: "FF18181B" } };
+            cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+            cell.border = thinBorder;
+            if (sIdx % 2 === 1) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF7F8FA" } };
+          }
           if (image) {
             const imageId = workbook.addImage({ buffer: image as unknown as ExcelJS.Buffer, extension: "jpeg" });
-            const box = fitAspect(120, 68, projectRatio);
             sheet.addImage(imageId, {
-              tl: { col: 1.08, row: rowNo - 0.92 },
-              ext: { width: box.width, height: box.height },
+              tl: { col: 1.06, row: rowNo - 0.94 },
+              ext: { width: shotImgBox.width, height: shotImgBox.height },
               editAs: "oneCell",
             });
+          } else {
+            const cImg = r.getCell(2);
+            cImg.value = "未添加图片";
+            cImg.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F5" } };
+            cImg.font = { name: "Noto Sans SC", size: 9, color: { argb: "FF9CA3AF" } };
           }
           rowNo += 1;
         });
@@ -1713,18 +1921,8 @@ async function makeVisualExcel(project: ExportProject, exportType: string, optio
       });
     });
   }
-  sheet.eachRow({ includeEmpty: true }, (row, rowNumber) => {
-    row.eachCell({ includeEmpty: true }, (cell) => {
-      cell.font = { ...cell.font, name: "Noto Sans SC", color: cell.font?.color || { argb: "FF202124" } };
-      cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
-      if (rowNumber >= 4) cell.border = {
-        top: { style: "thin", color: { argb: "FF888888" } }, left: { style: "thin", color: { argb: "FF888888" } },
-        bottom: { style: "thin", color: { argb: "FF888888" } }, right: { style: "thin", color: { argb: "FF888888" } },
-    };
-    });
-  });
-  sheet.headerFooter.oddFooter = `&L&KFFC400${project.client || "MediaStory"}&R${project.name} · ${exportType} · &P / &N`;
-  sheet.pageSetup.printArea = `A1:${exportType === "故事板" ? "E" : exportType === "拍摄计划" ? "I" : "H"}${Math.max(4, sheet.rowCount)}`;
+  sheet.headerFooter.oddFooter = `&L&KFFC400${brandName}&R${project.name} · ${exportType} · &P / &N`;
+  sheet.pageSetup.printArea = `A1:${lastColLetter}${Math.max(4, sheet.rowCount)}`;
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 

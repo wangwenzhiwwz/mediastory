@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
-import { access, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { externalizeWorkspaceMedia, getAccessKey, getDataDir } from "@/lib/media";
+import { externalizeWorkspaceMedia, getAccessKey, getDataDir, getMediaDir } from "@/lib/media";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -161,6 +161,28 @@ export async function PUT(request: NextRequest) {
   const payload = normalizeWorkspace(await request.json());
   if (!payload || !Array.isArray(payload.projects)) return NextResponse.json({ error: "Invalid workspace" }, { status: 400 });
   await ensureData();
+
+  const clientVersion = request.headers.get("x-workspace-version") || "";
+  const forceSave = request.headers.get("x-force-save") === "1";
+  if (clientVersion && !forceSave) {
+    const currentSt = await stat(dataFile);
+    const currentVersion = makeVersionTag(currentSt);
+    if (clientVersion !== currentVersion) {
+      let serverUpdatedAt = "";
+      try {
+        const parsed = JSON.parse(await readFile(dataFile, "utf8"));
+        serverUpdatedAt = String(parsed?.updatedAt || "");
+      } catch {}
+      return attachMediaCookieIfNeeded(
+        request,
+        NextResponse.json(
+          { error: "Workspace conflict", conflict: true, serverVersion: currentVersion, serverUpdatedAt },
+          { status: 409, headers: { "X-Workspace-Version": currentVersion } },
+        ),
+      );
+    }
+  }
+
   const { replaced } = await externalizeWorkspaceMedia(payload);
   payload.updatedAt = new Date().toISOString();
   await atomicWriteWorkspace(JSON.stringify(payload));
@@ -172,4 +194,56 @@ export async function PUT(request: NextRequest) {
       { headers: { "X-Workspace-Version": version } },
     ),
   );
+}
+
+export async function POST(request: NextRequest) {
+  if (!authorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  await ensureData();
+  const body = await request.json().catch(() => ({})) as { action?: string };
+  if (body.action !== "cleanup-media") {
+    return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
+  }
+
+  const rawText = await readFile(dataFile, "utf8");
+  const referenced = new Set<string>();
+  const matches = rawText.matchAll(/\/api\/media\/([a-zA-Z0-9._-]+)/g);
+  for (const m of matches) {
+    if (m[1]) referenced.add(path.basename(m[1]));
+  }
+
+  const mediaDir = getMediaDir();
+  let entries: string[] = [];
+  try {
+    entries = await readdir(mediaDir);
+  } catch {
+    return NextResponse.json({ ok: true, removed: 0, kept: 0, freedBytes: 0 });
+  }
+
+  let removed = 0;
+  let kept = 0;
+  let freedBytes = 0;
+  for (const entry of entries) {
+    const safeName = path.basename(entry);
+    if (!safeName || safeName.startsWith(".")) continue;
+    const full = path.join(mediaDir, safeName);
+    try {
+      const st = await stat(full);
+      if (!st.isFile()) continue;
+      if (referenced.has(safeName)) {
+        kept++;
+        continue;
+      }
+      // Only remove files older than 10 minutes to avoid racing with in-flight uploads
+      if (Date.now() - st.mtimeMs < 10 * 60 * 1000) {
+        kept++;
+        continue;
+      }
+      await unlink(full);
+      removed++;
+      freedBytes += st.size;
+    } catch {
+      // skip unreadable entry
+    }
+  }
+  return NextResponse.json({ ok: true, removed, kept, freedBytes });
 }

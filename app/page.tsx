@@ -2728,6 +2728,8 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [loginError, setLoginError] = useState("");
   const [saveState, setSaveState] = useState("已保存");
+  const saveStateRef = useRef(saveState);
+  saveStateRef.current = saveState;
   const [screen, setScreen] = useState<"projects" | "project" | "export">("projects");
   const [tab, setTab] = useState("分镜制作");
   const [search, setSearch] = useState("");
@@ -2854,6 +2856,7 @@ export default function Home() {
     danger?: boolean;
     alertOnly?: boolean;
     onConfirm?: () => void;
+    onCancel?: () => void;
   } | null>(null);
   const [dragColKey, setDragColKey] = useState<string | null>(null);
   const [dropColKey, setDropColKey] = useState<string | null>(null);
@@ -3017,6 +3020,9 @@ export default function Home() {
     setProjectSort(sort);
     if (typeof window !== "undefined") localStorage.setItem("mediastory-home-sort", sort);
   };
+  const restoreBackupInputRef = useRef<HTMLInputElement>(null);
+  const [isCleaningMedia, setIsCleaningMedia] = useState(false);
+
   const exportWorkspaceBackup = () => {
     try {
       const payload = JSON.stringify(latestWorkspaceRef.current, null, 2);
@@ -3032,6 +3038,63 @@ export default function Home() {
       setToast("已导出工作区 JSON 备份");
     } catch {
       setToast("导出备份失败");
+    }
+  };
+
+  const handleRestoreWorkspaceBackup = async (file: File | null | undefined) => {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as Workspace;
+      if (!parsed || !Array.isArray(parsed.projects)) {
+        throw new Error("备份文件格式无效（缺少 projects 数组）");
+      }
+      setConfirmDialog({
+        title: "恢复工作区备份",
+        message: `确认使用「${file.name}」中的 ${parsed.projects.length} 个项目覆盖当前工作区吗？建议先导出当前备份。`,
+        confirmLabel: "确认恢复",
+        cancelLabel: "取消",
+        danger: true,
+        onConfirm: () => {
+          latestWorkspaceRef.current = parsed;
+          setWorkspace(parsed);
+          resetHistory();
+          setSaveState("保存中…");
+          void saveWorkspaceNow(parsed, false, true);
+          setToast(`已恢复 ${parsed.projects.length} 个项目`);
+        },
+      });
+    } catch (err) {
+      setConfirmDialog({
+        title: "无法读取备份文件",
+        message: err instanceof Error ? err.message : "请确认选择的是有效的 MediaStory JSON 备份文件",
+        confirmLabel: "我知道了",
+        alertOnly: true,
+      });
+    } finally {
+      if (restoreBackupInputRef.current) restoreBackupInputRef.current.value = "";
+    }
+  };
+
+  const handleCleanupUnusedMedia = async () => {
+    if (isCleaningMedia) return;
+    setIsCleaningMedia(true);
+    try {
+      const res = await fetch("/api/workspace", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-access-key": accessKeyRef.current },
+        body: JSON.stringify({ action: "cleanup-media" }),
+      });
+      if (!res.ok) throw new Error("清理失败");
+      const data = await res.json() as { removed: number; kept: number; freedBytes: number };
+      const mb = data.freedBytes >= 1024 * 1024
+        ? `${(data.freedBytes / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.max(0, Math.round(data.freedBytes / 1024))} KB`;
+      setToast(data.removed > 0 ? `已清理 ${data.removed} 张无用缓存图，释放 ${mb}` : "当前无多余缓存图片");
+    } catch {
+      setToast("清理无用缓存图片失败");
+    } finally {
+      setIsCleaningMedia(false);
     }
   };
   const [newProjectDraft, setNewProjectDraft] = useState<{
@@ -3645,17 +3708,68 @@ export default function Home() {
   const accessKeyRef = useRef(accessKey);
   accessKeyRef.current = accessKey;
 
-  async function saveWorkspaceNow(targetWs: Workspace, keepalive = false) {
+  async function saveWorkspaceNow(targetWs: Workspace, keepalive = false, force = false) {
     const key = accessKeyRef.current;
     if (!key) return;
     isSavingRef.current = true;
     try {
+      const headers: Record<string, string> = {
+        "content-type": "application/json",
+        "x-access-key": key,
+      };
+      if (force) {
+        headers["x-force-save"] = "1";
+      } else if (workspaceVersionRef.current) {
+        headers["x-workspace-version"] = workspaceVersionRef.current;
+      }
       const res = await fetch("/api/workspace", {
         method: "PUT",
-        headers: { "content-type": "application/json", "x-access-key": key },
+        headers,
         body: JSON.stringify(targetWs),
         keepalive,
       });
+      if (res.status === 409) {
+        const conflictData = await res.json().catch(() => ({})) as { serverVersion?: string; serverUpdatedAt?: string };
+        setSaveState("版本冲突");
+        if (!keepalive) {
+          const remoteTime = conflictData.serverUpdatedAt
+            ? new Date(conflictData.serverUpdatedAt).toLocaleString("zh-CN", { hour12: false })
+            : "较新版本";
+          setConfirmDialog({
+            title: "检测到多端编辑冲突",
+            message: `服务器已存在其他设备保存的更新（${remoteTime}）。为避免覆盖对方修改，请选择处理方式：`,
+            cancelLabel: "拉取最新版本",
+            confirmLabel: "保留本地并覆盖",
+            onCancel: () => {
+              void (async () => {
+                try {
+                  const freshRes = await fetch("/api/workspace", { headers: { "x-access-key": key } });
+                  if (!freshRes.ok) throw new Error("拉取失败");
+                  const fresh = await freshRes.json() as Workspace;
+                  const ver = freshRes.headers.get("X-Workspace-Version") || conflictData.serverVersion || "";
+                  if (ver) {
+                    workspaceVersionRef.current = ver;
+                    if (typeof window !== "undefined") localStorage.setItem("mediastory-ws-version", ver);
+                  }
+                  latestWorkspaceRef.current = fresh;
+                  setWorkspace(fresh);
+                  resetHistory();
+                  setSaveState("已保存");
+                  void idbSetWorkspace(key, workspaceVersionRef.current, fresh);
+                  setToast("已拉取服务器最新版本");
+                } catch {
+                  setToast("拉取最新版本失败，请稍后重试");
+                }
+              })();
+            },
+            onConfirm: () => {
+              setSaveState("保存中…");
+              void saveWorkspaceNow(latestWorkspaceRef.current, false, true);
+            },
+          });
+        }
+        return;
+      }
       if (!res.ok) throw new Error(res.status === 413 ? "内容体积过大" : "保存失败");
       const result = await res.json().catch(() => null) as {
         updatedAt?: string;
@@ -3732,7 +3846,7 @@ export default function Home() {
         return;
       }
       const key = accessKeyRef.current;
-      if (!key || persistTimerRef.current || isSavingRef.current || syncInFlightRef.current) return;
+      if (!key || persistTimerRef.current || isSavingRef.current || syncInFlightRef.current || saveStateRef.current === "版本冲突") return;
       const now = Date.now();
       if (now - lastSyncAtRef.current < 3000) return;
       lastSyncAtRef.current = now;
@@ -5542,12 +5656,29 @@ export default function Home() {
                   </div>
                 </div>
                 <div className="account-field-item">
-                  <label>数据备份</label>
-                  <div className="account-field-val">
-                    <span className="field-hint" style={{ color: "var(--muted)" }}>下载全部项目、文件夹与分镜数据</span>
-                    <button type="button" className="pill-button" style={{ height: 32, padding: "0 12px", fontSize: 12 }} onClick={exportWorkspaceBackup}>
-                      <DownloadSimple weight="bold" /> 导出 JSON 备份
-                    </button>
+                  <label>数据备份与维护</label>
+                  <div className="account-field-val account-backup-actions">
+                    <span className="field-hint" style={{ color: "var(--muted)" }}>下载/恢复全部项目与分镜，或清理已删除镜头残留的缓存图片</span>
+                    <div className="account-backup-btns">
+                      <button type="button" className="pill-button" onClick={exportWorkspaceBackup}>
+                        <DownloadSimple weight="bold" /> 导出 JSON 备份
+                      </button>
+                      <button type="button" className="pill-button" onClick={() => restoreBackupInputRef.current?.click()}>
+                        <UploadSimple weight="bold" /> 恢复备份
+                      </button>
+                      <button type="button" className="pill-button" disabled={isCleaningMedia} onClick={() => void handleCleanupUnusedMedia()}>
+                        <Trash weight="bold" /> {isCleaningMedia ? "清理中…" : "清理缓存图片"}
+                      </button>
+                    </div>
+                    <input
+                      ref={restoreBackupInputRef}
+                      type="file"
+                      accept=".json,application/json"
+                      style={{ display: "none" }}
+                      onChange={(e) => {
+                        void handleRestoreWorkspaceBackup(e.target.files?.[0]);
+                      }}
+                    />
                   </div>
                 </div>
                 <div className="account-field-item">
@@ -6118,7 +6249,15 @@ export default function Home() {
             </div>
             <div className="app-confirm-actions">
               {!confirmDialog.alertOnly && (
-                <button type="button" className="pill-button" onClick={() => setConfirmDialog(null)}>
+                <button
+                  type="button"
+                  className="pill-button"
+                  onClick={() => {
+                    const cancelAction = confirmDialog.onCancel;
+                    setConfirmDialog(null);
+                    cancelAction?.();
+                  }}
+                >
                   {confirmDialog.cancelLabel || "取消"}
                 </button>
               )}
@@ -7906,19 +8045,19 @@ export default function Home() {
             <div>
               <button
                 type="button"
-                className={`save-indicator ${saveState === "保存失败" ? "is-error" : saveState === "保存中…" ? "is-saving" : ""}`}
+                className={`save-indicator ${saveState === "保存失败" || saveState === "版本冲突" ? "is-error" : saveState === "保存中…" ? "is-saving" : ""}`}
                 onClick={() => {
-                  if (saveState === "保存失败") {
+                  if (saveState === "保存失败" || saveState === "版本冲突") {
                     setSaveState("保存中…");
-                    void saveWorkspaceNow(latestWorkspaceRef.current, false);
+                    void saveWorkspaceNow(latestWorkspaceRef.current, false, saveState === "版本冲突");
                   } else if (persistTimerRef.current) {
                     flushPersist(false);
                   }
                 }}
-                title={saveState === "保存失败" ? "点击立即重试保存" : "自动保存（Ctrl/⌘+S 立即保存）"}
+                title={saveState === "保存失败" || saveState === "版本冲突" ? "点击立即重试同步" : "自动保存（Ctrl/⌘+S 立即保存）"}
               >
-                {saveState === "保存失败" ? <ArrowClockwise weight="bold" /> : saveState === "保存中…" ? <span className="save-dot-pulse" /> : <Check weight="bold" />}
-                <span>{saveState === "保存失败" ? "保存失败 · 点击重试" : saveState}</span>
+                {saveState === "保存失败" || saveState === "版本冲突" ? <ArrowClockwise weight="bold" /> : saveState === "保存中…" ? <span className="save-dot-pulse" /> : <Check weight="bold" />}
+                <span>{saveState === "保存失败" ? "保存失败 · 点击重试" : saveState === "版本冲突" ? "版本冲突 · 点击覆盖" : saveState}</span>
               </button>
               <div
                 className="menu-anchor"
