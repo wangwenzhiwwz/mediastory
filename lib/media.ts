@@ -10,7 +10,7 @@ const knownMediaFiles = new Set<string>();
 export type ReplacedMediaEntry = {
   projectId: string;
   shotId?: string;
-  field: "cover.heroImage" | "cover.brandLogoImage" | "shot.image" | "shot.images";
+  field: "cover.heroImage" | "cover.brandLogoImage" | "shot.image" | "shot.images" | "brandLibrary.logoImage";
   index?: number;
   len: number;
   url: string;
@@ -123,6 +123,20 @@ export async function externalizeWorkspaceMedia(payload: any): Promise<{
   }
 
   let changed = false;
+  if (Array.isArray(payload.brandLibrary)) {
+    for (const brand of payload.brandLibrary) {
+      if (!brand || typeof brand !== "object") continue;
+      if (typeof brand.logoImage === "string" && brand.logoImage.startsWith("data:image/")) {
+        const origLen = brand.logoImage.length;
+        const url = await persistDataUrlToMedia(brand.logoImage);
+        if (url) {
+          brand.logoImage = url;
+          changed = true;
+          replaced.push({ projectId: "__brandLibrary__", shotId: String(brand.id || ""), field: "brandLibrary.logoImage", len: origLen, url });
+        }
+      }
+    }
+  }
   const projectLists = [payload.projects, Array.isArray(payload.trash) ? payload.trash : []];
   for (const list of projectLists) {
     for (const project of list) {

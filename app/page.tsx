@@ -103,6 +103,12 @@ type Notice = {
   planSchedules?: NoticePlanSchedule[];
   otherSchedules?: NoticeOtherSchedule[];
 };
+type SavedBrand = {
+  id: string;
+  name: string;
+  logoImage?: string;
+  logoScale?: number;
+};
 type TrashedProject = Project & { deletedAt?: string };
 type Workspace = {
   projects: Project[];
@@ -112,6 +118,8 @@ type Workspace = {
   groups?: ProjectGroup[];
   trash?: TrashedProject[];
   movementOptions?: string[];
+  brandLibrary?: SavedBrand[];
+  defaultBrandName?: string;
 };
 
 const emptyWorkspace: Workspace = { projects: [], activeProjectId: "" };
@@ -602,9 +610,13 @@ function BrandLogoEditor({
   logoImage,
   logoScale = 1,
   layout = "card",
+  savedBrands = [],
   inputRef,
   onChangeName,
   onSelectPreset,
+  onSelectSavedBrand,
+  onSaveBrand,
+  onDeleteSavedBrand,
   onUploadFile,
   onChangeScale,
   onRemoveImage,
@@ -614,9 +626,13 @@ function BrandLogoEditor({
   logoImage?: string;
   logoScale?: number;
   layout?: "card" | "inline";
+  savedBrands?: SavedBrand[];
   inputRef?: React.RefObject<HTMLInputElement | null>;
   onChangeName: (val: string) => void;
   onSelectPreset: (val: string) => void;
+  onSelectSavedBrand?: (brand: SavedBrand) => void;
+  onSaveBrand?: (brand: { name: string; logoImage?: string; logoScale?: number }) => void;
+  onDeleteSavedBrand?: (id: string) => void;
   onUploadFile: (url: string) => void;
   onChangeScale: (scale: number) => void;
   onRemoveImage: () => void;
@@ -624,6 +640,14 @@ function BrandLogoEditor({
 }) {
   const localRef = useRef<HTMLInputElement>(null);
   const fileInputRef = inputRef || localRef;
+  const [isDragOver, setIsDragOver] = useState(false);
+
+  const trimmedName = (name || "").trim();
+  const isBuiltinPreset = BRAND_PRESETS.some((p) => p.value.toLowerCase() === trimmedName.toLowerCase());
+  const alreadySaved = savedBrands.some(
+    (b) => b.name.toLowerCase() === trimmedName.toLowerCase() && (b.logoImage || "") === (logoImage || "")
+  );
+  const canSaveBrand = Boolean(onSaveBrand && trimmedName && (!isBuiltinPreset || logoImage) && !alreadySaved);
 
   const handleFile = (file: File) => {
     if (!file.type.startsWith("image/")) {
@@ -643,7 +667,24 @@ function BrandLogoEditor({
   };
 
   return (
-    <div className={`brand-logo-editor is-${layout}`}>
+    <div
+      className={`brand-logo-editor is-${layout} ${isDragOver ? "is-drag-over" : ""}`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!isDragOver) setIsDragOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragOver(false);
+      }}
+      onDrop={(e) => {
+        setIsDragOver(false);
+        const f = e.dataTransfer?.files?.[0];
+        if (f && f.type.startsWith("image/")) {
+          e.preventDefault();
+          handleFile(f);
+        }
+      }}
+    >
       <input
         ref={fileInputRef}
         type="file"
@@ -655,9 +696,9 @@ function BrandLogoEditor({
           if (f) handleFile(f);
         }}
       />
-      <div className="export-brand-presets" role="group" aria-label="快捷品牌预设">
+      <div className="export-brand-presets" role="group" aria-label="常用品牌与预设">
         {BRAND_PRESETS.map((preset) => {
-          const isActive = !logoImage && (name || "").toLowerCase().trim() === preset.value.toLowerCase();
+          const isActive = !logoImage && trimmedName.toLowerCase() === preset.value.toLowerCase();
           return (
             <button
               key={preset.value}
@@ -670,11 +711,42 @@ function BrandLogoEditor({
             </button>
           );
         })}
+        {savedBrands.map((brand) => {
+          const isActive =
+            trimmedName.toLowerCase() === brand.name.toLowerCase() &&
+            (brand.logoImage || "") === (logoImage || "");
+          return (
+            <span key={brand.id} className="saved-brand-chip-wrap">
+              <button
+                type="button"
+                className={`export-brand-chip is-saved ${isActive ? "active" : ""}`}
+                onClick={() => onSelectSavedBrand?.(brand)}
+                title={`切换为常用品牌：${brand.name}`}
+              >
+                {brand.logoImage ? <img src={thumbSrc(brand.logoImage, 120)} alt={brand.name} /> : <span>{brand.name}</span>}
+              </button>
+              {onDeleteSavedBrand && (
+                <button
+                  type="button"
+                  className="saved-brand-del-btn"
+                  title={`删除常用品牌 ${brand.name}`}
+                  aria-label={`删除 ${brand.name}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeleteSavedBrand(brand.id);
+                  }}
+                >
+                  <X size={10} weight="bold" />
+                </button>
+              )}
+            </span>
+          );
+        })}
       </div>
       <div className="logo-input-combo">
         <input
           type="text"
-          placeholder="输入品牌文字…"
+          placeholder="输入品牌名，或拖入 LOGO 图片…"
           title={logoImage ? "当前优先显示图片 LOGO，移除图片后显示此文字" : "输入品牌名称"}
           value={name}
           onChange={(e) => onChangeName(e.target.value)}
@@ -682,7 +754,7 @@ function BrandLogoEditor({
         <button
           type="button"
           className={`logo-upload-btn ${logoImage ? "has-image" : ""}`}
-          title="上传自定义品牌 LOGO 图片"
+          title="上传自定义品牌 LOGO 图片（支持拖拽）"
           onClick={() => fileInputRef.current?.click()}
         >
           <UploadSimple size={14} weight="regular" />
@@ -691,7 +763,7 @@ function BrandLogoEditor({
       </div>
       {logoImage && (
         <div className="export-custom-logo-bar">
-          <span className="cover-logo-thumb-preview" title="当前已上传 LOGO">
+          <span className="cover-logo-thumb-preview is-paper" title="白底预览（导出 PDF/Excel 实际底色）">
             <img src={thumbSrc(logoImage, 120)} alt="LOGO" />
           </span>
           <label className="cover-logo-scale-control" title="调整 LOGO 大小">
@@ -727,6 +799,18 @@ function BrandLogoEditor({
             <X size={12} weight="bold" />
           </button>
         </div>
+      )}
+      {canSaveBrand && (
+        <button
+          type="button"
+          className="brand-save-library-btn"
+          onClick={() => {
+            onSaveBrand?.({ name: trimmedName, logoImage, logoScale });
+          }}
+        >
+          <Plus size={12} weight="bold" />
+          <span>存为常用品牌「{trimmedName}」</span>
+        </button>
       )}
     </div>
   );
@@ -4847,27 +4931,76 @@ export default function Home() {
     syncRouteState("project", id, "分镜制作", "push");
   }
 
-  function openNewProjectModal() {
+  const saveBrandToLibrary = (brand: { name: string; logoImage?: string; logoScale?: number }) => {
+    const cleanName = brand.name.trim();
+    if (!cleanName) return;
+    const existing = workspace.brandLibrary || [];
+    const idx = existing.findIndex((b) => b.name.toLowerCase() === cleanName.toLowerCase());
+    const nextItem: SavedBrand = {
+      id: idx >= 0 ? existing[idx].id : uid("brand"),
+      name: cleanName,
+      logoImage: brand.logoImage,
+      logoScale: brand.logoScale ?? 1,
+    };
+    const nextLib = idx >= 0 ? existing.map((b, i) => (i === idx ? nextItem : b)) : [...existing, nextItem];
+    void persist({ ...workspace, brandLibrary: nextLib });
+    setToast(`已将「${cleanName}」存入常用品牌库`);
+  };
+
+  const deleteBrandFromLibrary = (id: string) => {
+    const existing = workspace.brandLibrary || [];
+    const removed = existing.find((b) => b.id === id);
+    const nextLib = existing.filter((b) => b.id !== id);
+    const nextDefault = removed && workspace.defaultBrandName === removed.name ? "ulefone" : workspace.defaultBrandName;
+    void persist({ ...workspace, brandLibrary: nextLib, defaultBrandName: nextDefault });
+    setToast(removed ? `已移除常用品牌「${removed.name}」` : "已移除常用品牌");
+  };
+
+  const setDefaultBrand = (name: string) => {
+    void persist({ ...workspace, defaultBrandName: name });
+    setToast(`已将新建项目默认品牌设为「${name}」`);
+  };
+
+  const openNewProjectModal = () => {
     setNewProjectDraft({
       name: "",
-      client: "ulefone",
+      client: workspace.defaultBrandName || "ulefone",
       format: "16:9",
       dueDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
       groupId: activeGroupId !== "all" ? activeGroupId : "",
     });
-  }
+  };
+
+  const getDefaultBrandCoverSeed = (clientName?: string) => {
+    const targetName = (clientName || workspace.defaultBrandName || "ulefone").trim() || "ulefone";
+    const saved = (workspace.brandLibrary || []).find((b) => b.name.toLowerCase() === targetName.toLowerCase());
+    return {
+      client: targetName,
+      cover: saved?.logoImage
+        ? {
+            enabled: false,
+            template: "commercial" as CoverTemplateType,
+            client: targetName,
+            brandLogoImage: saved.logoImage,
+            logoScale: saved.logoScale ?? 1,
+          }
+        : undefined,
+    };
+  };
 
   function addProject(draft?: { name: string; client: string; format: string; dueDate: string; groupId: string }) {
+    const brandSeed = getDefaultBrandCoverSeed(draft?.client);
     const newProject: Project = {
       id: uid("project"),
       name: draft?.name.trim() || "未命名广告项目",
-      client: draft?.client.trim() || "ulefone",
+      client: brandSeed.client,
       format: draft?.format || "16:9",
       dueDate: draft?.dueDate || new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
       script: "在这里写下创意、旁白或完整脚本。",
       createdAt: new Date().toISOString(),
       columnSettings: defaultColumns,
       shots: [],
+      cover: brandSeed.cover,
       groupId: draft?.groupId || (activeGroupId !== "all" ? activeGroupId : undefined),
     };
     resetHistory();
@@ -4997,16 +5130,18 @@ export default function Home() {
         });
 
         const now = Date.now();
+        const brandSeed = getDefaultBrandCoverSeed();
         const createdProjects: Project[] = items.map((item, idx) => ({
           id: uid("project"),
           name: item.projectName || `导入分镜项目 ${idx + 1}`,
-          client: "ulefone",
+          client: brandSeed.client,
           format: "16:9",
           dueDate: new Date(now + 7 * 86400000).toISOString().slice(0, 10),
           script: `${item.projectName} 广告分镜`,
           createdAt: new Date(now + idx).toISOString(),
           columnSettings: item.columnSettings?.length ? item.columnSettings : defaultColumns,
           shots: item.shots,
+          cover: brandSeed.cover,
           groupId: activeGroupId !== "all" ? activeGroupId : undefined,
         }));
         const nextProjects = [...createdProjects, ...workspace.projects];
@@ -5852,10 +5987,48 @@ export default function Home() {
                   </div>
                 </div>
                 <div className="account-field-item">
-                  <label>默认品牌 LOGO</label>
-                  <div className="account-field-val brand-options-preview">
-                    <div className="brand-chip active"><img src="/brands/ulefone.png" alt="ulefone" style={{ height: 18 }} /></div>
-                    <div className="brand-chip"><img src="/brands/rugone.png" alt="RugOne" style={{ height: 18 }} /></div>
+                  <label>默认品牌与常用库</label>
+                  <div className="account-field-val account-brands-manage">
+                    <div className="brand-options-preview">
+                      {BRAND_PRESETS.map((preset) => {
+                        const activeDefault = (workspace.defaultBrandName || "ulefone").toLowerCase() === preset.value.toLowerCase();
+                        return (
+                          <button
+                            key={preset.value}
+                            type="button"
+                            className={`brand-chip ${activeDefault ? "active" : ""}`}
+                            onClick={() => setDefaultBrand(preset.value)}
+                            title={`设为新建项目默认品牌：${preset.label}`}
+                          >
+                            {preset.img ? <img src={preset.img} alt={preset.label} style={{ height: 17 }} /> : <span>{preset.label}</span>}
+                          </button>
+                        );
+                      })}
+                      {(workspace.brandLibrary || []).map((brand) => {
+                        const activeDefault = (workspace.defaultBrandName || "").toLowerCase() === brand.name.toLowerCase();
+                        return (
+                          <span key={brand.id} className="saved-brand-chip-wrap">
+                            <button
+                              type="button"
+                              className={`brand-chip is-saved ${activeDefault ? "active" : ""}`}
+                              onClick={() => setDefaultBrand(brand.name)}
+                              title={`设为新建项目默认品牌：${brand.name}`}
+                            >
+                              {brand.logoImage ? <img src={thumbSrc(brand.logoImage, 120)} alt={brand.name} style={{ height: 17 }} /> : <span>{brand.name}</span>}
+                            </button>
+                            <button
+                              type="button"
+                              className="saved-brand-del-btn"
+                              title={`删除常用品牌 ${brand.name}`}
+                              onClick={() => deleteBrandFromLibrary(brand.id)}
+                            >
+                              <X size={10} weight="bold" />
+                            </button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                    <span className="field-hint">点击设为新建项目默认品牌；自定义品牌可在导出页「LOGO 选择」中一键存入</span>
                   </div>
                 </div>
                 <div className="account-field-item">
@@ -7621,6 +7794,7 @@ export default function Home() {
               <div className="export-drawer-panel">
                 <BrandLogoEditor
                   layout="card"
+                  savedBrands={workspace.brandLibrary || []}
                   name={brandLogo}
                   logoImage={project.cover?.brandLogoImage}
                   logoScale={project.cover?.logoScale ?? 1}
@@ -7637,6 +7811,22 @@ export default function Home() {
                       cover: { ...baseCover, client: presetVal, brandLogoImage: undefined, logoScale: 1 },
                     });
                   }}
+                  onSelectSavedBrand={(brand) => {
+                    setBrandLogo(brand.name);
+                    const baseCover = project.cover || { enabled: false, template: "commercial" as CoverTemplateType };
+                    updateProject({
+                      client: brand.name,
+                      cover: {
+                        ...baseCover,
+                        client: brand.name,
+                        brandLogoImage: brand.logoImage,
+                        logoScale: brand.logoScale ?? 1,
+                      },
+                    });
+                    setToast(`已切换品牌为「${brand.name}」`);
+                  }}
+                  onSaveBrand={saveBrandToLibrary}
+                  onDeleteSavedBrand={deleteBrandFromLibrary}
                   onUploadFile={(url) => {
                     const baseCover = project.cover || { enabled: false, template: "commercial" as CoverTemplateType };
                     updateProject({ cover: { ...baseCover, brandLogoImage: url } });

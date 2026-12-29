@@ -15827,6 +15827,103 @@ button.save-indicator.is-error:hover {
 }
 
 /* =========================================================================
+   Saved Brand Library & Enhanced Logo Editor (Pure Semantic Tokens)
+   ========================================================================= */
+.brand-logo-editor.is-drag-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.saved-brand-chip-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.saved-brand-del-btn {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+.saved-brand-chip-wrap:hover .saved-brand-del-btn,
+.saved-brand-del-btn:focus-visible {
+  opacity: 1;
+}
+.saved-brand-del-btn:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
+}
+.cover-logo-thumb-preview.is-paper {
+  background: var(--paper-bg);
+  border: 1px solid var(--border-default);
+}
+.brand-save-library-btn {
+  width: 100%;
+  height: 29px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+.brand-save-library-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.account-brands-manage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.account-brands-manage .brand-options-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.account-brands-manage .brand-chip {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.account-brands-manage .brand-chip.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.account-brands-manage .brand-chip img {
+  max-width: 78px;
+  object-fit: contain;
+}
+
+/* =========================================================================
    Comprehensive Pure-Black OLED Dark Mode Polish (All Pages & Components)
    ========================================================================= */
 .brand-logo-wordmark {
