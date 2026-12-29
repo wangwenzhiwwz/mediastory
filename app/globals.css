@@ -15924,6 +15924,114 @@ button.save-indicator.is-error:hover {
 }
 
 /* =========================================================================
+   Unified Home Grid Tiles (New / Project Cover / Folder — Consistent Framing)
+   ========================================================================= */
+.new-project-drop-card,
+.folder-visual.has-cover-card,
+.win-folder-card .win-folder-visual {
+  border-radius: 14px !important;
+  box-sizing: border-box !important;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease !important;
+}
+.win-folder-card .win-folder-visual {
+  background:
+    radial-gradient(circle at 86% 12%, rgba(255, 190, 24, 0.14) 0%, transparent 56%),
+    var(--bg-surface) !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+  overflow: hidden !important;
+}
+.win-folder-card .glass-folder-icon {
+  width: 96px !important;
+  height: 70px !important;
+  transform: translateY(-3px);
+}
+.win-folder-card .glass-folder-sheet.is-back {
+  top: 14px !important;
+  width: 66px !important;
+  height: 38px !important;
+  border-radius: 5px !important;
+}
+.win-folder-card .glass-folder-sheet.is-front {
+  top: 18px !important;
+  width: 76px !important;
+  height: 41px !important;
+  border-radius: 5px !important;
+}
+.win-folder-card .glass-folder-front {
+  left: 3px !important;
+  right: 3px !important;
+  top: 24px !important;
+  bottom: 3px !important;
+  border-radius: 4px 4px 7px 7px !important;
+}
+.win-folder-tile-count {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(241, 245, 249, 0.92);
+  border: 1px solid #e2e8f0;
+  color: #475569;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.project-grid:not(.is-list-view) .folder-open:hover .folder-visual.has-cover-card,
+.project-grid:not(.is-list-view) .win-folder-card .folder-open:hover .win-folder-visual {
+  transform: translateY(-4px) !important;
+  border-color: rgba(245, 158, 11, 0.45) !important;
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.1), 0 3px 8px rgba(15, 23, 42, 0.04) !important;
+}
+.project-grid:not(.is-list-view) .win-folder-card .folder-open:hover .glass-folder-icon {
+  transform: translateY(-5px) scale(1.03);
+  filter: drop-shadow(0 8px 14px rgba(217, 149, 12, 0.18));
+}
+.project-grid:not(.is-list-view) .win-folder-card.is-folder-drop-target .win-folder-visual {
+  border-color: #f59e0b !important;
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%) !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22) !important;
+  transform: translateY(-4px) scale(1.02) !important;
+}
+.project-grid.is-list-view .win-folder-tile-count {
+  display: none;
+}
+.project-grid:not(.is-list-view) .folder-open h3,
+.project-grid:not(.is-list-view) .new-project b {
+  margin-top: 10px !important;
+  line-height: 1.3 !important;
+}
+.project-grid:not(.is-list-view) .folder-card .card-menu {
+  bottom: 18px !important;
+}
+@media (prefers-color-scheme: dark) {
+  .win-folder-card .win-folder-visual {
+    background:
+      radial-gradient(circle at 86% 12%, rgba(255, 190, 24, 0.14) 0%, transparent 56%),
+      #0d0d10 !important;
+    border: 1px solid #24242c !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4) !important;
+  }
+  .win-folder-tile-count {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: #d4d4d8;
+  }
+  .project-grid:not(.is-list-view) .folder-open:hover .folder-visual.has-cover-card,
+  .project-grid:not(.is-list-view) .win-folder-card .folder-open:hover .win-folder-visual {
+    border-color: rgba(245, 158, 11, 0.5) !important;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.6) !important;
+  }
+  .project-grid:not(.is-list-view) .win-folder-card.is-folder-drop-target .win-folder-visual {
+    border-color: #ffbe18 !important;
+    background: linear-gradient(180deg, rgba(245, 158, 11, 0.22) 0%, rgba(180, 83, 9, 0.16) 100%) !important;
+  }
+}
+
+/* =========================================================================
    Comprehensive Pure-Black OLED Dark Mode Polish (All Pages & Components)
    ========================================================================= */
 .brand-logo-wordmark {

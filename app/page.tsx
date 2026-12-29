@@ -7248,6 +7248,7 @@ export default function Home() {
                       <div className="glass-folder-sheet is-front" />
                       <div className="glass-folder-front" />
                     </div>
+                    <span className="win-folder-tile-count">{totalItems > 0 ? `${totalItems} 项` : "空"}</span>
                   </div>
                   <h3>{group.name}</h3>
                   <small>
