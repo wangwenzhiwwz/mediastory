@@ -6811,40 +6811,43 @@ export default function Home() {
         <header className="projects-top">
           <div>
             <h1>我的项目</h1>
-            <div className="projects-meta-row">
-              <div className="projects-sort-wrap" onClick={(e) => e.stopPropagation()}>
-                <span>排序</span>
-                <button type="button" className="projects-sort-btn" onClick={() => setShowSortMenu((v) => !v)}>
-                  <b>{projectSort === "recent" ? "最近编辑" : projectSort === "created" ? "创建时间" : projectSort === "name" ? "项目名称" : "镜头数量"}</b>
-                  <CaretDown weight="bold" />
-                </button>
-                {showSortMenu && (
-                  <div className="mini-menu projects-sort-menu">
-                    {[
-                      { key: "recent" as const, label: "最近编辑" },
-                      { key: "created" as const, label: "创建时间" },
-                      { key: "name" as const, label: "项目名称" },
-                      { key: "shots" as const, label: "镜头数量" },
-                    ].map((opt) => (
-                      <button
-                        key={opt.key}
-                        type="button"
-                        className={projectSort === opt.key ? "is-active" : ""}
-                        onClick={() => {
-                          updateProjectSort(opt.key);
-                          setShowSortMenu(false);
-                        }}
-                      >
-                        <span>{opt.label}</span>
-                        {projectSort === opt.key && <Check weight="bold" />}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
           <div className="projects-actions">
+            <div className="projects-sort-wrap" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className="projects-sort-btn"
+                onClick={() => setShowSortMenu((v) => !v)}
+                title="排序方式"
+              >
+                <span className="projects-sort-prefix">排序：</span>
+                <b>{projectSort === "recent" ? "最近编辑" : projectSort === "created" ? "创建时间" : projectSort === "name" ? "项目名称" : "镜头数量"}</b>
+                <CaretDown weight="bold" />
+              </button>
+              {showSortMenu && (
+                <div className="mini-menu projects-sort-menu">
+                  {[
+                    { key: "recent" as const, label: "最近编辑" },
+                    { key: "created" as const, label: "创建时间" },
+                    { key: "name" as const, label: "项目名称" },
+                    { key: "shots" as const, label: "镜头数量" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      className={projectSort === opt.key ? "is-active" : ""}
+                      onClick={() => {
+                        updateProjectSort(opt.key);
+                        setShowSortMenu(false);
+                      }}
+                    >
+                      <span>{opt.label}</span>
+                      {projectSort === opt.key && <Check weight="bold" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <label className="search-box">
               <MagnifyingGlass />
               <input
