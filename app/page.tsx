@@ -7241,7 +7241,7 @@ export default function Home() {
                       <svg className="glass-folder-back" viewBox="0 0 132 98" fill="none">
                         <path
                           d="M4 10C4 6.68629 6.68629 4 10 4H43.5C46.3 4 48.95 5.2 50.8 7.3L55.2 12.2C56.3 13.45 57.9 14.15 59.55 14.15H122C125.314 14.15 128 16.8363 128 20.15V88C128 91.3137 125.314 94 122 94H10C6.68629 94 4 91.3137 4 88V10Z"
-                          fill="#F5A608"
+                          fill="#D97706"
                         />
                       </svg>
                       <div className="glass-folder-sheet is-back" />

@@ -15935,7 +15935,7 @@ button.save-indicator.is-error:hover {
 }
 .win-folder-card .win-folder-visual {
   background:
-    radial-gradient(circle at 86% 12%, rgba(255, 190, 24, 0.14) 0%, transparent 56%),
+    radial-gradient(circle at 86% 12%, rgba(245, 158, 11, 0.24) 0%, transparent 60%),
     var(--bg-surface) !important;
   border: 1px solid rgba(15, 23, 42, 0.08) !important;
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04) !important;
@@ -15964,6 +15964,9 @@ button.save-indicator.is-error:hover {
   top: 24px !important;
   bottom: 3px !important;
   border-radius: 4px 4px 7px 7px !important;
+  background: linear-gradient(180deg, rgba(255, 206, 72, 0.78) 0%, rgba(240, 152, 12, 0.94) 100%) !important;
+  border-color: rgba(255, 255, 255, 0.48) !important;
+  box-shadow: 0 8px 18px rgba(180, 83, 9, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.52) !important;
 }
 .win-folder-tile-count {
   position: absolute;
@@ -16010,10 +16013,15 @@ button.save-indicator.is-error:hover {
 @media (prefers-color-scheme: dark) {
   .win-folder-card .win-folder-visual {
     background:
-      radial-gradient(circle at 86% 12%, rgba(255, 190, 24, 0.14) 0%, transparent 56%),
+      radial-gradient(circle at 86% 12%, rgba(245, 158, 11, 0.24) 0%, transparent 60%),
       #0d0d10 !important;
     border: 1px solid #24242c !important;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4) !important;
+  }
+  .win-folder-card .glass-folder-front {
+    background: linear-gradient(180deg, rgba(245, 178, 28, 0.76) 0%, rgba(217, 119, 6, 0.94) 100%) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.26) !important;
   }
   .win-folder-tile-count {
     background: rgba(255, 255, 255, 0.08);
