@@ -2039,11 +2039,13 @@ function CoverSettingsModal({
   project,
   onSave,
   onSaveAndExport,
+  onOpenExportLogo,
   onClose,
 }: {
   project: Project;
   onSave: (cover: ProjectCover) => void;
   onSaveAndExport?: (cover: ProjectCover) => void;
+  onOpenExportLogo?: () => void;
   onClose: () => void;
 }) {
   const buildDefaultCover = (): ProjectCover => ({
@@ -2143,19 +2145,48 @@ function CoverSettingsModal({
               ))}
             </div>
           </div>
-          <div className="cover-toolbar-row">
+          <div className="cover-toolbar-row cover-brand-summary-row">
             <span className="cover-toolbar-label">品牌</span>
-            <BrandLogoEditor
-              layout="inline"
-              inputRef={brandLogoInputRef}
-              name={coverData.client || ""}
-              logoImage={coverData.brandLogoImage}
-              logoScale={coverData.logoScale ?? 1}
-              onChangeName={(val) => setCoverData((p) => ({ ...p, client: val }))}
-              onSelectPreset={(val) => setCoverData((p) => ({ ...p, client: val, brandLogoImage: undefined, logoScale: 1 }))}
-              onUploadFile={(url) => setCoverData((p) => ({ ...p, brandLogoImage: url }))}
-              onChangeScale={(scale) => setCoverData((p) => ({ ...p, logoScale: scale }))}
-              onRemoveImage={() => setCoverData((p) => ({ ...p, brandLogoImage: undefined, logoScale: 1 }))}
+            <div className="cover-brand-readonly">
+              <span className="cover-brand-readonly-preview">
+                <BrandLogoDisplay logo={coverData.client || "ulefone"} logoImage={coverData.brandLogoImage} height={15} scale={1} />
+              </span>
+              <span className="cover-brand-readonly-hint">与导出页全局同步</span>
+              {onOpenExportLogo && (
+                <button
+                  type="button"
+                  className="cover-brand-goto-export"
+                  onClick={() => {
+                    onSave(coverData);
+                    onOpenExportLogo();
+                  }}
+                >
+                  前往导出页编辑 →
+                </button>
+              )}
+            </div>
+            <input
+              ref={brandLogoInputRef}
+              type="file"
+              accept="image/*"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                  if (!file.type.startsWith("image/")) {
+                    e.target.value = "";
+                    return;
+                  }
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    if (typeof reader.result === "string") {
+                      setCoverData((p) => ({ ...p, brandLogoImage: reader.result as string }));
+                    }
+                  };
+                  reader.readAsDataURL(file);
+                }
+                e.target.value = "";
+              }}
             />
           </div>
         </div>
@@ -5719,6 +5750,12 @@ export default function Home() {
             syncRouteState("export", project.id, tab, "push");
             setToast("封面已保存，正在预览导出");
           } : undefined}
+          onOpenExportLogo={() => {
+            setShowCoverModal(false);
+            setScreen("export");
+            setExportPanel("logo");
+            syncRouteState("export", project.id, tab, "push");
+          }}
           onClose={() => setShowCoverModal(false)}
         />
       )}

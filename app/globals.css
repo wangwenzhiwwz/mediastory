@@ -15346,6 +15346,39 @@ button.save-indicator.is-error:hover {
   border-color: var(--accent);
   color: var(--accent-ink);
 }
+.cover-brand-readonly {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-height: 30px;
+}
+.cover-brand-readonly-preview {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+}
+.cover-brand-readonly-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.cover-brand-goto-export {
+  border: 0;
+  background: transparent;
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+.cover-brand-goto-export:hover {
+  background: var(--accent-soft);
+}
 
 /* =========================================================================
    Comprehensive Pure-Black OLED Dark Mode Polish (All Pages & Components)
