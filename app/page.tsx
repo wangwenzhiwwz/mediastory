@@ -7887,28 +7887,16 @@ export default function Home() {
         </nav>
         <div className="project-tools">
           {(tab === "分镜制作" || tab === "故事板") && (
-            <>
-              <button
-                type="button"
-                className="pill-button header-tool-btn is-ghost"
-                onClick={() => setShowScreeningModal(true)}
-                title="播放分镜动态故事板"
-                aria-label="放映"
-              >
-                <Play size={16} weight="regular" />
-                <span>放映</span>
-              </button>
-              <button
-                type="button"
-                className={`pill-button header-tool-btn is-ghost cover-btn ${project.cover?.enabled ? "is-cover-on" : ""}`}
-                onClick={() => setShowCoverModal(true)}
-                title={project.cover?.enabled ? "已启用脚本封面（点击编辑）" : "设置分镜脚本封面"}
-                aria-label="封面"
-              >
-                <FilmSlate size={16} weight="regular" />
-                <span>封面</span>
-              </button>
-            </>
+            <button
+              type="button"
+              className={`pill-button header-tool-btn is-ghost cover-btn ${project.cover?.enabled ? "is-cover-on" : ""}`}
+              onClick={() => setShowCoverModal(true)}
+              title={project.cover?.enabled ? "已启用脚本封面（点击编辑）" : "设置分镜脚本封面"}
+              aria-label="封面"
+            >
+              <FilmSlate size={16} weight="regular" />
+              <span>封面</span>
+            </button>
           )}
           <button
             type="button"
