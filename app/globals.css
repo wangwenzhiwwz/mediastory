@@ -15946,8 +15946,20 @@ button.save-indicator.is-error:hover {
 }
 
 /* =========================================================================
-   Unified Home Grid Tiles (New / Project Cover / Folder — Consistent Framing)
+   Unified Home Grid Tiles & Card Glow Gradient (Single Token Source)
    ========================================================================= */
+:root {
+  --card-glow-bg:
+    radial-gradient(circle at 88% 12%, rgba(255, 190, 24, 0.2) 0%, transparent 58%),
+    linear-gradient(155deg, #ffffff 0%, #fafafb 100%);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --card-glow-bg:
+      radial-gradient(circle at 88% 12%, rgba(245, 158, 11, 0.2) 0%, transparent 58%),
+      linear-gradient(155deg, #141418 0%, #0b0b0e 100%);
+  }
+}
 .new-project-drop-card,
 .folder-visual.has-cover-card,
 .win-folder-card .win-folder-visual {
@@ -15955,10 +15967,16 @@ button.save-indicator.is-error:hover {
   box-sizing: border-box !important;
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease !important;
 }
+.win-folder-card .win-folder-visual,
+.folder-cover-editorial,
+.folder-cover-commercial,
+.folder-cover-classic,
+.folder-cover-centered,
+.folder-cover-typo,
+.folder-cover-typo.is-typographic {
+  background: var(--card-glow-bg) !important;
+}
 .win-folder-card .win-folder-visual {
-  background:
-    radial-gradient(circle at 86% 12%, rgba(245, 158, 11, 0.24) 0%, transparent 60%),
-    var(--bg-surface) !important;
   border: 1px solid rgba(15, 23, 42, 0.08) !important;
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04) !important;
   overflow: hidden !important;
@@ -16034,9 +16052,6 @@ button.save-indicator.is-error:hover {
 }
 @media (prefers-color-scheme: dark) {
   .win-folder-card .win-folder-visual {
-    background:
-      radial-gradient(circle at 86% 12%, rgba(245, 158, 11, 0.24) 0%, transparent 60%),
-      #0d0d10 !important;
     border: 1px solid #24242c !important;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4) !important;
   }
