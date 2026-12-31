@@ -11,8 +11,10 @@ import {
 import { ChangeEvent, DragEvent, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import AdminUsersModal from "@/components/AdminUsersModal";
+import ContactsView, { type ContactItem, type OutgoingShareItem, type SharedWithMeItem } from "@/components/ContactsView";
 import LoginHome from "@/components/LoginHome";
 import { AvatarGraphic, PRESET_AVATARS } from "@/components/PresetAvatar";
+import ShareProjectModal from "@/components/ShareProjectModal";
 
 type Shot = {
   id: string; no: number; scene: string; title: string; description: string;
@@ -3212,7 +3214,26 @@ export default function Home() {
   const [saveState, setSaveState] = useState("已保存");
   const saveStateRef = useRef(saveState);
   saveStateRef.current = saveState;
-  const [screen, setScreen] = useState<"projects" | "project" | "export">("projects");
+  const [screen, setScreen] = useState<"projects" | "contacts" | "project" | "export">("projects");
+  const [contacts, setContacts] = useState<ContactItem[]>([]);
+  const [sharesByProject, setSharesByProject] = useState<Record<string, OutgoingShareItem[]>>({});
+  const [sharedWithMe, setSharedWithMe] = useState<SharedWithMeItem[]>([]);
+  const [collabLoading, setCollabLoading] = useState(false);
+  const [shareModalProjectId, setShareModalProjectId] = useState<string | null>(null);
+  const [activeSharedMeta, setActiveSharedMeta] = useState<{
+    shareId: string;
+    ownerId: string;
+    ownerName: string;
+    ownerUsername: string;
+    projectId: string;
+    role: "editor" | "viewer";
+    ownerVersion: string;
+  } | null>(null);
+  const [activeSharedProject, setActiveSharedProject] = useState<Project | null>(null);
+  const activeSharedMetaRef = useRef(activeSharedMeta);
+  activeSharedMetaRef.current = activeSharedMeta;
+  const activeSharedProjectRef = useRef(activeSharedProject);
+  activeSharedProjectRef.current = activeSharedProject;
   const [tab, setTab] = useState("分镜制作");
   const [search, setSearch] = useState("");
   const [projectMenu, setProjectMenu] = useState<string | null>(null);
@@ -3659,7 +3680,7 @@ export default function Home() {
     return list;
   }, [projectGroups, currentFolderId, search, projectSort]);
 
-  const project = workspace.projects.find((p) => p.id === workspace.activeProjectId) ?? workspace.projects[0];
+  const project = activeSharedProject || (workspace.projects.find((p) => p.id === workspace.activeProjectId) ?? workspace.projects[0]);
   const projects = useMemo(() => {
     const validGroupIds = new Set(projectGroups.map((g) => g.id));
     const groupNameMap = new Map(projectGroups.map((g) => [g.id, g.name]));
@@ -3976,7 +3997,7 @@ export default function Home() {
         setActiveColMenu(null); setShowAddColPopover(false); setTopMoreMenu(false); setStoryboardSettingsMenu(false); setEditingCol(null);
         setShowPlanAddToMenu(false); setOpenPlanMenuScene(null); setShowPlanDisplayMenu(false);
         setShowSortMenu(false); setGroupModal(null); setNewProjectDraft(null); setMoveProjectModal(null);
-        setShowAccountMenu(false); setShowAccountModal(false); setShowAdminUsersModal(false);
+        setShowAccountMenu(false); setShowAccountModal(false); setShowAdminUsersModal(false); setShareModalProjectId(null);
         setShowCoverModal(false); setShowScreeningModal(false); setShowTrashModal(false);
         setShowTemplatesLibraryModal(false); setShowSaveTemplateModal(false); setShowNewTemplateModal(false);
         setEditingTemplate(null); setTemplateMenuId(null); setShowColumnModal(false); setShowColPopover(false);
@@ -4274,7 +4295,212 @@ export default function Home() {
   const accessKeyRef = useRef(accessKey);
   accessKeyRef.current = accessKey;
 
+  const refreshCollab = async () => {
+    if (!currentUserRef.current && !accessKeyRef.current) return;
+    setCollabLoading(true);
+    try {
+      const headers: Record<string, string> = {};
+      if (accessKeyRef.current) headers["x-access-key"] = accessKeyRef.current;
+      const res = await fetch("/api/collab", { headers, credentials: "same-origin" });
+      if (!res.ok) return;
+      const data = (await res.json().catch(() => ({}))) as {
+        contacts?: ContactItem[];
+        sharesByProject?: Record<string, OutgoingShareItem[]>;
+        sharedWithMe?: SharedWithMeItem[];
+      };
+      setContacts(Array.isArray(data.contacts) ? data.contacts : []);
+      setSharesByProject(data.sharesByProject && typeof data.sharesByProject === "object" ? data.sharesByProject : {});
+      setSharedWithMe(Array.isArray(data.sharedWithMe) ? data.sharedWithMe : []);
+    } catch {
+      // ignore transient network failure
+    } finally {
+      setCollabLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (currentUser?.id) {
+      void refreshCollab();
+    } else {
+      setContacts([]);
+      setSharesByProject({});
+      setSharedWithMe([]);
+      setActiveSharedMeta(null);
+      setActiveSharedProject(null);
+    }
+  }, [currentUser?.id]);
+
+  const openSharedProject = async (item: SharedWithMeItem) => {
+    flushPersist(true);
+    setToast(`正在打开共享项目「${item.projectName}」…`);
+    try {
+      const headers: Record<string, string> = {};
+      if (accessKeyRef.current) headers["x-access-key"] = accessKeyRef.current;
+      const res = await fetch(
+        `/api/collab?ownerId=${encodeURIComponent(item.owner.id)}&projectId=${encodeURIComponent(item.projectId)}`,
+        { headers, credentials: "same-origin" },
+      );
+      const data = (await res.json().catch(() => ({}))) as {
+        project?: Project;
+        owner?: { id: string; username: string; displayName: string };
+        ownerVersion?: string;
+        shareRole?: "editor" | "viewer";
+        shareId?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.project) {
+        setToast(data.error || "无法打开共享项目");
+        return;
+      }
+      const meta = {
+        shareId: data.shareId || item.shareId,
+        ownerId: data.owner?.id || item.owner.id,
+        ownerName: data.owner?.displayName || item.owner.displayName,
+        ownerUsername: data.owner?.username || item.owner.username,
+        projectId: data.project.id,
+        role: data.shareRole || item.role,
+        ownerVersion: data.ownerVersion || item.ownerVersion,
+      };
+      activeSharedMetaRef.current = meta;
+      activeSharedProjectRef.current = data.project;
+      setActiveSharedMeta(meta);
+      setActiveSharedProject(data.project);
+      setColumnSettings(normalizeColumns(data.project.columnSettings));
+      setTab("分镜制作");
+      setScreen("project");
+      resetHistory();
+      setSaveState(meta.role === "viewer" ? "仅查看" : "已保存");
+      setToast(`已进入「${data.project.name}」（${meta.role === "editor" ? "共同编辑" : "仅查看"}）`);
+    } catch {
+      setToast("打开共享项目失败，请检查网络");
+    }
+  };
+
+  const exitSharedProject = () => {
+    activeSharedMetaRef.current = null;
+    activeSharedProjectRef.current = null;
+    setActiveSharedMeta(null);
+    setActiveSharedProject(null);
+    setSaveState("已保存");
+    void refreshCollab();
+  };
+
+  useEffect(() => {
+    if (!activeSharedMeta || screen === "projects" || screen === "contacts") return;
+    const poll = () => {
+      const meta = activeSharedMetaRef.current;
+      if (!meta || document.visibilityState === "hidden" || persistTimerRef.current || isSavingRef.current) return;
+      const headers: Record<string, string> = {};
+      if (accessKeyRef.current) headers["x-access-key"] = accessKeyRef.current;
+      if (meta.ownerVersion) headers["x-owner-version"] = meta.ownerVersion;
+      void fetch(
+        `/api/collab?ownerId=${encodeURIComponent(meta.ownerId)}&projectId=${encodeURIComponent(meta.projectId)}`,
+        { headers, credentials: "same-origin" },
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { unchanged?: boolean; project?: Project; ownerVersion?: string; shareRole?: "editor" | "viewer" } | null) => {
+          if (!data || data.unchanged || !data.project) return;
+          if (persistTimerRef.current || isSavingRef.current) return;
+          const nextMeta = {
+            ...meta,
+            ownerVersion: data.ownerVersion || meta.ownerVersion,
+            role: data.shareRole || meta.role,
+          };
+          activeSharedMetaRef.current = nextMeta;
+          activeSharedProjectRef.current = data.project;
+          setActiveSharedMeta(nextMeta);
+          setActiveSharedProject(data.project);
+        })
+        .catch(() => {});
+    };
+    const timer = window.setInterval(poll, 8000);
+    return () => window.clearInterval(timer);
+  }, [activeSharedMeta?.ownerId, activeSharedMeta?.projectId, screen]);
+
   async function saveWorkspaceNow(targetWs: Workspace, keepalive = false, force = false) {
+    const sharedMeta = activeSharedMetaRef.current;
+    if (sharedMeta) {
+      if (sharedMeta.role !== "editor") {
+        setSaveState("仅查看");
+        return;
+      }
+      const sharedProj =
+        targetWs.projects.find((p) => p.id === sharedMeta.projectId) ||
+        activeSharedProjectRef.current;
+      if (!sharedProj) return;
+      isSavingRef.current = true;
+      try {
+        const headers: Record<string, string> = { "content-type": "application/json" };
+        if (accessKeyRef.current) headers["x-access-key"] = accessKeyRef.current;
+        const res = await fetch("/api/collab", {
+          method: "PUT",
+          headers,
+          credentials: "same-origin",
+          body: JSON.stringify({
+            ownerId: sharedMeta.ownerId,
+            project: sharedProj,
+            ownerVersion: sharedMeta.ownerVersion,
+            force,
+          }),
+          keepalive,
+        });
+        if (res.status === 409) {
+          setSaveState("版本冲突");
+          if (!keepalive) {
+            const cData = (await res.json().catch(() => ({}))) as { serverVersion?: string };
+            setConfirmDialog({
+              title: "检测到协作者同时编辑",
+              message: "该项目刚刚被其他协作者保存更新。请选择拉取对方最新版本，或用你的版本覆盖。",
+              cancelLabel: "拉取最新版本",
+              confirmLabel: "保留本地并覆盖",
+              onCancel: () => {
+                void (async () => {
+                  const r = await fetch(
+                    `/api/collab?ownerId=${encodeURIComponent(sharedMeta.ownerId)}&projectId=${encodeURIComponent(sharedMeta.projectId)}`,
+                    { credentials: "same-origin" },
+                  );
+                  const d = (await r.json().catch(() => ({}))) as { project?: Project; ownerVersion?: string };
+                  if (r.ok && d.project) {
+                    const nm = { ...sharedMeta, ownerVersion: d.ownerVersion || cData.serverVersion || "" };
+                    activeSharedMetaRef.current = nm;
+                    activeSharedProjectRef.current = d.project;
+                    setActiveSharedMeta(nm);
+                    setActiveSharedProject(d.project);
+                    setSaveState("已保存");
+                    setToast("已拉取协作者最新版本");
+                  }
+                })();
+              },
+              onConfirm: () => {
+                setSaveState("保存中…");
+                void saveWorkspaceNow(latestWorkspaceRef.current, false, true);
+              },
+            });
+          }
+          return;
+        }
+        if (!res.ok) {
+          const eData = (await res.json().catch(() => ({}))) as { error?: string };
+          throw new Error(eData.error || "保存失败");
+        }
+        const okData = (await res.json().catch(() => ({}))) as { ownerVersion?: string };
+        if (okData.ownerVersion) {
+          const nm = { ...sharedMeta, ownerVersion: okData.ownerVersion };
+          activeSharedMetaRef.current = nm;
+          setActiveSharedMeta(nm);
+        }
+        setSaveState("已保存");
+      } catch (err) {
+        setSaveState("保存失败");
+        if (!keepalive) {
+          setToast(err instanceof Error ? err.message : "协作保存失败");
+        }
+      } finally {
+        isSavingRef.current = false;
+      }
+      return;
+    }
+
     const user = currentUserRef.current;
     const key = accessKeyRef.current;
     if (!user && !key) return;
@@ -4424,6 +4650,26 @@ export default function Home() {
   }
 
   function persist(next: Workspace) {
+    const sharedMeta = activeSharedMetaRef.current;
+    if (sharedMeta) {
+      if (sharedMeta.role !== "editor") {
+        setToast("当前为仅查看权限，无法保存修改");
+        return;
+      }
+      const nextSharedProj = next.projects.find((p) => p.id === sharedMeta.projectId);
+      if (nextSharedProj) {
+        activeSharedProjectRef.current = nextSharedProj;
+        setActiveSharedProject(nextSharedProj);
+      }
+      if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
+      latestWorkspaceRef.current = next;
+      setSaveState("保存中…");
+      persistTimerRef.current = setTimeout(() => {
+        persistTimerRef.current = null;
+        void saveWorkspaceNow(latestWorkspaceRef.current, false);
+      }, 350);
+      return;
+    }
     if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
     hasLocalEditsSinceBootRef.current = true;
     latestWorkspaceRef.current = next;
@@ -4442,6 +4688,7 @@ export default function Home() {
       const user = currentUserRef.current;
       const key = accessKeyRef.current;
       const cacheKey = user?.id || key;
+      if (activeSharedMetaRef.current) return;
       if ((!user && !key) || persistTimerRef.current || isSavingRef.current || syncInFlightRef.current || saveStateRef.current === "版本冲突") return;
       const now = Date.now();
       if (now - lastSyncAtRef.current < 3000) return;
@@ -4750,6 +4997,21 @@ export default function Home() {
   }, [screen, orientation]);
 
   function updateProject(patch: Partial<Project>, recordHistory = true) {
+    if (activeSharedMetaRef.current && activeSharedProjectRef.current) {
+      if (activeSharedMetaRef.current.role !== "editor") {
+        setToast("当前为仅查看权限，无法修改");
+        return;
+      }
+      const curShared = activeSharedProjectRef.current;
+      if (recordHistory) {
+        const nextShots = patch.shots !== undefined ? patch.shots : curShared.shots;
+        const nextCols = patch.columnSettings !== undefined ? patch.columnSettings : columnSettings;
+        pushHistory(nextShots, nextCols);
+      }
+      const nextShared = { ...curShared, ...patch };
+      void persist({ ...workspace, projects: [nextShared], activeProjectId: nextShared.id });
+      return;
+    }
     const curWs = latestWorkspaceRef.current;
     const curProj = curWs.projects.find((p) => p.id === curWs.activeProjectId) ?? curWs.projects[0];
     if (!curProj) return;
@@ -7071,6 +7333,29 @@ export default function Home() {
         );
       })()}
 
+      {shareModalProjectId && (() => {
+        const targetProj =
+          activeSharedMeta?.projectId === shareModalProjectId && activeSharedProject
+            ? activeSharedProject
+            : workspace.projects.find((p) => p.id === shareModalProjectId);
+        if (!targetProj) return null;
+        return (
+          <ShareProjectModal
+            projectId={targetProj.id}
+            projectName={targetProj.name}
+            isSharedIncoming={activeSharedMeta?.projectId === targetProj.id}
+            ownerName={activeSharedMeta?.ownerName}
+            shareRoleIncoming={activeSharedMeta?.role}
+            contacts={contacts}
+            collaborators={sharesByProject[targetProj.id] || []}
+            accessKey={accessKey}
+            onClose={() => setShareModalProjectId(null)}
+            onRefreshCollab={refreshCollab}
+            onNotify={(msg) => setToast(msg)}
+          />
+        );
+      })()}
+
       {showAdminUsersModal && currentUser?.role === "admin" && (
         <AdminUsersModal
           currentUserId={currentUser.id}
@@ -7716,20 +8001,33 @@ export default function Home() {
     }
   };
 
-  if (screen === "projects") return (
+  if (screen === "projects" || screen === "contacts") return (
     <main className="projects-shell">
       <aside className="project-rail">
-        <button type="button" className="bolt-brand" onClick={goHomeRoot} title="返回项目首页">
+        <button type="button" className="bolt-brand" onClick={() => { setScreen("projects"); goHomeRoot(); }} title="返回项目首页">
           <div className="flash-logo"><MediaStoryLogo dotColor="#18181B" /></div>
         </button>
         <nav>
           <button
             type="button"
-            className="active"
-            onClick={goHomeRoot}
-            title="返回项目根目录"
+            className={screen === "projects" ? "active" : ""}
+            onClick={() => { setScreen("projects"); goHomeRoot(); }}
+            title="我的项目"
           >
-            <FolderOpen weight="fill" /><span>项目</span>
+            <FolderOpen weight={screen === "projects" ? "fill" : "duotone"} /><span>项目</span>
+          </button>
+          <button
+            type="button"
+            className={screen === "contacts" ? "active" : ""}
+            onClick={() => {
+              setScreen("contacts");
+              setShowAccountMenu(false);
+              void refreshCollab();
+            }}
+            title="联系人与协作"
+          >
+            <UsersThree weight={screen === "contacts" ? "fill" : "duotone"} />
+            <span>联系人</span>
           </button>
         </nav>
         <div className="account-anchor" ref={accountMenuRef}>
@@ -7800,6 +8098,25 @@ export default function Home() {
           )}
         </div>
       </aside>
+      {screen === "contacts" ? (
+        <ContactsView
+          contacts={contacts}
+          sharedWithMe={sharedWithMe}
+          ownProjects={workspace.projects.map((p) => ({
+            id: p.id,
+            name: p.name,
+            format: p.format,
+            shotCount: p.shots.length,
+          }))}
+          sharesByProject={sharesByProject}
+          loading={collabLoading}
+          accessKey={accessKey}
+          onRefresh={refreshCollab}
+          onNotify={(msg) => setToast(msg)}
+          onOpenSharedProject={(item) => void openSharedProject(item)}
+          onOpenShareModal={(pid) => setShareModalProjectId(pid)}
+        />
+      ) : (
       <section className="projects-main">
         <header className="projects-top">
           <div>
@@ -8175,6 +8492,9 @@ export default function Home() {
                   {itemGroup && (
                     <span className="project-folder-badge"><Folder /> {itemGroup.name}</span>
                   )}
+                  {(sharesByProject[item.id]?.length || 0) > 0 && (
+                    <span className="project-shared-pill"><ShareNetwork size={10} weight="bold" /> 共享 {sharesByProject[item.id].length}</span>
+                  )}
                 </button>
                 <button
                   className="card-menu"
@@ -8193,6 +8513,7 @@ export default function Home() {
                     <button onClick={(e) => { e.stopPropagation(); setProjectMenu(null); setWorkspace((prev) => ({ ...prev, activeProjectId: item.id })); setShowCoverModal(true); }}><ImageSquare /> 编辑脚本封面</button>
                     <button onClick={(e) => { e.stopPropagation(); setMoveProjectModal(item); setProjectMenu(null); }}><Folder /> 移动到文件夹</button>
                     <button onClick={(e) => { e.stopPropagation(); setProjectMenu(null); duplicateProject(item); }}><Copy /> 复制到新项目</button>
+                    <button onClick={(e) => { e.stopPropagation(); setProjectMenu(null); setShareModalProjectId(item.id); }}><ShareNetwork /> 分享与协作</button>
                     <button onClick={(e) => { e.stopPropagation(); setProjectMenu(null); setWorkspace((prev) => ({ ...prev, activeProjectId: item.id })); setColumnSettings(normalizeColumns(item.columnSettings)); setScreen("export"); setExportType("分镜"); syncRouteState("export", item.id, "分镜制作", "push"); }}><Export /> 导出分镜</button>
                     <button className="danger" onClick={(e) => { e.stopPropagation(); setProjectMenu(null); deleteProject(item.id); }}><Trash /> 移入回收站</button>
                   </div>
@@ -8393,7 +8714,42 @@ export default function Home() {
             </div>
           );
         })()}
+        {activeGroupId === "all" && !search.trim() && sharedWithMe.length > 0 && (
+          <section className="shared-home-section">
+            <div className="shared-home-head">
+              <ShareNetwork size={15} weight="bold" />
+              <h2>与我共享的项目</h2>
+              <span>{sharedWithMe.length}</span>
+            </div>
+            <div className="collab-share-list">
+              {sharedWithMe.map((item) => (
+                <div key={item.shareId} className="collab-share-row">
+                  <div className="collab-share-left">
+                    <AvatarGraphic avatar={item.owner.avatar} username={item.owner.username} displayName={item.owner.displayName} size={36} />
+                    <div>
+                      <strong>{item.projectName}</strong>
+                      <span>来自 {item.owner.displayName} · {item.shotCount} 镜 · {item.format}</span>
+                    </div>
+                  </div>
+                  <div className="collab-share-right">
+                    <span className={`collab-role-tag ${item.role === "editor" ? "is-editor" : ""}`}>
+                      {item.role === "editor" ? "可编辑" : "仅查看"}
+                    </span>
+                    <button
+                      type="button"
+                      className="contacts-sm-btn is-primary"
+                      onClick={() => void openSharedProject(item)}
+                    >
+                      打开协作
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </section>
+      )}
       {newProjectDraft && <div className="modal-overlay" onClick={() => setNewProjectDraft(null)}>
         <section className="edit-modal compact-modal project-info-modal" onClick={(e) => e.stopPropagation()}>
           <header><h2>新建项目</h2><button onClick={() => setNewProjectDraft(null)}><X /></button></header>
@@ -9396,7 +9752,11 @@ export default function Home() {
           className="back-button"
           title="返回项目列表"
           aria-label="返回项目列表"
-          onClick={() => { setScreen("projects"); syncRouteState("projects", undefined, undefined, "push"); }}
+          onClick={() => {
+            if (activeSharedMetaRef.current) exitSharedProject();
+            setScreen("projects");
+            syncRouteState("projects", undefined, undefined, "push");
+          }}
         >
           <ArrowLeft size={18} weight="regular" />
         </button>
@@ -9437,6 +9797,24 @@ export default function Home() {
           ))}
         </nav>
         <div className="project-tools">
+          <button
+            type="button"
+            className="pill-button header-tool-btn is-ghost"
+            onClick={() => {
+              if (project?.id) setShareModalProjectId(project.id);
+            }}
+            title={activeSharedMeta ? `协作项目（来自 ${activeSharedMeta.ownerName}）` : "分享项目共同编辑"}
+            aria-label="协作"
+          >
+            <ShareNetwork size={16} weight="regular" />
+            <span>
+              {activeSharedMeta
+                ? (activeSharedMeta.role === "editor" ? "共同编辑" : "仅查看")
+                : (sharesByProject[project?.id || ""]?.length
+                  ? `协作 ${sharesByProject[project?.id || ""].length}`
+                  : "协作")}
+            </span>
+          </button>
           <button
             type="button"
             className="pill-button header-tool-btn is-primary-outline"
