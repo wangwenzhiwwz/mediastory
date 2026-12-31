@@ -7547,7 +7547,15 @@ export default function Home() {
                 setNewProjectMenu(!newProjectMenu);
               }}
             >
-              <div><Plus /></div>
+              <div className="new-card-inner">
+                <span className="new-card-plus-badge"><Plus size={20} weight="bold" /></span>
+                <span className="new-card-title">新建内容</span>
+                <span className="new-card-chips">
+                  <em>项目</em>
+                  <em>文件夹</em>
+                  <em>导入</em>
+                </span>
+              </div>
               <b>新建</b>
               <span>项目、文件夹或导入</span>
             </button>
@@ -7685,8 +7693,12 @@ export default function Home() {
                           <div className="folder-cover-editorial-body">
                             <i className="folder-cover-accent" />
                             <strong>{coverTitle}</strong>
+                            <small className="folder-cover-editorial-meta">
+                              {item.format || "16:9"} · {Math.round(item.shots.reduce((sum, s) => sum + Number(s.duration || 0), 0))}s
+                            </small>
                           </div>
                           <div className="folder-cover-editorial-foot">
+                            <span className="folder-cover-editorial-date">{formatProjectDate(item.createdAt).replace("创建 ", "")}</span>
                             <span className="folder-cover-editorial-count">{item.shots.length} 镜</span>
                           </div>
                         </div>
@@ -7761,8 +7773,15 @@ export default function Home() {
           })}
           {visibleFolders.map((group) => {
             const subFolderCount = projectGroups.filter((g) => g.parentId === group.id).length;
-            const directProjectCount = workspace.projects.filter((p) => p.groupId === group.id).length;
+            const childProjects = workspace.projects.filter((p) => p.groupId === group.id);
+            const directProjectCount = childProjects.length;
             const totalItems = subFolderCount + directProjectCount;
+            const totalShotsInFolder = childProjects.reduce((sum, p) => sum + p.shots.length, 0);
+            const previewThumbs = childProjects
+              .map((p) => p.cover?.heroImage || p.shots.find((s) => s.image)?.image || "")
+              .filter(Boolean)
+              .slice(0, 2);
+            const previewNames = childProjects.map((p) => p.name).filter(Boolean).slice(0, 2);
             return (
               <article
                 key={group.id}
@@ -7805,6 +7824,12 @@ export default function Home() {
                   }}
                 >
                   <div className="win-folder-visual">
+                    <div className="win-folder-tile-top">
+                      <span className="win-folder-kicker">FOLDER</span>
+                      {totalShotsInFolder > 0 && (
+                        <span className="win-folder-shots-tag">{totalShotsInFolder} 镜</span>
+                      )}
+                    </div>
                     <div className="glass-folder-icon" aria-hidden="true">
                       <svg className="glass-folder-back" viewBox="0 0 132 98" fill="none">
                         <path
@@ -7812,11 +7837,24 @@ export default function Home() {
                           fill="#D97706"
                         />
                       </svg>
-                      <div className="glass-folder-sheet is-back" />
-                      <div className="glass-folder-sheet is-front" />
+                      <div className={`glass-folder-sheet is-back ${previewThumbs[1] ? "has-img" : ""}`}>
+                        {previewThumbs[1] && <img src={thumbSrc(previewThumbs[1], 240)} alt="" loading="lazy" decoding="async" />}
+                      </div>
+                      <div className={`glass-folder-sheet is-front ${previewThumbs[0] ? "has-img" : ""}`}>
+                        {previewThumbs[0] && <img src={thumbSrc(previewThumbs[0], 240)} alt="" loading="lazy" decoding="async" />}
+                      </div>
                       <div className="glass-folder-front" />
                     </div>
-                    <span className="win-folder-tile-count">{totalItems > 0 ? `${totalItems} 项` : "空"}</span>
+                    <div className="win-folder-tile-foot">
+                      <span className="win-folder-preview-text">
+                        {previewNames.length > 0
+                          ? previewNames.join("、")
+                          : subFolderCount > 0
+                            ? `包含 ${subFolderCount} 个子文件夹`
+                            : "点击管理或拖入项目"}
+                      </span>
+                      <span className="win-folder-tile-count">{totalItems > 0 ? `${totalItems} 项` : "空"}</span>
+                    </div>
                   </div>
                   <h3>{group.name}</h3>
                   <small>

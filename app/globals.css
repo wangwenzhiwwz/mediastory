@@ -19159,3 +19159,237 @@ button.save-indicator.is-error:hover {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ============================================================================
+   Home Project / Folder / New Card Density & Richness Polish
+   ============================================================================ */
+.project-grid:not(.is-list-view) .new-project-card .new-project > .new-card-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 14px;
+  box-sizing: border-box;
+  background:
+    radial-gradient(circle at 50% 32%, rgba(255, 190, 24, 0.14), transparent 64%),
+    #f8fafc;
+  border: 1.5px dashed #cbd5e1;
+  transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+.project-grid:not(.is-list-view) .new-project-card .new-project:hover > .new-card-inner {
+  border-color: #f59e0b;
+  background:
+    radial-gradient(circle at 50% 32%, rgba(255, 190, 24, 0.22), transparent 66%),
+    #fffdf5;
+  transform: translateY(-4px);
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.08);
+}
+.project-grid:not(.is-list-view) .new-project-card .new-project .new-card-plus-badge {
+  width: 38px;
+  height: 38px;
+  margin: 0;
+  border-radius: 50%;
+  background: rgba(255, 190, 24, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  color: #b45309;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: transform 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+.project-grid:not(.is-list-view) .new-project-card .new-project .new-card-plus-badge svg {
+  width: 19px;
+  height: 19px;
+}
+.project-grid:not(.is-list-view) .new-project-card .new-project:hover .new-card-plus-badge {
+  background: #ffbe18;
+  border-color: #f59e0b;
+  color: #18181b;
+  transform: scale(1.06);
+}
+.project-grid:not(.is-list-view) .new-project-card .new-project .new-card-title {
+  display: block;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #334155;
+  letter-spacing: -0.01em;
+}
+.project-grid:not(.is-list-view) .new-project-card .new-project .new-card-chips {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  white-space: nowrap;
+}
+.new-card-chips em {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #64748b;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 1.5px 6px;
+}
+.project-grid.is-list-view .new-card-title,
+.project-grid.is-list-view .new-card-chips {
+  display: none;
+}
+.project-grid.is-list-view .new-card-plus-badge {
+  width: 28px;
+  height: 28px;
+}
+
+/* Richer folder tile internals (top kicker + real image sheets + bottom preview bar) */
+.project-grid:not(.is-list-view) .win-folder-card .win-folder-visual {
+  padding: 10px 11px 9px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+}
+.win-folder-tile-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  z-index: 2;
+}
+.win-folder-kicker {
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: rgba(146, 64, 14, 0.72);
+  text-transform: uppercase;
+}
+.win-folder-shots-tag {
+  font-size: 9px;
+  font-weight: 700;
+  color: #92400e;
+  background: rgba(255, 190, 24, 0.22);
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+.project-grid:not(.is-list-view) .win-folder-card .glass-folder-icon {
+  width: 116px !important;
+  height: 84px !important;
+  transform: translateY(-1px) !important;
+  flex-shrink: 0;
+}
+.glass-folder-sheet.has-img {
+  padding: 0 !important;
+  overflow: hidden !important;
+  background: #e2e8f0 !important;
+}
+.glass-folder-sheet.has-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.win-folder-tile-foot {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  z-index: 2;
+}
+.win-folder-preview-text {
+  min-width: 0;
+  flex: 1;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.win-folder-tile-foot .win-folder-tile-count {
+  position: static !important;
+  flex-shrink: 0;
+}
+.project-grid.is-list-view .win-folder-tile-top,
+.project-grid.is-list-view .win-folder-tile-foot {
+  display: none !important;
+}
+
+/* Richer Editorial cover card balance */
+.folder-cover-editorial-body {
+  gap: 4px !important;
+}
+.folder-cover-editorial-meta {
+  display: block;
+  font-size: 9px;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0.01em;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.folder-cover-editorial-foot {
+  width: 100%;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px;
+}
+.folder-cover-editorial-date {
+  font-size: 8.5px;
+  font-weight: 500;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-color-scheme: dark) {
+  .project-grid:not(.is-list-view) .new-project-card .new-project > .new-card-inner {
+    background:
+      radial-gradient(circle at 50% 32%, rgba(255, 190, 24, 0.1), transparent 64%),
+      #0c0c10;
+    border-color: #2a2a34;
+  }
+  .project-grid:not(.is-list-view) .new-project-card .new-project:hover > .new-card-inner {
+    background:
+      radial-gradient(circle at 50% 32%, rgba(255, 190, 24, 0.18), transparent 66%),
+      #121218;
+    border-color: #ffbe18;
+  }
+  .project-grid:not(.is-list-view) .new-project-card .new-project .new-card-plus-badge {
+    color: #fcd34d;
+    background: rgba(255, 190, 24, 0.14);
+    border-color: rgba(255, 190, 24, 0.3);
+  }
+  .project-grid:not(.is-list-view) .new-project-card .new-project .new-card-title {
+    color: #e4e4e7;
+  }
+  .new-card-chips em {
+    background: #16161c;
+    border-color: #272730;
+    color: #a1a1aa;
+  }
+  .win-folder-kicker {
+    color: rgba(252, 211, 77, 0.72);
+  }
+  .win-folder-shots-tag {
+    color: #fcd34d;
+    background: rgba(255, 190, 24, 0.16);
+  }
+  .win-folder-preview-text,
+  .folder-cover-editorial-meta {
+    color: #a1a1aa;
+  }
+  .folder-cover-editorial-date {
+    color: #71717a;
+  }
+}
