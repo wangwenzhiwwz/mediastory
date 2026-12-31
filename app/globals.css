@@ -20239,3 +20239,167 @@ button.save-indicator.is-error:hover {
     background: rgba(255, 190, 24, 0.24);
   }
 }
+
+
+/* ============================================================================
+   Centered Empty Projects / Folder State (No duplicate New card, crisp icons)
+   ============================================================================ */
+.projects-empty-hero {
+  margin: clamp(36px, 8vh, 72px) auto 24px;
+  max-width: 620px;
+  padding: 52px 32px 44px;
+  border-radius: 22px;
+  border: 1px solid var(--border-subtle);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 190, 24, 0.12), transparent 58%),
+    var(--bg-surface);
+  box-shadow: 0 12px 36px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.pe-icon-badge {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: rgba(255, 190, 24, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  color: #b45309;
+  display: grid;
+  place-items: center;
+  margin-bottom: 18px;
+}
+.pe-icon-badge svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+.projects-empty-hero h3 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+.projects-empty-hero p {
+  margin: 0 0 24px;
+  max-width: 440px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+.pe-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.pe-btn-primary,
+.pe-btn-secondary {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 11px;
+  font-size: 13.5px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, filter 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+.pe-btn-primary svg,
+.pe-btn-secondary svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+.pe-btn-primary {
+  border: 1px solid #f59e0b;
+  background: #ffbe18;
+  color: #18181b;
+  box-shadow: 0 4px 14px rgba(255, 190, 24, 0.24);
+}
+.pe-btn-primary:hover {
+  filter: brightness(0.97);
+  transform: translateY(-1px);
+}
+.pe-btn-secondary {
+  border: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.pe-btn-secondary:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
+}
+.pe-tips {
+  margin-top: 26px;
+  padding-top: 18px;
+  width: 100%;
+  max-width: 420px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+.pe-back-link {
+  margin-top: 14px;
+  border: 0;
+  background: transparent;
+  padding: 4px 10px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.pe-back-link:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+@media (prefers-color-scheme: dark) {
+  .projects-empty-hero {
+    background:
+      radial-gradient(circle at 50% 0%, rgba(255, 190, 24, 0.1), transparent 60%),
+      #0c0c10;
+    border-color: #23232a;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+  }
+  .pe-icon-badge {
+    color: #fcd34d;
+    background: rgba(255, 190, 24, 0.14);
+    border-color: rgba(255, 190, 24, 0.28);
+  }
+  .pe-btn-secondary {
+    background: #141419;
+    border-color: #282832;
+  }
+}
+
+@media (max-width: 560px) {
+  .projects-empty-hero {
+    margin: 24px auto;
+    padding: 36px 20px 30px;
+    border-radius: 18px;
+  }
+  .pe-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+  .pe-btn-primary,
+  .pe-btn-secondary {
+    width: 100%;
+  }
+}

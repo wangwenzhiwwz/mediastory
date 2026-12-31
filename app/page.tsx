@@ -7799,6 +7799,7 @@ export default function Home() {
           </div>
         )}
 
+        {(visibleFolders.length > 0 || projects.length > 0) && (
         <div className="project-grid">
           <article className="folder-card new-project-card">
             <button
@@ -8150,28 +8151,81 @@ export default function Home() {
             );
           })}
         </div>
-        {visibleFolders.length === 0 && projects.length === 0 && (
-          <div className="projects-empty-hint">
-            <FolderOpen />
-            <p>{search.trim() ? `未找到与“${search.trim()}”匹配的项目或文件夹` : "此文件夹为空"}</p>
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
-              {search.trim() ? (
-                <button type="button" className="yellow-btn" onClick={() => setSearch("")}>
-                  <X weight="bold" /> 清空搜索
+        )}
+        {visibleFolders.length === 0 && projects.length === 0 && (() => {
+          const isSearching = Boolean(search.trim());
+          const isInFolder = activeGroupId !== "all";
+          return (
+            <div className="projects-empty-hero">
+              <div className="pe-icon-badge" aria-hidden="true">
+                {isSearching ? (
+                  <MagnifyingGlass size={28} weight="duotone" />
+                ) : isInFolder ? (
+                  <FolderOpen size={28} weight="duotone" />
+                ) : (
+                  <FilmSlate size={28} weight="duotone" />
+                )}
+              </div>
+              <h3>
+                {isSearching
+                  ? "未找到匹配内容"
+                  : isInFolder
+                    ? "当前文件夹为空"
+                    : "开始你的第一个分镜项目"}
+              </h3>
+              <p>
+                {isSearching
+                  ? `没有找到与“${search.trim()}”匹配的项目或文件夹，试试更换关键词`
+                  : isInFolder
+                    ? "在这里新建分镜项目、子文件夹，或导入 Excel 分镜表"
+                    : "支持表格级分镜制作、故事板放映、拍摄计划通告与高清 PDF / Excel 导出"}
+              </p>
+              <div className="pe-actions">
+                {isSearching ? (
+                  <button type="button" className="pe-btn-primary" onClick={() => setSearch("")}>
+                    <X size={15} weight="bold" />
+                    <span>清空搜索</span>
+                  </button>
+                ) : (
+                  <>
+                    <button type="button" className="pe-btn-primary" onClick={openNewProjectModal}>
+                      <Plus size={15} weight="bold" />
+                      <span>新建项目</span>
+                    </button>
+                    <button type="button" className="pe-btn-secondary" onClick={handleCreateGroup}>
+                      <Folder size={15} weight="regular" />
+                      <span>新建文件夹</span>
+                    </button>
+                    <button type="button" className="pe-btn-secondary" onClick={() => excelInputRef.current?.click()}>
+                      <FileArrowDown size={15} weight="regular" />
+                      <span>导入 Excel</span>
+                    </button>
+                  </>
+                )}
+              </div>
+              {!isSearching && (
+                <div className="pe-tips">
+                  <span>⌘K 快速命令</span>
+                  <span>拖拽整理文件夹</span>
+                  <span>多端自动同步</span>
+                </div>
+              )}
+              {isInFolder && !isSearching && (
+                <button
+                  type="button"
+                  className="pe-back-link"
+                  onClick={() => {
+                    const cur = projectGroups.find((g) => g.id === activeGroupId);
+                    setActiveGroupId(cur?.parentId || "all");
+                  }}
+                >
+                  <ArrowLeft size={13} weight="bold" />
+                  <span>返回上一级</span>
                 </button>
-              ) : (
-                <>
-                  <button type="button" className="pill-button" onClick={handleCreateGroup}>
-                    <Folder weight="bold" /> 新建文件夹
-                  </button>
-                  <button type="button" className="yellow-btn" onClick={openNewProjectModal}>
-                    <Plus weight="bold" /> 新建项目
-                  </button>
-                </>
               )}
             </div>
-          </div>
-        )}
+          );
+        })()}
       </section>
       {newProjectDraft && <div className="modal-overlay" onClick={() => setNewProjectDraft(null)}>
         <section className="edit-modal compact-modal project-info-modal" onClick={(e) => e.stopPropagation()}>
