@@ -3,6 +3,7 @@ import {
   createSession,
   deleteSessionByToken,
   findUserByUsername,
+  getRegistrationQuota,
   getRequestUser,
   isHttpsRequest,
   registerUser,
@@ -27,15 +28,18 @@ function setSessionCookie(request: NextRequest, response: NextResponse, token: s
 }
 
 export async function GET(request: NextRequest) {
-  const user = await getRequestUser(request);
+  const [user, registration] = await Promise.all([
+    getRequestUser(request),
+    getRegistrationQuota(),
+  ]);
   if (!user) {
     return NextResponse.json(
-      { authenticated: false, user: null },
+      { authenticated: false, user: null, registration },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   }
   return NextResponse.json(
-    { authenticated: true, user },
+    { authenticated: true, user, registration },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }
@@ -62,8 +66,21 @@ export async function POST(request: NextRequest) {
       if (!user || !verifyPassword(password, user.salt, user.passwordHash)) {
         return NextResponse.json({ error: "用户名或密码错误" }, { status: 401 });
       }
+      const pub = toPublicUser(user);
+      if (pub.status === "pending") {
+        return NextResponse.json(
+          { error: "账号正在等待管理员授权审核，通过后即可登录", code: "PENDING_APPROVAL" },
+          { status: 403 },
+        );
+      }
+      if (pub.status === "rejected") {
+        return NextResponse.json(
+          { error: "该账号未获管理员授权，如需使用请联系管理员", code: "REJECTED" },
+          { status: 403 },
+        );
+      }
       const session = await createSession(user.id);
-      const res = NextResponse.json({ ok: true, user: toPublicUser(user) });
+      const res = NextResponse.json({ ok: true, user: pub });
       return setSessionCookie(request, res, session.token, session.expiresAt);
     }
 
@@ -72,8 +89,25 @@ export async function POST(request: NextRequest) {
       const password = String(body.password || "");
       const displayName = String(body.displayName || "").trim();
       const newUser = await registerUser(username, password, displayName);
+      const pub = toPublicUser(newUser);
+      const registration = await getRegistrationQuota();
+      if (pub.status === "pending") {
+        return NextResponse.json(
+          {
+            ok: true,
+            pendingApproval: true,
+            user: pub,
+            registration,
+            message: "注册申请已提交，前 10 位免审核名额已满，请等待管理员授权后登录",
+          },
+          { status: 202 },
+        );
+      }
       const session = await createSession(newUser.id);
-      const res = NextResponse.json({ ok: true, user: toPublicUser(newUser) }, { status: 201 });
+      const res = NextResponse.json(
+        { ok: true, pendingApproval: false, user: pub, registration },
+        { status: 201 },
+      );
       return setSessionCookie(request, res, session.token, session.expiresAt);
     }
 

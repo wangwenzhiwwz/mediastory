@@ -4,9 +4,11 @@ import {
   adminCreateUser,
   adminDeleteUser,
   adminResetUserPassword,
+  adminSetUserStatus,
   adminUpdateUser,
   findUserById,
   getActiveSessionCounts,
+  getRegistrationQuota,
   getRequestUser,
   getWorkspaceFileForUser,
   isOwnerUser,
@@ -14,6 +16,7 @@ import {
   revokeAllSessionsForUser,
   toPublicUser,
   type AuthRole,
+  type UserStatus,
 } from "@/lib/auth";
 import { externalizeWorkspaceMedia } from "@/lib/media";
 import {
@@ -128,7 +131,11 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const [users, sessionCounts] = await Promise.all([loadUsers(), getActiveSessionCounts()]);
+  const [users, sessionCounts, registration] = await Promise.all([
+    loadUsers(),
+    getActiveSessionCounts(),
+    getRegistrationQuota(),
+  ]);
   const enriched = await Promise.all(
     users.map(async (u) => {
       const pub = toPublicUser(u);
@@ -142,9 +149,12 @@ export async function GET(request: NextRequest) {
     }),
   );
 
-  // Owner first, then newest first
+  // Owner first, then pending approval users, then newest first
   enriched.sort((a, b) => {
     if (a.isOwner !== b.isOwner) return a.isOwner ? -1 : 1;
+    const aPending = a.status === "pending";
+    const bPending = b.status === "pending";
+    if (aPending !== bPending) return aPending ? -1 : 1;
     return (b.createdAt || "").localeCompare(a.createdAt || "");
   });
 
@@ -155,13 +165,14 @@ export async function GET(request: NextRequest) {
       acc.shots += item.stats.shotCount;
       acc.storageBytes += item.stats.storageBytes;
       acc.activeSessions += item.activeSessions;
+      if (item.status === "pending") acc.pending += 1;
       return acc;
     },
-    { users: 0, projects: 0, shots: 0, storageBytes: 0, activeSessions: 0 },
+    { users: 0, projects: 0, shots: 0, storageBytes: 0, activeSessions: 0, pending: 0 },
   );
 
   return NextResponse.json(
-    { users: enriched, totals },
+    { users: enriched, totals, registration },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }
@@ -179,6 +190,7 @@ export async function POST(request: NextRequest) {
       newPassword?: string;
       displayName?: string;
       role?: AuthRole;
+      status?: UserStatus;
       deleteData?: boolean;
       projectId?: string;
       workspace?: unknown;
@@ -207,6 +219,16 @@ export async function POST(request: NextRequest) {
         displayName: body.displayName,
         role: body.role === "admin" || body.role === "member" ? body.role : undefined,
       });
+      return NextResponse.json({ ok: true, user: toPublicUser(updated) });
+    }
+
+    if (action === "set-status") {
+      const targetId = String(body.userId || "");
+      const nextStatus = body.status;
+      if (nextStatus !== "approved" && nextStatus !== "pending" && nextStatus !== "rejected") {
+        return NextResponse.json({ error: "无效的授权状态" }, { status: 400 });
+      }
+      const updated = await adminSetUserStatus(targetId, nextStatus);
       return NextResponse.json({ ok: true, user: toPublicUser(updated) });
     }
 

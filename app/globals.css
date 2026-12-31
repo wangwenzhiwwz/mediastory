@@ -19664,3 +19664,150 @@ button.save-indicator.is-error:hover {
     white-space: normal;
   }
 }
+
+
+/* ============================================================================
+   10-User Free Registration Quota & Approval Workflow
+   ============================================================================ */
+.lh-quota-banner {
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+}
+.lh-quota-banner.is-free {
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: #047857;
+}
+.lh-quota-banner.is-approval {
+  background: var(--lh-accent-soft);
+  border: 1px solid var(--lh-accent-border);
+  color: var(--lh-accent-text);
+}
+.lh-root.is-dark .lh-quota-banner.is-free {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.3);
+  color: #34d399;
+}
+.lh-pending-card {
+  padding: 18px 14px 12px;
+  border-radius: 14px;
+  background: var(--lh-subtle);
+  border: 1px solid var(--lh-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+.lh-pending-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(255, 190, 24, 0.2);
+  color: var(--lh-accent-text);
+  display: grid;
+  place-items: center;
+}
+.lh-pending-card h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 750;
+  color: var(--lh-text);
+}
+.lh-pending-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--lh-text-2);
+}
+.lh-pending-card .lh-submit {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.admin-u-kpi.is-warn {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(255, 190, 24, 0.1);
+}
+.admin-u-kpi.is-warn b {
+  color: #b45309;
+}
+.admin-u-filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.admin-u-filter-tabs button {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.admin-u-filter-tabs button:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+.admin-u-filter-tabs button.active {
+  background: #18181b;
+  border-color: #18181b;
+  color: #ffffff;
+}
+.admin-u-filter-tabs button.has-badge:not(.active) {
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #b45309;
+  background: rgba(255, 190, 24, 0.12);
+}
+.admin-u-status {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+}
+.admin-u-status.is-pending {
+  background: rgba(245, 158, 11, 0.18);
+  color: #b45309;
+}
+.admin-u-status.is-rejected {
+  background: rgba(220, 38, 38, 0.12);
+  color: #dc2626;
+}
+.admin-u-chip-btn.is-approve {
+  border-color: #16a34a;
+  background: #16a34a;
+  color: #ffffff;
+  font-weight: 600;
+}
+.admin-u-chip-btn.is-approve:hover:not(:disabled) {
+  filter: brightness(0.95);
+  background: #15803d;
+}
+
+@media (prefers-color-scheme: dark) {
+  .admin-u-kpi.is-warn b,
+  .admin-u-filter-tabs button.has-badge:not(.active),
+  .admin-u-status.is-pending {
+    color: #fcd34d;
+  }
+  .admin-u-filter-tabs button.active {
+    background: #ffbe18;
+    border-color: #ffbe18;
+    color: #18181b;
+  }
+  .admin-u-status.is-rejected {
+    color: #f87171;
+    background: rgba(248, 113, 113, 0.16);
+  }
+}

@@ -4,12 +4,16 @@ import path from "node:path";
 import type { NextRequest } from "next/server";
 
 export type AuthRole = "admin" | "member";
+export type UserStatus = "approved" | "pending" | "rejected";
+
+export const FREE_REGISTER_LIMIT = 10;
 
 export type StoredUser = {
   id: string;
   username: string;
   displayName: string;
   role: AuthRole;
+  status?: UserStatus;
   salt: string;
   passwordHash: string;
   createdAt: string;
@@ -20,6 +24,7 @@ export type PublicUser = {
   username: string;
   displayName: string;
   role: AuthRole;
+  status: UserStatus;
   createdAt: string;
 };
 
@@ -79,6 +84,7 @@ export function toPublicUser(user: StoredUser): PublicUser {
     username: user.username,
     displayName: user.displayName,
     role: user.role,
+    status: user.status || "approved",
     createdAt: user.createdAt,
   };
 }
@@ -160,7 +166,24 @@ export async function findUserById(id: string): Promise<StoredUser | undefined> 
   return users.find((u) => u.id === id);
 }
 
-export async function registerUser(usernameRaw: string, password: string, displayNameRaw?: string) {
+export async function getRegistrationQuota() {
+  const users = await loadUsers();
+  const registeredCount = users.filter((u) => !isOwnerUser(u)).length;
+  const remainingFreeSlots = Math.max(0, FREE_REGISTER_LIMIT - registeredCount);
+  return {
+    freeLimit: FREE_REGISTER_LIMIT,
+    registeredCount,
+    remainingFreeSlots,
+    requiresApproval: registeredCount >= FREE_REGISTER_LIMIT,
+  };
+}
+
+export async function registerUser(
+  usernameRaw: string,
+  password: string,
+  displayNameRaw?: string,
+  options?: { forceApproved?: boolean },
+) {
   const username = usernameRaw.trim();
   if (!/^[a-zA-Z0-9_\u4e00-\u9fa5-]{2,24}$/.test(username)) {
     throw new Error("用户名需为 2-24 位字母、数字、中文、下划线或短横线");
@@ -175,12 +198,18 @@ export async function registerUser(usernameRaw: string, password: string, displa
   if (users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
     throw new Error("该用户名已被注册，请更换或直接登录");
   }
+  const registeredNonOwnerCount = users.filter((u) => !isOwnerUser(u)).length;
+  const status: UserStatus =
+    options?.forceApproved || registeredNonOwnerCount < FREE_REGISTER_LIMIT
+      ? "approved"
+      : "pending";
   const { salt, passwordHash } = hashPassword(password);
   const newUser: StoredUser = {
     id: `user-${randomBytes(8).toString("hex")}`,
     username,
     displayName: (displayNameRaw || username).trim().slice(0, 32) || username,
     role: "member",
+    status,
     salt,
     passwordHash,
     createdAt: new Date().toISOString(),
@@ -250,7 +279,10 @@ export async function getSessionUser(request: NextRequest): Promise<PublicUser |
   const match = sessions.find((s) => s.tokenHash === targetHash && s.expiresAt > Date.now());
   if (!match) return null;
   const user = await findUserById(match.userId);
-  return user ? toPublicUser(user) : null;
+  if (!user) return null;
+  const pub = toPublicUser(user);
+  if (pub.status !== "approved") return null;
+  return pub;
 }
 
 export function getLegacyAccessKeyUser(request: NextRequest): PublicUser | null {
@@ -266,6 +298,7 @@ export function getLegacyAccessKeyUser(request: NextRequest): PublicUser | null 
     username: SEED_ADMIN_USERNAME,
     displayName: "WANGWENZHI",
     role: "admin",
+    status: "approved",
     createdAt: "",
   };
 }
@@ -318,16 +351,34 @@ export async function adminCreateUser(
   displayNameRaw?: string,
   role: AuthRole = "member",
 ) {
-  const user = await registerUser(usernameRaw, password, displayNameRaw);
+  const user = await registerUser(usernameRaw, password, displayNameRaw, { forceApproved: true });
   if (role === "admin") {
     const users = await loadUsers();
-    const updated = { ...user, role: "admin" as AuthRole };
+    const updated = { ...user, role: "admin" as AuthRole, status: "approved" as UserStatus };
     const nextUsers = users.map((u) => (u.id === user.id ? updated : u));
     usersCache = nextUsers;
     await atomicWriteJson(usersFile(), nextUsers);
     return updated;
   }
   return user;
+}
+
+export async function adminSetUserStatus(userId: string, status: UserStatus) {
+  const users = await loadUsers();
+  const idx = users.findIndex((u) => u.id === userId);
+  if (idx < 0) throw new Error("账号不存在");
+  const target = users[idx];
+  if (isOwnerUser(target) && status !== "approved") {
+    throw new Error("不能限制主管理员账号的使用权限");
+  }
+  const updated: StoredUser = { ...target, status };
+  const nextUsers = users.map((u, i) => (i === idx ? updated : u));
+  usersCache = nextUsers;
+  await atomicWriteJson(usersFile(), nextUsers);
+  if (status !== "approved") {
+    await revokeAllSessionsForUser(userId);
+  }
+  return updated;
 }
 
 export async function adminResetUserPassword(userId: string, newPassword: string) {

@@ -19,7 +19,15 @@ export type LoginHomeUser = {
   username: string;
   displayName: string;
   role: "admin" | "member";
+  status?: "approved" | "pending" | "rejected";
   createdAt: string;
+};
+
+type RegistrationQuota = {
+  freeLimit: number;
+  registeredCount: number;
+  remainingFreeSlots: number;
+  requiresApproval: boolean;
 };
 
 const COPY = {
@@ -106,6 +114,14 @@ const COPY = {
     langToggleTitle: "切换语言（当前自动匹配系统语言）",
     footerRight: "PDF / Excel 导出 · 自动暗黑模式 · 中英文自适应",
     docTitle: "MediaStory · 短视频分镜工作台",
+    quotaFree: (left: number, limit: number) =>
+      `前 ${limit} 位注册免审核直通（剩余 ${left} 个名额）`,
+    quotaApproval: (limit: number) =>
+      `前 ${limit} 位免审核名额已满，新注册需管理员授权后可使用`,
+    pendingTitle: "注册申请已提交",
+    pendingDesc:
+      "当前免审核名额已满，你的账号正在等待管理员审核授权，通过后即可直接登录使用。",
+    pendingBackBtn: "返回登录",
   },
   en: {
     brandSub: "Storyboard Studio",
@@ -190,6 +206,14 @@ const COPY = {
     langToggleTitle: "Switch language (auto-detected from browser)",
     footerRight: "PDF / Excel Export · Auto Dark Mode · Bilingual UI",
     docTitle: "MediaStory · Storyboard Studio",
+    quotaFree: (left: number, limit: number) =>
+      `First ${limit} sign-ups get instant access (${left} left)`,
+    quotaApproval: (limit: number) =>
+      `Free ${limit}-user slots full — new accounts require admin approval`,
+    pendingTitle: "Request submitted",
+    pendingDesc:
+      "All instant-access slots are taken. Your account is pending admin approval — sign in once approved.",
+    pendingBackBtn: "Back to Sign In",
   },
 } as const;
 
@@ -205,6 +229,12 @@ function translateServerError(msg: string, lang: LoginHomeLang): string {
     "该用户名已被注册，请更换或直接登录":
       "Username is already taken. Try another or sign in.",
     "登录状态已失效，请重新登录": "Session expired. Please sign in again.",
+    "账号正在等待管理员授权审核，通过后即可登录":
+      "Your account is pending admin approval. Please sign in once approved.",
+    "该账号未获管理员授权，如需使用请联系管理员":
+      "This account has not been approved. Please contact the administrator.",
+    "注册申请已提交，前 10 位免审核名额已满，请等待管理员授权后登录":
+      "Request submitted. The first 10 instant-access slots are full; please wait for admin approval.",
   };
   return map[msg] || msg;
 }
@@ -277,11 +307,27 @@ export default function LoginHome({
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(initialError);
+  const [quota, setQuota] = useState<RegistrationQuota | null>(null);
+  const [pendingNotice, setPendingNotice] = useState(false);
 
   // Sync initial error from parent (e.g., expired session)
   useEffect(() => {
     if (initialError) setError(initialError);
   }, [initialError]);
+
+  // Fetch live free-registration quota (first 10 users auto-approved)
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/auth", { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { registration?: RegistrationQuota } | null) => {
+        if (active && d?.registration) setQuota(d.registration);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Auto-detect browser language (respecting saved manual preference)
   useEffect(() => {
@@ -357,6 +403,7 @@ export default function LoginHome({
   const switchMode = (next: "login" | "register") => {
     setMode(next);
     setError("");
+    setPendingNotice(false);
     setPassword("");
     setConfirmPassword("");
   };
@@ -401,9 +448,21 @@ export default function LoginHome({
       });
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
+        pendingApproval?: boolean;
         user?: LoginHomeUser;
+        registration?: RegistrationQuota;
         error?: string;
+        message?: string;
       };
+      if (data.registration) setQuota(data.registration);
+      if (res.ok && data.pendingApproval) {
+        setPendingNotice(true);
+        setPassword("");
+        setConfirmPassword("");
+        setDisplayName("");
+        setError("");
+        return;
+      }
       if (!res.ok || !data.user) {
         const rawErr = data.error || "";
         setError(
@@ -544,7 +603,33 @@ export default function LoginHome({
                 </button>
               </div>
 
-              <form className="lh-form" onSubmit={(e) => void handleSubmit(e)}>
+              {mode === "register" && quota && !pendingNotice && (
+                <div className={`lh-quota-banner ${quota.requiresApproval ? "is-approval" : "is-free"}`}>
+                  <span>
+                    {quota.requiresApproval
+                      ? t.quotaApproval(quota.freeLimit)
+                      : t.quotaFree(quota.remainingFreeSlots, quota.freeLimit)}
+                  </span>
+                </div>
+              )}
+
+              {pendingNotice ? (
+                <div className="lh-pending-card">
+                  <div className="lh-pending-badge">
+                    <Check size={20} weight="bold" />
+                  </div>
+                  <h3>{t.pendingTitle}</h3>
+                  <p>{t.pendingDesc}</p>
+                  <button
+                    type="button"
+                    className="lh-submit"
+                    onClick={() => switchMode("login")}
+                  >
+                    {t.pendingBackBtn}
+                  </button>
+                </div>
+              ) : (
+                <form className="lh-form" onSubmit={(e) => void handleSubmit(e)}>
                 <label className="lh-field">
                   <span>{t.username}</span>
                   <input
@@ -615,16 +700,17 @@ export default function LoginHome({
 
                 {error && <p className="lh-error">{translateServerError(error, lang)}</p>}
 
-                <button className="lh-submit" type="submit" disabled={submitting}>
-                  {submitting
-                    ? mode === "login"
-                      ? t.submitLoginBusy
-                      : t.submitRegisterBusy
-                    : mode === "login"
-                      ? t.submitLogin
-                      : t.submitRegister}
-                </button>
-              </form>
+                  <button className="lh-submit" type="submit" disabled={submitting}>
+                    {submitting
+                      ? mode === "login"
+                        ? t.submitLoginBusy
+                        : t.submitRegisterBusy
+                      : mode === "login"
+                        ? t.submitLogin
+                        : t.submitRegister}
+                  </button>
+                </form>
+              )}
 
               <p className="lh-switch-tip">
                 {mode === "login" ? (

@@ -27,11 +27,14 @@ type AdminUserStats = {
   updatedAt: string;
 };
 
+type UserStatus = "approved" | "pending" | "rejected";
+
 type AdminUserRecord = {
   id: string;
   username: string;
   displayName: string;
   role: "admin" | "member";
+  status: UserStatus;
   createdAt: string;
   isOwner: boolean;
   activeSessions: number;
@@ -44,6 +47,14 @@ type AdminTotals = {
   shots: number;
   storageBytes: number;
   activeSessions: number;
+  pending: number;
+};
+
+type RegistrationQuota = {
+  freeLimit: number;
+  registeredCount: number;
+  remainingFreeSlots: number;
+  requiresApproval: boolean;
 };
 
 type AdminUserDetail = {
@@ -108,7 +119,10 @@ export default function AdminUsersModal({
     shots: 0,
     storageBytes: 0,
     activeSessions: 0,
+    pending: 0,
   });
+  const [quota, setQuota] = useState<RegistrationQuota | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"all" | UserStatus>("all");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
@@ -164,11 +178,13 @@ export default function AdminUsersModal({
       const data = (await res.json().catch(() => ({}))) as {
         users?: AdminUserRecord[];
         totals?: AdminTotals;
+        registration?: RegistrationQuota;
         error?: string;
       };
       if (!res.ok) throw new Error(data.error || "加载用户列表失败");
       setUsers(Array.isArray(data.users) ? data.users : []);
       if (data.totals) setTotals(data.totals);
+      if (data.registration) setQuota(data.registration);
     } catch (err) {
       setError(err instanceof Error ? err.message : "加载用户列表失败");
     } finally {
@@ -203,13 +219,35 @@ export default function AdminUsersModal({
 
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter(
-      (u) =>
+    return users.filter((u) => {
+      if (statusFilter !== "all" && (u.status || "approved") !== statusFilter) return false;
+      if (!q) return true;
+      return (
         u.username.toLowerCase().includes(q) ||
-        u.displayName.toLowerCase().includes(q),
-    );
-  }, [users, search]);
+        u.displayName.toLowerCase().includes(q)
+      );
+    });
+  }, [users, search, statusFilter]);
+
+  const handleSetStatus = async (u: AdminUserRecord, status: UserStatus) => {
+    setBusyKey(`status-${u.id}`);
+    setError("");
+    try {
+      await postAction({ action: "set-status", userId: u.id, status });
+      const msg =
+        status === "approved"
+          ? `已同意授权「${u.displayName}」，该账号现在可登录使用`
+          : status === "rejected"
+            ? `已拒绝「${u.displayName}」的注册申请`
+            : `已暂停「${u.displayName}」的使用授权`;
+      onNotify(msg);
+      await fetchUsers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "更新授权状态失败");
+    } finally {
+      setBusyKey("");
+    }
+  };
 
   const postAction = async (payload: Record<string, unknown>) => {
     const res = await fetch("/api/admin/users", {
@@ -517,18 +555,40 @@ export default function AdminUsersModal({
                 <span>注册用户</span>
                 <b>{totals.users}</b>
               </div>
-              <div className="admin-u-kpi">
-                <span>总项目数</span>
-                <b>{totals.projects}</b>
+              <div className={`admin-u-kpi ${totals.pending > 0 ? "is-warn" : ""}`}>
+                <span>待审核授权</span>
+                <b>{totals.pending}</b>
               </div>
               <div className="admin-u-kpi">
-                <span>总镜头数</span>
-                <b>{totals.shots}</b>
+                <span>免审名额已用</span>
+                <b>{quota ? `${Math.min(quota.registeredCount, quota.freeLimit)}/${quota.freeLimit}` : "-"}</b>
               </div>
               <div className="admin-u-kpi">
-                <span>工作区占用</span>
-                <b>{formatBytes(totals.storageBytes)}</b>
+                <span>项目 / 占用</span>
+                <b>{totals.projects} · {formatBytes(totals.storageBytes)}</b>
               </div>
+            </div>
+
+            <div className="admin-u-filter-tabs" role="tablist">
+              {(
+                [
+                  { key: "all", label: `全部 (${users.length})` },
+                  { key: "pending", label: `待审核 (${totals.pending})` },
+                  { key: "approved", label: "已授权" },
+                  { key: "rejected", label: "已拒绝" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={statusFilter === tab.key}
+                  className={`${statusFilter === tab.key ? "active" : ""} ${tab.key === "pending" && totals.pending > 0 ? "has-badge" : ""}`}
+                  onClick={() => setStatusFilter(tab.key)}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
 
             <div className="admin-u-toolbar">
@@ -637,6 +697,12 @@ export default function AdminUsersModal({
                             <span className={`admin-u-role ${u.role === "admin" ? "is-admin" : ""}`}>
                               {u.isOwner ? "主管理员" : u.role === "admin" ? "管理员" : "成员"}
                             </span>
+                            {u.status === "pending" && (
+                              <span className="admin-u-status is-pending">待审核</span>
+                            )}
+                            {u.status === "rejected" && (
+                              <span className="admin-u-status is-rejected">已拒绝</span>
+                            )}
                             {isSelf && <span className="admin-u-self-tag">当前</span>}
                             {u.activeSessions > 0 && (
                               <span className="admin-u-online-tag">
@@ -657,6 +723,36 @@ export default function AdminUsersModal({
                       </div>
 
                       <div className="admin-u-card-actions">
+                        {!u.isOwner && u.status === "pending" && (
+                          <>
+                            <button
+                              type="button"
+                              className="admin-u-chip-btn is-approve"
+                              disabled={busyKey === `status-${u.id}`}
+                              onClick={() => void handleSetStatus(u, "approved")}
+                            >
+                              同意授权
+                            </button>
+                            <button
+                              type="button"
+                              className="admin-u-chip-btn is-danger"
+                              disabled={busyKey === `status-${u.id}`}
+                              onClick={() => void handleSetStatus(u, "rejected")}
+                            >
+                              拒绝
+                            </button>
+                          </>
+                        )}
+                        {!u.isOwner && u.status === "rejected" && (
+                          <button
+                            type="button"
+                            className="admin-u-chip-btn is-approve"
+                            disabled={busyKey === `status-${u.id}`}
+                            onClick={() => void handleSetStatus(u, "approved")}
+                          >
+                            重新授权
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="admin-u-chip-btn is-accent"
@@ -711,6 +807,16 @@ export default function AdminUsersModal({
                             onClick={() => void handleToggleRole(u)}
                           >
                             {u.role === "admin" ? "降为成员" : "设为管理"}
+                          </button>
+                        )}
+                        {!u.isOwner && !isSelf && u.status === "approved" && (
+                          <button
+                            type="button"
+                            className="admin-u-chip-btn"
+                            disabled={busyKey === `status-${u.id}`}
+                            onClick={() => void handleSetStatus(u, "pending")}
+                          >
+                            暂停授权
                           </button>
                         )}
                         {!u.isOwner && !isSelf && (
