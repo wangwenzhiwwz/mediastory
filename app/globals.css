@@ -5626,13 +5626,13 @@ body.is-dragging-shot .shot-row textarea,body.is-dragging-shot .shot-row input,b
 .cover-hero-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(15, 23, 42, 0.35);
+  background: rgba(15, 23, 42, 0.42);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   opacity: 0;
-  transition: opacity 0.18s;
+  transition: opacity 0.18s ease;
   z-index: 4;
 }
 .cover-hero-editable:hover .cover-hero-overlay {
@@ -9994,10 +9994,19 @@ select option {
   border-radius: 14px !important;
   box-shadow: none !important;
 }
-.cover-edit-left img.is-portrait-fit,
-.cover-comm-hero-wrap img.is-portrait-fit {
-  object-fit: contain !important;
-  padding: 14px !important;
+/* Full-bleed landscape hero in commercial cover — only contain white-bg product cutouts */
+.cover-comm-hero-wrap > img,
+.cover-comm-hero-wrap > img.is-portrait-fit {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: center !important;
+  padding: 0 !important;
+  display: block !important;
+}
+.cover-edit-left img.is-portrait-fit {
+  object-fit: cover !important;
+  padding: 0 !important;
 }
 .cover-edit-left.has-cutout,
 .cover-comm-hero-wrap.has-cutout {

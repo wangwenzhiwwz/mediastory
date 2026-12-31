@@ -202,11 +202,11 @@ function buildMovementOptions(presets: string[], current?: string) {
   return list.map((x) => ({ value: x, label: x, tone: getMovementTone(x) }));
 }
 const fallbackImages = [
-  "https://images.unsplash.com/photo-1604079628040-94301bb21b91?auto=format&fit=crop&w=900&q=82",
-  "https://images.unsplash.com/photo-1527960471264-932f39eb5846?auto=format&fit=crop&w=900&q=82",
-  "https://images.unsplash.com/photo-1531988042231-d39a9cc12a9a?auto=format&fit=crop&w=900&q=82",
-  "https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=900&q=82",
-  "https://images.unsplash.com/photo-1553456558-aff63285bdd1?auto=format&fit=crop&w=900&q=82",
+  "https://images.unsplash.com/photo-1604079628040-94301bb21b91?auto=format&fit=crop&w=960&h=540&q=82",
+  "https://images.unsplash.com/photo-1527960471264-932f39eb5846?auto=format&fit=crop&w=960&h=540&q=82",
+  "https://images.unsplash.com/photo-1531988042231-d39a9cc12a9a?auto=format&fit=crop&w=960&h=540&q=82",
+  "https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=960&h=540&q=82",
+  "https://images.unsplash.com/photo-1553456558-aff63285bdd1?auto=format&fit=crop&w=960&h=540&q=82",
 ];
 const flowTabs = ["分镜制作", "故事板", "拍摄计划", "拍摄通告"];
 
@@ -1798,7 +1798,9 @@ function InlineCoverField({
 
 function applySmartCoverFit(img: HTMLImageElement | null) {
   if (!img || !img.naturalWidth || !img.naturalHeight) return;
-  const isPortraitOrSquare = img.naturalHeight / img.naturalWidth >= 0.88;
+  const ratio = img.naturalHeight / img.naturalWidth;
+  // Only apply portrait-fit on very tall/vertical photos inside tall containers; never squish wide hero banners
+  const isPortraitOrSquare = ratio >= 1.15;
   img.classList.toggle("is-portrait-fit", isPortraitOrSquare);
 
   let isWhiteCutout = false;
