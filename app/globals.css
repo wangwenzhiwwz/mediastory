@@ -19811,3 +19811,210 @@ button.save-indicator.is-error:hover {
     background: rgba(248, 113, 113, 0.16);
   }
 }
+
+
+/* ============================================================================
+   Restored Detailed Landing Page — Manual Theme & Language Controls
+   ============================================================================ */
+.landing-lang-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  gap: 2px;
+}
+.landing-lang-pill button {
+  height: 26px;
+  min-width: 28px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.landing-lang-pill button.active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.landing-theme-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.landing-theme-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+/* Explicit light override (when OS is dark but user chooses Light) */
+.landing-page.is-light {
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --bg-elevated: #e2e8f0;
+  --border-subtle: #e2e8f0;
+  --border-default: #cbd5e1;
+  --border-strong: #94a3b8;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --card-glow-bg: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%);
+  background: #f8fafc !important;
+  color: #0f172a !important;
+}
+.landing-page.is-light .landing-nav {
+  background: rgba(255, 255, 255, 0.88) !important;
+  border-bottom-color: #e2e8f0 !important;
+}
+.landing-page.is-light .landing-kicker,
+.landing-page.is-light .landing-pill {
+  color: #92400e !important;
+  background: rgba(255, 190, 24, 0.16) !important;
+  border-color: rgba(255, 190, 24, 0.42) !important;
+}
+.landing-page.is-light .landing-feature-icon,
+.landing-page.is-light .landing-step-num,
+.landing-page.is-light .auth-switch-tip button {
+  color: #b45309 !important;
+}
+.landing-page.is-light .landing-preview-card,
+.landing-page.is-light .landing-feature-card,
+.landing-page.is-light .landing-highlight-card,
+.landing-page.is-light .landing-footer,
+.landing-page.is-light .auth-modal-card {
+  background: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}
+.landing-page.is-light .landing-workflow-step {
+  background: #f1f5f9 !important;
+  border-color: #e2e8f0 !important;
+}
+.landing-page.is-light .landing-cta {
+  background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%) !important;
+  border-color: rgba(255, 190, 24, 0.38) !important;
+}
+.landing-page.is-light .auth-error {
+  color: #dc2626 !important;
+  background: rgba(220, 38, 38, 0.08) !important;
+  border-color: rgba(220, 38, 38, 0.24) !important;
+}
+
+/* Explicit dark override (when OS is light but user chooses Dark) */
+.landing-page.is-dark {
+  --bg-canvas: #000000;
+  --bg-surface: #0c0c0f;
+  --bg-subtle: #141419;
+  --bg-elevated: #1e1e24;
+  --border-subtle: #1f1f25;
+  --border-default: #27272f;
+  --border-strong: #3a3a45;
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  background: #000000 !important;
+  color: #f4f4f5 !important;
+}
+.landing-page.is-dark .landing-nav {
+  background: rgba(0, 0, 0, 0.82) !important;
+  border-bottom-color: #1f1f24 !important;
+}
+.landing-page.is-dark .landing-kicker,
+.landing-page.is-dark .landing-pill {
+  color: #fcd34d !important;
+  background: rgba(255, 190, 24, 0.14) !important;
+  border-color: rgba(255, 190, 24, 0.34) !important;
+}
+.landing-page.is-dark .landing-feature-icon,
+.landing-page.is-dark .landing-step-num,
+.landing-page.is-dark .auth-switch-tip button {
+  color: #fcd34d !important;
+}
+.landing-page.is-dark .landing-preview-card,
+.landing-page.is-dark .landing-feature-card,
+.landing-page.is-dark .landing-highlight-card,
+.landing-page.is-dark .landing-footer,
+.landing-page.is-dark .auth-modal-card {
+  background: #0c0c0f !important;
+  border-color: #24242a !important;
+}
+.landing-page.is-dark .landing-workflow-step {
+  background: #101014 !important;
+  border-color: #1f1f25 !important;
+}
+.landing-page.is-dark .landing-cta {
+  background: radial-gradient(circle at 50% 0%, rgba(255, 190, 24, 0.14), rgba(12, 12, 15, 0.96) 72%) !important;
+  border-color: rgba(255, 190, 24, 0.28) !important;
+}
+.landing-page.is-dark .auth-error {
+  color: #f87171 !important;
+  background: rgba(248, 113, 113, 0.12) !important;
+  border-color: rgba(248, 113, 113, 0.28) !important;
+}
+.landing-page.is-dark .lh-quota-banner.is-free {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.3);
+  color: #34d399;
+}
+.landing-page.is-dark .lh-quota-banner.is-approval {
+  background: rgba(255, 190, 24, 0.14);
+  border-color: rgba(255, 190, 24, 0.34);
+  color: #fcd34d;
+}
+.landing-page.is-light .lh-quota-banner.is-approval {
+  background: rgba(255, 190, 24, 0.16);
+  border-color: rgba(255, 190, 24, 0.42);
+  color: #92400e;
+}
+.landing-page .lh-pending-card {
+  background: var(--bg-subtle);
+  border-color: var(--border-subtle);
+}
+.landing-page .lh-pending-card h3 {
+  color: var(--text-primary);
+}
+.landing-page .lh-pending-card p {
+  color: var(--text-secondary);
+}
+.landing-page .lh-pending-badge {
+  color: #b45309;
+}
+.landing-page.is-dark .lh-pending-badge {
+  color: #fcd34d;
+}
+
+@media (max-width: 640px) {
+  .landing-nav-actions .landing-btn-ghost {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .landing-nav-actions .landing-btn-primary {
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .landing-nav-actions {
+    gap: 6px;
+  }
+  .landing-lang-pill button {
+    min-width: 24px;
+    padding: 0 5px;
+    font-size: 11px;
+  }
+  .landing-theme-btn {
+    width: 30px;
+    height: 30px;
+  }
+}
