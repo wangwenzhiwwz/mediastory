@@ -10949,8 +10949,11 @@ button.save-indicator.is-error:hover {
 
 /* Click-to-dismiss Toast with error styling */
 .toast {
+  z-index: 200000 !important;
   cursor: pointer;
   user-select: none;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   transition: transform 0.15s ease, opacity 0.15s ease;
 }
 .toast:active {
