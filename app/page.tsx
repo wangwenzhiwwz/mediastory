@@ -120,6 +120,7 @@ type Workspace = {
   movementOptions?: string[];
   brandLibrary?: SavedBrand[];
   defaultBrandName?: string;
+  hiddenPresetBrands?: string[];
 };
 
 const emptyWorkspace: Workspace = { projects: [], activeProjectId: "" };
@@ -648,10 +649,14 @@ function BrandLogoEditor({
   logoImage,
   logoScale = 1,
   layout = "card",
+  presetBrands = BRAND_PRESETS,
   savedBrands = [],
+  hasHiddenPresets = false,
   inputRef,
   onChangeName,
   onSelectPreset,
+  onDeletePreset,
+  onRestorePresets,
   onSelectSavedBrand,
   onSaveBrand,
   onDeleteSavedBrand,
@@ -664,10 +669,14 @@ function BrandLogoEditor({
   logoImage?: string;
   logoScale?: number;
   layout?: "card" | "inline";
+  presetBrands?: ReadonlyArray<{ value: string; img: string; label: string }>;
   savedBrands?: SavedBrand[];
+  hasHiddenPresets?: boolean;
   inputRef?: React.RefObject<HTMLInputElement | null>;
   onChangeName: (val: string) => void;
   onSelectPreset: (val: string) => void;
+  onDeletePreset?: (val: string) => void;
+  onRestorePresets?: () => void;
   onSelectSavedBrand?: (brand: SavedBrand) => void;
   onSaveBrand?: (brand: { name: string; logoImage?: string; logoScale?: number }) => void;
   onDeleteSavedBrand?: (id: string) => void;
@@ -681,7 +690,7 @@ function BrandLogoEditor({
   const [isDragOver, setIsDragOver] = useState(false);
 
   const trimmedName = (name || "").trim();
-  const isBuiltinPreset = BRAND_PRESETS.some((p) => p.value.toLowerCase() === trimmedName.toLowerCase());
+  const isBuiltinPreset = presetBrands.some((p) => p.value.toLowerCase() === trimmedName.toLowerCase());
   const alreadySaved = savedBrands.some(
     (b) => b.name.toLowerCase() === trimmedName.toLowerCase() && (b.logoImage || "") === (logoImage || "")
   );
@@ -735,18 +744,33 @@ function BrandLogoEditor({
         }}
       />
       <div className="export-brand-presets" role="group" aria-label="常用品牌与预设">
-        {BRAND_PRESETS.map((preset) => {
+        {presetBrands.map((preset) => {
           const isActive = !logoImage && trimmedName.toLowerCase() === preset.value.toLowerCase();
           return (
-            <button
-              key={preset.value}
-              type="button"
-              className={`export-brand-chip ${isActive ? "active" : ""}`}
-              onClick={() => onSelectPreset(preset.value)}
-              title={`切换为 ${preset.label}`}
-            >
-              {preset.img ? <img src={preset.img} alt={preset.label} /> : <span>{preset.label}</span>}
-            </button>
+            <span key={preset.value} className="saved-brand-chip-wrap">
+              <button
+                type="button"
+                className={`export-brand-chip ${isActive ? "active" : ""}`}
+                onClick={() => onSelectPreset(preset.value)}
+                title={`切换为 ${preset.label}`}
+              >
+                {preset.img ? <img src={preset.img} alt={preset.label} /> : <span>{preset.label}</span>}
+              </button>
+              {onDeletePreset && (
+                <button
+                  type="button"
+                  className="saved-brand-del-btn"
+                  title={`删除预设品牌 ${preset.label}`}
+                  aria-label={`删除 ${preset.label}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeletePreset(preset.value);
+                  }}
+                >
+                  <X size={10} weight="bold" />
+                </button>
+              )}
+            </span>
           );
         })}
         {savedBrands.map((brand) => {
@@ -780,6 +804,17 @@ function BrandLogoEditor({
             </span>
           );
         })}
+        {hasHiddenPresets && onRestorePresets && (
+          <button
+            type="button"
+            className="brand-restore-presets-btn"
+            onClick={onRestorePresets}
+            title="恢复被删除的默认预设品牌"
+          >
+            <ArrowCounterClockwise size={11} />
+            <span>恢复预设</span>
+          </button>
+        )}
       </div>
       <div className="logo-input-combo">
         <input
@@ -2996,6 +3031,13 @@ export default function Home() {
   const [pwdError, setPwdError] = useState("");
   const [pwdSuccess, setPwdSuccess] = useState("");
   const [showPwdForm, setShowPwdForm] = useState(false);
+  const [showAddBrandForm, setShowAddBrandForm] = useState(false);
+  const [manageBrandsMode, setManageBrandsMode] = useState(false);
+  const [newBrandName, setNewBrandName] = useState("");
+  const [newBrandLogoImage, setNewBrandLogoImage] = useState("");
+  const [newBrandLogoScale, setNewBrandLogoScale] = useState(1);
+  const [newBrandDragOver, setNewBrandDragOver] = useState(false);
+  const newBrandFileRef = useRef<HTMLInputElement>(null);
   const [saveState, setSaveState] = useState("已保存");
   const saveStateRef = useRef(saveState);
   saveStateRef.current = saveState;
@@ -5176,6 +5218,19 @@ export default function Home() {
     syncRouteState("project", id, "分镜制作", "push");
   }
 
+  const visiblePresetBrands = useMemo(() => {
+    const hidden = new Set((workspace.hiddenPresetBrands || []).map((n) => n.toLowerCase()));
+    return BRAND_PRESETS.filter((p) => !hidden.has(p.value.toLowerCase()));
+  }, [workspace.hiddenPresetBrands]);
+
+  const pickFallbackDefaultBrand = (nextHidden: string[], nextLib: SavedBrand[]) => {
+    const hiddenSet = new Set(nextHidden.map((n) => n.toLowerCase()));
+    const firstPreset = BRAND_PRESETS.find((p) => !hiddenSet.has(p.value.toLowerCase()));
+    if (firstPreset) return firstPreset.value;
+    if (nextLib.length > 0) return nextLib[0].name;
+    return "";
+  };
+
   const saveBrandToLibrary = (brand: { name: string; logoImage?: string; logoScale?: number }) => {
     const cleanName = brand.name.trim();
     if (!cleanName) return;
@@ -5184,7 +5239,7 @@ export default function Home() {
     const nextItem: SavedBrand = {
       id: idx >= 0 ? existing[idx].id : uid("brand"),
       name: cleanName,
-      logoImage: brand.logoImage,
+      logoImage: brand.logoImage || undefined,
       logoScale: brand.logoScale ?? 1,
     };
     const nextLib = idx >= 0 ? existing.map((b, i) => (i === idx ? nextItem : b)) : [...existing, nextItem];
@@ -5196,9 +5251,69 @@ export default function Home() {
     const existing = workspace.brandLibrary || [];
     const removed = existing.find((b) => b.id === id);
     const nextLib = existing.filter((b) => b.id !== id);
-    const nextDefault = removed && workspace.defaultBrandName === removed.name ? "ulefone" : workspace.defaultBrandName;
+    const hidden = workspace.hiddenPresetBrands || [];
+    const nextDefault = removed && (workspace.defaultBrandName || "").toLowerCase() === removed.name.toLowerCase()
+      ? pickFallbackDefaultBrand(hidden, nextLib)
+      : workspace.defaultBrandName;
     void persist({ ...workspace, brandLibrary: nextLib, defaultBrandName: nextDefault });
-    setToast(removed ? `已移除常用品牌「${removed.name}」` : "已移除常用品牌");
+    setToast(removed ? `已删除品牌「${removed.name}」` : "已删除品牌");
+  };
+
+  const hidePresetBrand = (presetValue: string) => {
+    const currentHidden = workspace.hiddenPresetBrands || [];
+    if (currentHidden.some((n) => n.toLowerCase() === presetValue.toLowerCase())) return;
+    const nextHidden = [...currentHidden, presetValue];
+    const nextLib = workspace.brandLibrary || [];
+    const currentDefault = workspace.defaultBrandName || "ulefone";
+    const nextDefault = currentDefault.toLowerCase() === presetValue.toLowerCase()
+      ? pickFallbackDefaultBrand(nextHidden, nextLib)
+      : workspace.defaultBrandName;
+    void persist({ ...workspace, hiddenPresetBrands: nextHidden, defaultBrandName: nextDefault });
+    setToast(`已删除预设品牌「${presetValue}」`);
+  };
+
+  const restorePresetBrands = () => {
+    void persist({ ...workspace, hiddenPresetBrands: [] });
+    setToast("已恢复全部默认预设品牌");
+  };
+
+  const handleNewBrandFile = (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      setToast("请选择图片文件（PNG / JPG / WebP / SVG）");
+      return;
+    }
+    if (file.size > 6_000_000) {
+      setToast("LOGO 图片不能超过 6 MB");
+      return;
+    }
+    void compressImageFile(file, { maxDim: 640, quality: 0.9, preserveAlphaPng: true, bypassBytes: 40_000 })
+      .then((url) => {
+        setNewBrandLogoImage(url);
+        if (!newBrandName.trim()) {
+          const base = file.name.replace(/\.[^.]+$/, "").trim();
+          if (base) setNewBrandName(base.slice(0, 24));
+        }
+        setToast("已读取 LOGO 图片");
+      })
+      .catch(() => setToast("LOGO 读取失败，请换一张图片重试"));
+  };
+
+  const handleAddBrandSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = newBrandName.trim();
+    if (!cleanName) {
+      setToast("请输入品牌名称");
+      return;
+    }
+    saveBrandToLibrary({
+      name: cleanName,
+      logoImage: newBrandLogoImage || undefined,
+      logoScale: newBrandLogoScale,
+    });
+    setNewBrandName("");
+    setNewBrandLogoImage("");
+    setNewBrandLogoScale(1);
+    setShowAddBrandForm(false);
   };
 
   const setDefaultBrand = (name: string) => {
@@ -6307,20 +6422,162 @@ export default function Home() {
                 <section className="acct-v2-section">
                   <div className="acct-v2-sec-head">
                     <h4>默认品牌与常用库</h4>
+                    <div className="acct-v2-sec-actions">
+                      {(visiblePresetBrands.length > 0 || (workspace.brandLibrary || []).length > 0) && (
+                        <button
+                          type="button"
+                          className={`acct-v2-link-btn ${manageBrandsMode ? "is-active" : ""}`}
+                          onClick={() => setManageBrandsMode((v) => !v)}
+                        >
+                          {manageBrandsMode ? "完成管理" : "管理"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="acct-v2-link-btn is-primary"
+                        onClick={() => {
+                          setShowAddBrandForm((v) => !v);
+                          if (showAddBrandForm) {
+                            setNewBrandName("");
+                            setNewBrandLogoImage("");
+                            setNewBrandLogoScale(1);
+                          }
+                        }}
+                      >
+                        <Plus size={12} weight="bold" />
+                        <span>{showAddBrandForm ? "收起" : "添加 LOGO"}</span>
+                      </button>
+                    </div>
                   </div>
-                  <div className="acct-v2-brands">
-                    {BRAND_PRESETS.map((preset) => {
+
+                  {showAddBrandForm && (
+                    <form
+                      className={`acct-v2-add-brand-form ${newBrandDragOver ? "is-drag-over" : ""}`}
+                      onSubmit={handleAddBrandSubmit}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (!newBrandDragOver) setNewBrandDragOver(true);
+                      }}
+                      onDragLeave={(e) => {
+                        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setNewBrandDragOver(false);
+                      }}
+                      onDrop={(e) => {
+                        setNewBrandDragOver(false);
+                        const f = e.dataTransfer?.files?.[0];
+                        if (f && f.type.startsWith("image/")) {
+                          e.preventDefault();
+                          handleNewBrandFile(f);
+                        }
+                      }}
+                    >
+                      <input
+                        ref={newBrandFileRef}
+                        type="file"
+                        accept="image/*"
+                        style={{ display: "none" }}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = "";
+                          if (f) handleNewBrandFile(f);
+                        }}
+                      />
+                      <div className="acct-v2-add-brand-row">
+                        <input
+                          type="text"
+                          value={newBrandName}
+                          onChange={(e) => setNewBrandName(e.target.value)}
+                          placeholder="输入品牌名称（例如：小米 / Anker）"
+                          maxLength={32}
+                          autoFocus
+                        />
+                        <button
+                          type="button"
+                          className="acct-v2-upload-btn"
+                          onClick={() => newBrandFileRef.current?.click()}
+                          title="上传 PNG / JPG / WebP / SVG（支持拖拽）"
+                        >
+                          <UploadSimple size={14} />
+                          <span>{newBrandLogoImage ? "更换图" : "上传图"}</span>
+                        </button>
+                      </div>
+                      {newBrandLogoImage && (
+                        <div className="acct-v2-add-brand-preview">
+                          <span className="cover-logo-thumb-preview is-paper" title="白底预览">
+                            <img src={newBrandLogoImage} alt="新 LOGO 预览" />
+                          </span>
+                          <label className="cover-logo-scale-control" title="默认缩放比例">
+                            <input
+                              type="range"
+                              min={0.6}
+                              max={2.2}
+                              step={0.05}
+                              value={newBrandLogoScale}
+                              onChange={(e) => setNewBrandLogoScale(parseFloat(e.target.value))}
+                            />
+                            <em>{Math.round(newBrandLogoScale * 100)}%</em>
+                          </label>
+                          <button
+                            type="button"
+                            className="export-logo-remove-btn"
+                            title="移除已选图片"
+                            onClick={() => {
+                              setNewBrandLogoImage("");
+                              setNewBrandLogoScale(1);
+                            }}
+                          >
+                            <X size={12} weight="bold" />
+                          </button>
+                        </div>
+                      )}
+                      <div className="acct-v2-add-brand-foot">
+                        <span className="acct-v2-add-brand-tip">可仅填文字品牌，或拖入透明 PNG LOGO</span>
+                        <div className="acct-v2-add-brand-btns">
+                          <button
+                            type="button"
+                            className="acct-v2-cancel-btn"
+                            onClick={() => {
+                              setShowAddBrandForm(false);
+                              setNewBrandName("");
+                              setNewBrandLogoImage("");
+                              setNewBrandLogoScale(1);
+                            }}
+                          >
+                            取消
+                          </button>
+                          <button type="submit" className="acct-v2-save-pwd-btn">
+                            保存 LOGO
+                          </button>
+                        </div>
+                      </div>
+                    </form>
+                  )}
+
+                  <div className={`acct-v2-brands ${manageBrandsMode ? "is-managing" : ""}`}>
+                    {visiblePresetBrands.map((preset) => {
                       const activeDefault = (workspace.defaultBrandName || "ulefone").toLowerCase() === preset.value.toLowerCase();
                       return (
-                        <button
-                          key={preset.value}
-                          type="button"
-                          className={`acct-v2-brand-chip ${activeDefault ? "active" : ""}`}
-                          onClick={() => setDefaultBrand(preset.value)}
-                          title={`设为新建项目默认品牌：${preset.label}`}
-                        >
-                          {preset.img ? <img src={preset.img} alt={preset.label} /> : <span>{preset.label}</span>}
-                        </button>
+                        <span key={preset.value} className="saved-brand-chip-wrap">
+                          <button
+                            type="button"
+                            className={`acct-v2-brand-chip ${activeDefault ? "active" : ""}`}
+                            onClick={() => setDefaultBrand(preset.value)}
+                            title={`设为新建项目默认品牌：${preset.label}`}
+                          >
+                            {preset.img ? <img src={preset.img} alt={preset.label} /> : <span>{preset.label}</span>}
+                          </button>
+                          <button
+                            type="button"
+                            className="saved-brand-del-btn"
+                            title={`删除预设品牌 ${preset.label}`}
+                            aria-label={`删除 ${preset.label}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              hidePresetBrand(preset.value);
+                            }}
+                          >
+                            <X size={10} weight="bold" />
+                          </button>
+                        </span>
                       );
                     })}
                     {(workspace.brandLibrary || []).map((brand) => {
@@ -6339,15 +6596,38 @@ export default function Home() {
                             type="button"
                             className="saved-brand-del-btn"
                             title={`删除常用品牌 ${brand.name}`}
-                            onClick={() => deleteBrandFromLibrary(brand.id)}
+                            aria-label={`删除 ${brand.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteBrandFromLibrary(brand.id);
+                            }}
                           >
                             <X size={10} weight="bold" />
                           </button>
                         </span>
                       );
                     })}
+                    {visiblePresetBrands.length === 0 && (workspace.brandLibrary || []).length === 0 && (
+                      <div className="acct-v2-brands-empty">暂无品牌 LOGO，点击右上角「添加 LOGO」新增</div>
+                    )}
                   </div>
-                  <p className="acct-v2-hint">点击设为新建项目默认品牌 · 自定义品牌可在导出页「LOGO 选择」中存入</p>
+                  <div className="acct-v2-brands-foot">
+                    <p className="acct-v2-hint">
+                      {manageBrandsMode
+                        ? "点击品牌右上角 × 即可删除（含预设与自定义）"
+                        : "点击设为新建项目默认品牌 · 悬停或点「管理」可删除"}
+                    </p>
+                    {(workspace.hiddenPresetBrands || []).length > 0 && (
+                      <button
+                        type="button"
+                        className="brand-restore-presets-btn"
+                        onClick={restorePresetBrands}
+                      >
+                        <ArrowCounterClockwise size={11} />
+                        <span>恢复默认预设</span>
+                      </button>
+                    )}
+                  </div>
                 </section>
 
                 <section className="acct-v2-section is-last">
@@ -8430,7 +8710,9 @@ export default function Home() {
               <div className="export-drawer-panel">
                 <BrandLogoEditor
                   layout="card"
+                  presetBrands={visiblePresetBrands}
                   savedBrands={workspace.brandLibrary || []}
+                  hasHiddenPresets={Boolean(workspace.hiddenPresetBrands?.length)}
                   name={brandLogo}
                   logoImage={project.cover?.brandLogoImage}
                   logoScale={project.cover?.logoScale ?? 1}
@@ -8447,6 +8729,8 @@ export default function Home() {
                       cover: { ...baseCover, client: presetVal, brandLogoImage: undefined, logoScale: 1 },
                     });
                   }}
+                  onDeletePreset={hidePresetBrand}
+                  onRestorePresets={restorePresetBrands}
                   onSelectSavedBrand={(brand) => {
                     setBrandLogo(brand.name);
                     const baseCover = project.cover || { enabled: false, template: "commercial" as CoverTemplateType };
