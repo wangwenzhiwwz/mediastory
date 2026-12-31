@@ -16077,6 +16077,288 @@ button.save-indicator.is-error:hover {
 }
 
 /* =========================================================================
+   Account Settings Dialog v2 (Clean Divider Layout, Pure Semantic Tokens)
+   ========================================================================= */
+.acct-dialog-v2 {
+  width: min(460px, calc(100vw - 28px));
+  padding: 0;
+  border-radius: 16px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.acct-v2-header {
+  height: 54px;
+  padding: 0 16px 0 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.acct-v2-header h2 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.acct-v2-body {
+  display: flex;
+  flex-direction: column;
+  max-height: min(74vh, 620px);
+  overflow-y: auto;
+}
+.acct-v2-profile {
+  padding: 20px 22px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.acct-v2-profile-meta {
+  min-width: 0;
+  flex: 1;
+}
+.acct-v2-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.acct-v2-name-row h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+.acct-v2-role {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+.acct-v2-stats {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.acct-v2-stats b {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.acct-v2-stats i {
+  font-style: normal;
+  opacity: 0.45;
+}
+.acct-v2-section {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.acct-v2-section.is-last {
+  border-bottom: 0;
+}
+.acct-v2-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.acct-v2-sec-head h4 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.acct-v2-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+  font-size: 11px;
+  font-weight: 600;
+}
+@media (prefers-color-scheme: dark) {
+  .acct-v2-verified {
+    background: rgba(16, 185, 129, 0.16);
+    color: #34d399;
+  }
+}
+.acct-v2-key-row {
+  height: 38px;
+  padding: 0 6px 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.acct-v2-key-row code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  color: var(--text-primary);
+  letter-spacing: 0.06em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acct-v2-key-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.acct-v2-icon-btn {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.acct-v2-icon-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+.acct-v2-brands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.acct-v2-brand-chip {
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 9px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+.acct-v2-brand-chip:hover {
+  border-color: var(--border-strong);
+}
+.acct-v2-brand-chip.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+.acct-v2-brand-chip img {
+  height: 16px;
+  width: auto;
+  max-width: 78px;
+  object-fit: contain;
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  .acct-v2-brand-chip img[alt="ulefone"] {
+    filter: brightness(0) invert(1);
+  }
+  .acct-v2-brand-chip.is-saved {
+    background: #ffffff;
+    border-color: rgba(255, 255, 255, 0.18);
+    color: #0f172a;
+  }
+  .acct-v2-brand-chip.is-saved.active {
+    border-color: #ffbe18;
+    box-shadow: 0 0 0 1px #ffbe18;
+  }
+}
+.acct-v2-hint {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.acct-v2-backup-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.acct-v2-action-btn {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+.acct-v2-action-btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
+}
+.acct-v2-action-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.acct-v2-footer {
+  height: 60px;
+  padding: 0 22px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.acct-v2-logout-btn {
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.14s ease;
+}
+.acct-v2-logout-btn:hover {
+  opacity: 0.85;
+}
+.acct-v2-footer .yellow-btn {
+  height: 34px;
+  padding: 0 18px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+/* =========================================================================
    Comprehensive Pure-Black OLED Dark Mode Polish (All Pages & Components)
    ========================================================================= */
 .brand-logo-wordmark {

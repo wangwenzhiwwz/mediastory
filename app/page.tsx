@@ -3024,6 +3024,7 @@ export default function Home() {
   const [brandLogo, setBrandLogo] = useState("ulefone");
   const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
+  const [revealAccessKey, setRevealAccessKey] = useState(false);
   const [showCoverModal, setShowCoverModal] = useState(false);
   const [showScreeningModal, setShowScreeningModal] = useState(false);
   const [planModalDraft, setPlanModalDraft] = useState<{ mode: "create" | "edit"; originalScene?: string; plan: ShootPlan } | null>(null);
@@ -6000,121 +6001,160 @@ export default function Home() {
   const renderTemplateModals = () => (
     <>
       
-      {showAccountModal && (
-        <div className="modal-backdrop" onClick={() => setShowAccountModal(false)}>
-          <div className="account-modal-dialog" onClick={(e) => e.stopPropagation()}>
-            <header className="account-modal-header">
-              <h2>账号设置</h2>
-              <button type="button" className="close-btn" onClick={() => setShowAccountModal(false)}><X /></button>
-            </header>
-            <div className="account-modal-body">
-              <div className="account-profile-hero">
-                <UserWAvatar size={64} />
-                <div className="account-profile-info">
-                  <h3>WANGWENZHI</h3>
-                  <span className="account-badge">团队管理员 (Team Admin)</span>
-                  <p>短视频与商业广告分镜工作台</p>
-                </div>
-              </div>
-              <div className="account-fields-list">
-                <div className="account-field-item">
-                  <label>团队口令</label>
-                  <div className="account-field-val">
-                    <code>wangwenzhi</code>
-                    <span className="field-hint">当前访问已通过团队口令验证</span>
+      {showAccountModal && (() => {
+        const totalShotsAll = workspace.projects.reduce((sum, p) => sum + p.shots.length, 0);
+        const totalFolders = projectGroups.length;
+        const savedBrandCount = (workspace.brandLibrary || []).length;
+        return (
+          <div className="modal-backdrop" onClick={() => setShowAccountModal(false)}>
+            <div className="account-modal-dialog acct-dialog-v2" role="dialog" aria-label="账号设置" onClick={(e) => e.stopPropagation()}>
+              <header className="acct-v2-header">
+                <h2>账号设置</h2>
+                <button type="button" className="close-btn" onClick={() => setShowAccountModal(false)} aria-label="关闭"><X size={18} /></button>
+              </header>
+              <div className="acct-v2-body">
+                <section className="acct-v2-profile">
+                  <UserWAvatar size={52} />
+                  <div className="acct-v2-profile-meta">
+                    <div className="acct-v2-name-row">
+                      <h3>WANGWENZHI</h3>
+                      <span className="acct-v2-role">团队管理员</span>
+                    </div>
+                    <p className="acct-v2-stats">
+                      <span><b>{workspace.projects.length}</b> 项目</span>
+                      <i>·</i>
+                      <span><b>{totalShotsAll}</b> 镜头</span>
+                      <i>·</i>
+                      <span><b>{totalFolders}</b> 文件夹</span>
+                      <i>·</i>
+                      <span><b>{savedBrandCount}</b> 常用品牌</span>
+                    </p>
                   </div>
-                </div>
-                <div className="account-field-item">
-                  <label>默认品牌与常用库</label>
-                  <div className="account-field-val account-brands-manage">
-                    <div className="brand-options-preview">
-                      {BRAND_PRESETS.map((preset) => {
-                        const activeDefault = (workspace.defaultBrandName || "ulefone").toLowerCase() === preset.value.toLowerCase();
-                        return (
+                </section>
+
+                <section className="acct-v2-section">
+                  <div className="acct-v2-sec-head">
+                    <h4>团队口令</h4>
+                    <span className="acct-v2-verified"><Check size={12} weight="bold" /> 已验证</span>
+                  </div>
+                  <div className="acct-v2-key-row">
+                    <code>{revealAccessKey ? (accessKey || "未设置") : "•".repeat(Math.max(8, (accessKey || "").length))}</code>
+                    <div className="acct-v2-key-actions">
+                      <button
+                        type="button"
+                        className="acct-v2-icon-btn"
+                        title={revealAccessKey ? "隐藏口令" : "显示口令"}
+                        aria-label={revealAccessKey ? "隐藏口令" : "显示口令"}
+                        onClick={() => setRevealAccessKey((v) => !v)}
+                      >
+                        {revealAccessKey ? <EyeSlash size={15} /> : <Eye size={15} />}
+                      </button>
+                      <button
+                        type="button"
+                        className="acct-v2-icon-btn"
+                        title="复制口令"
+                        aria-label="复制口令"
+                        onClick={() => {
+                          if (!accessKey) return;
+                          void navigator.clipboard?.writeText(accessKey).then(() => {
+                            setToast("已复制团队口令");
+                          }).catch(() => setToast("复制失败"));
+                        }}
+                      >
+                        <Copy size={15} />
+                      </button>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="acct-v2-section">
+                  <div className="acct-v2-sec-head">
+                    <h4>默认品牌与常用库</h4>
+                  </div>
+                  <div className="acct-v2-brands">
+                    {BRAND_PRESETS.map((preset) => {
+                      const activeDefault = (workspace.defaultBrandName || "ulefone").toLowerCase() === preset.value.toLowerCase();
+                      return (
+                        <button
+                          key={preset.value}
+                          type="button"
+                          className={`acct-v2-brand-chip ${activeDefault ? "active" : ""}`}
+                          onClick={() => setDefaultBrand(preset.value)}
+                          title={`设为新建项目默认品牌：${preset.label}`}
+                        >
+                          {preset.img ? <img src={preset.img} alt={preset.label} /> : <span>{preset.label}</span>}
+                        </button>
+                      );
+                    })}
+                    {(workspace.brandLibrary || []).map((brand) => {
+                      const activeDefault = (workspace.defaultBrandName || "").toLowerCase() === brand.name.toLowerCase();
+                      return (
+                        <span key={brand.id} className="saved-brand-chip-wrap">
                           <button
-                            key={preset.value}
                             type="button"
-                            className={`brand-chip ${activeDefault ? "active" : ""}`}
-                            onClick={() => setDefaultBrand(preset.value)}
-                            title={`设为新建项目默认品牌：${preset.label}`}
+                            className={`acct-v2-brand-chip is-saved ${activeDefault ? "active" : ""}`}
+                            onClick={() => setDefaultBrand(brand.name)}
+                            title={`设为新建项目默认品牌：${brand.name}`}
                           >
-                            {preset.img ? <img src={preset.img} alt={preset.label} style={{ height: 17 }} /> : <span>{preset.label}</span>}
+                            {brand.logoImage ? <img src={thumbSrc(brand.logoImage, 120)} alt={brand.name} /> : <span>{brand.name}</span>}
                           </button>
-                        );
-                      })}
-                      {(workspace.brandLibrary || []).map((brand) => {
-                        const activeDefault = (workspace.defaultBrandName || "").toLowerCase() === brand.name.toLowerCase();
-                        return (
-                          <span key={brand.id} className="saved-brand-chip-wrap">
-                            <button
-                              type="button"
-                              className={`brand-chip is-saved ${activeDefault ? "active" : ""}`}
-                              onClick={() => setDefaultBrand(brand.name)}
-                              title={`设为新建项目默认品牌：${brand.name}`}
-                            >
-                              {brand.logoImage ? <img src={thumbSrc(brand.logoImage, 120)} alt={brand.name} style={{ height: 17 }} /> : <span>{brand.name}</span>}
-                            </button>
-                            <button
-                              type="button"
-                              className="saved-brand-del-btn"
-                              title={`删除常用品牌 ${brand.name}`}
-                              onClick={() => deleteBrandFromLibrary(brand.id)}
-                            >
-                              <X size={10} weight="bold" />
-                            </button>
-                          </span>
-                        );
-                      })}
-                    </div>
-                    <span className="field-hint">点击设为新建项目默认品牌；自定义品牌可在导出页「LOGO 选择」中一键存入</span>
+                          <button
+                            type="button"
+                            className="saved-brand-del-btn"
+                            title={`删除常用品牌 ${brand.name}`}
+                            onClick={() => deleteBrandFromLibrary(brand.id)}
+                          >
+                            <X size={10} weight="bold" />
+                          </button>
+                        </span>
+                      );
+                    })}
                   </div>
-                </div>
-                <div className="account-field-item">
-                  <label>数据备份与维护</label>
-                  <div className="account-field-val account-backup-actions">
-                    <span className="field-hint" style={{ color: "var(--muted)" }}>下载/恢复全部项目与分镜，或清理已删除镜头残留的缓存图片</span>
-                    <div className="account-backup-btns">
-                      <button type="button" className="pill-button" onClick={exportWorkspaceBackup}>
-                        <DownloadSimple weight="bold" /> 导出 JSON 备份
-                      </button>
-                      <button type="button" className="pill-button" onClick={() => restoreBackupInputRef.current?.click()}>
-                        <UploadSimple weight="bold" /> 恢复备份
-                      </button>
-                      <button type="button" className="pill-button" disabled={isCleaningMedia} onClick={() => void handleCleanupUnusedMedia()}>
-                        <Trash weight="bold" /> {isCleaningMedia ? "清理中…" : "清理缓存图片"}
-                      </button>
-                    </div>
-                    <input
-                      ref={restoreBackupInputRef}
-                      type="file"
-                      accept=".json,application/json"
-                      style={{ display: "none" }}
-                      onChange={(e) => {
-                        void handleRestoreWorkspaceBackup(e.target.files?.[0]);
-                      }}
-                    />
+                  <p className="acct-v2-hint">点击设为新建项目默认品牌 · 自定义品牌可在导出页「LOGO 选择」中存入</p>
+                </section>
+
+                <section className="acct-v2-section is-last">
+                  <div className="acct-v2-sec-head">
+                    <h4>数据备份与维护</h4>
                   </div>
-                </div>
-                <div className="account-field-item">
-                  <label>网站图标 (Icon)</label>
-                  <div className="account-field-val" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <MediaStoryLogo size={32} />
-                    <span style={{ fontSize: 13, color: "#64748b" }}>黑金圆标 M 标志（统一版）</span>
+                  <div className="acct-v2-backup-grid">
+                    <button type="button" className="acct-v2-action-btn" onClick={exportWorkspaceBackup}>
+                      <DownloadSimple size={15} weight="regular" />
+                      <span>导出备份</span>
+                    </button>
+                    <button type="button" className="acct-v2-action-btn" onClick={() => restoreBackupInputRef.current?.click()}>
+                      <UploadSimple size={15} weight="regular" />
+                      <span>恢复备份</span>
+                    </button>
+                    <button type="button" className="acct-v2-action-btn" disabled={isCleaningMedia} onClick={() => void handleCleanupUnusedMedia()}>
+                      <Trash size={15} weight="regular" />
+                      <span>{isCleaningMedia ? "清理中…" : "清理缓存"}</span>
+                    </button>
                   </div>
-                </div>
+                  <p className="acct-v2-hint">导出/恢复全部项目与分镜 JSON，或清理已删除镜头的残留缓存图片</p>
+                  <input
+                    ref={restoreBackupInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    style={{ display: "none" }}
+                    onChange={(e) => {
+                      void handleRestoreWorkspaceBackup(e.target.files?.[0]);
+                    }}
+                  />
+                </section>
               </div>
+              <footer className="acct-v2-footer">
+                <button type="button" className="acct-v2-logout-btn" onClick={handleLogout}>
+                  退出登录
+                </button>
+                <button type="button" className="yellow-btn" onClick={() => setShowAccountModal(false)}>
+                  完成
+                </button>
+              </footer>
             </div>
-            <footer className="account-modal-footer">
-              <button type="button" className="danger-btn" onClick={handleLogout}>
-                退出登录
-              </button>
-              <button type="button" className="yellow-btn" onClick={() => setShowAccountModal(false)}>
-                完成
-              </button>
-            </footer>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {showCoverModal && project && (
         <CoverSettingsModal
