@@ -10,6 +10,7 @@ import {
 } from "@phosphor-icons/react";
 import { ChangeEvent, DragEvent, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import AdminUsersModal from "@/components/AdminUsersModal";
 
 type Shot = {
   id: string; no: number; scene: string; title: string; description: string;
@@ -3098,6 +3099,7 @@ export default function Home() {
   const [brandLogo, setBrandLogo] = useState("ulefone");
   const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
+  const [showAdminUsersModal, setShowAdminUsersModal] = useState(false);
   const [showCoverModal, setShowCoverModal] = useState(false);
   const [showScreeningModal, setShowScreeningModal] = useState(false);
   const [planModalDraft, setPlanModalDraft] = useState<{ mode: "create" | "edit"; originalScene?: string; plan: ShootPlan } | null>(null);
@@ -3767,7 +3769,7 @@ export default function Home() {
         setActiveColMenu(null); setShowAddColPopover(false); setTopMoreMenu(false); setStoryboardSettingsMenu(false); setEditingCol(null);
         setShowPlanAddToMenu(false); setOpenPlanMenuScene(null); setShowPlanDisplayMenu(false);
         setShowSortMenu(false); setGroupModal(null); setNewProjectDraft(null); setMoveProjectModal(null);
-        setShowAccountMenu(false); setShowAccountModal(false); setAuthModal(null);
+        setShowAccountMenu(false); setShowAccountModal(false); setShowAdminUsersModal(false); setAuthModal(null);
         setShowCoverModal(false); setShowScreeningModal(false); setShowTrashModal(false);
         setShowTemplatesLibraryModal(false); setShowSaveTemplateModal(false); setShowNewTemplateModal(false);
         setEditingTemplate(null); setTemplateMenuId(null); setShowColumnModal(false); setShowColPopover(false);
@@ -4452,6 +4454,7 @@ export default function Home() {
     const prevCacheKey = currentUserRef.current?.id || accessKeyRef.current;
     setShowAccountMenu(false);
     setShowAccountModal(false);
+    setShowAdminUsersModal(false);
     setShowPwdForm(false);
     setPwdCurrent("");
     setPwdNew("");
@@ -6630,6 +6633,29 @@ export default function Home() {
                   </div>
                 </section>
 
+                {isAdmin && (
+                  <section className="acct-v2-section">
+                    <div className="acct-v2-sec-head">
+                      <h4>用户与数据管理</h4>
+                      <span className="acct-v2-role">管理员专享</span>
+                    </div>
+                    <div className="acct-v2-admin-row">
+                      <span className="acct-v2-sec-desc">管理团队成员账号、密码重置、在线会话与个人工作区数据</span>
+                      <button
+                        type="button"
+                        className="acct-v2-admin-btn"
+                        onClick={() => {
+                          setShowAccountModal(false);
+                          setShowAdminUsersModal(true);
+                        }}
+                      >
+                        <UsersThree size={15} weight="bold" />
+                        <span>管理用户</span>
+                      </button>
+                    </div>
+                  </section>
+                )}
+
                 <section className="acct-v2-section is-last">
                   <div className="acct-v2-sec-head">
                     <h4>数据备份与维护</h4>
@@ -6678,6 +6704,21 @@ export default function Home() {
           </div>
         );
       })()}
+
+      {showAdminUsersModal && currentUser?.role === "admin" && (
+        <AdminUsersModal
+          currentUserId={currentUser.id}
+          accessKey={accessKey}
+          onClose={() => setShowAdminUsersModal(false)}
+          onNotify={(msg) => setToast(msg)}
+          onCurrentUserDataChanged={() => {
+            if (currentUserRef.current) {
+              workspaceVersionRef.current = "";
+              void loadWorkspace(currentUserRef.current, accessKeyRef.current);
+            }
+          }}
+        />
+      )}
 
       {showCoverModal && project && (
         <CoverSettingsModal
@@ -7692,6 +7733,19 @@ export default function Home() {
                 </div>
               </div>
               <div className="account-popover-divider" />
+              {currentUser.role === "admin" && (
+                <button
+                  type="button"
+                  className="account-popover-item"
+                  onClick={() => {
+                    setShowAccountMenu(false);
+                    setShowAdminUsersModal(true);
+                  }}
+                >
+                  <UsersThree weight="bold" />
+                  <span>用户管理</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="account-popover-item"

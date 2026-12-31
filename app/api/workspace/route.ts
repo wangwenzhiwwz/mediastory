@@ -1,25 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { access, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getRequestUser, getWorkspaceFileForUser, type PublicUser } from "@/lib/auth";
 import { externalizeWorkspaceMedia, getDataDir, getMediaDir } from "@/lib/media";
+import {
+  atomicWriteWorkspaceFile,
+  getWorkspaceCache,
+  makeVersionTag,
+  normalizeWorkspacePayload as normalizeWorkspace,
+  setWorkspaceCache,
+} from "@/lib/workspace-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const dataDir = getDataDir();
-
-let writeChain: Promise<void> = Promise.resolve();
-const workspaceCache = new Map<string, { version: string; json: string }>();
-
-function getWorkspaceCache(userId: string, version: string) {
-  const entry = workspaceCache.get(userId);
-  return entry && entry.version === version ? entry.json : "";
-}
-
-function setWorkspaceCache(userId: string, version: string, json: string) {
-  workspaceCache.set(userId, { version, json });
-}
 
 function getBackupFileForUser(user: PublicUser, dataFile: string) {
   if (user.id === "user-wangwenzhi" || user.username.toLowerCase() === "wangwenzhi") {
@@ -63,24 +58,6 @@ async function ensureData(dataFile: string, user: PublicUser) {
   }
 }
 
-function normalizeWorkspace(payload: any) {
-  if (!payload || !Array.isArray(payload.projects)) return payload;
-  return {
-    ...payload,
-    projects: payload.projects.map((project: any) => ({
-      ...project,
-      shots: Array.isArray(project.shots) ? project.shots.map((shot: any) => ({
-        ...shot,
-        shotSize: String(shot.shotSize || ""),
-      })) : [],
-    })),
-  };
-}
-
-function makeVersionTag(st: { mtimeMs: number; size: number }) {
-  return `"${Math.floor(st.mtimeMs)}-${st.size}"`;
-}
-
 function attachMediaCookieIfNeeded(request: NextRequest, response: NextResponse) {
   const key = request.headers.get("x-access-key") || "";
   if (key && request.cookies.get("mediastory-key")?.value !== key) {
@@ -94,16 +71,7 @@ function attachMediaCookieIfNeeded(request: NextRequest, response: NextResponse)
   return response;
 }
 
-async function atomicWriteWorkspace(dataFile: string, serialized: string) {
-  const op = writeChain.then(async () => {
-    await mkdir(path.dirname(dataFile), { recursive: true });
-    const tmp = `${dataFile}.tmp-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
-    await writeFile(tmp, serialized, "utf8");
-    await rename(tmp, dataFile);
-  });
-  writeChain = op.catch(() => {});
-  return op;
-}
+const atomicWriteWorkspace = atomicWriteWorkspaceFile;
 
 export async function GET(request: NextRequest) {
   const user = await getRequestUser(request);

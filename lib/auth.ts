@@ -35,8 +35,8 @@ const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
 // Pre-computed salted scrypt digest for the default admin account "wangwenzhi"
 // (no plaintext password is ever committed to source control).
-const SEED_ADMIN_USERNAME = "wangwenzhi";
-const SEED_ADMIN_ID = "user-wangwenzhi";
+export const SEED_ADMIN_USERNAME = "wangwenzhi";
+export const SEED_ADMIN_ID = "user-wangwenzhi";
 const SEED_ADMIN_SALT = "183d6d895300fcafa75e8062543d14af";
 const SEED_ADMIN_HASH =
   "7213d5bccf9ed05e1b7c08e07054ce6f1ad90a3571ac6df2e2d0f737bf094f6d5ecd9af1f2729d39ca7be74a83b004d88842d862afc95a0294bb02108649aa94";
@@ -283,6 +283,111 @@ export function getWorkspaceFileForUser(user: PublicUser): string {
   }
   const safeId = path.basename(user.id).replace(/[^a-zA-Z0-9_-]/g, "");
   return path.join(dataDir(), "workspaces", `${safeId}.json`);
+}
+
+export function isOwnerUser(user: Pick<StoredUser, "id" | "username"> | PublicUser): boolean {
+  return user.id === SEED_ADMIN_ID || user.username.toLowerCase() === SEED_ADMIN_USERNAME;
+}
+
+export async function getActiveSessionCounts(): Promise<Map<string, number>> {
+  const sessions = await loadSessions();
+  const now = Date.now();
+  const counts = new Map<string, number>();
+  for (const s of sessions) {
+    if (s.expiresAt > now) {
+      counts.set(s.userId, (counts.get(s.userId) || 0) + 1);
+    }
+  }
+  return counts;
+}
+
+export async function revokeAllSessionsForUser(userId: string): Promise<number> {
+  const sessions = await loadSessions();
+  const nextSessions = sessions.filter((s) => s.userId !== userId);
+  const removed = sessions.length - nextSessions.length;
+  if (removed > 0) {
+    sessionsCache = nextSessions;
+    await atomicWriteJson(sessionsFile(), nextSessions);
+  }
+  return removed;
+}
+
+export async function adminCreateUser(
+  usernameRaw: string,
+  password: string,
+  displayNameRaw?: string,
+  role: AuthRole = "member",
+) {
+  const user = await registerUser(usernameRaw, password, displayNameRaw);
+  if (role === "admin") {
+    const users = await loadUsers();
+    const updated = { ...user, role: "admin" as AuthRole };
+    const nextUsers = users.map((u) => (u.id === user.id ? updated : u));
+    usersCache = nextUsers;
+    await atomicWriteJson(usersFile(), nextUsers);
+    return updated;
+  }
+  return user;
+}
+
+export async function adminResetUserPassword(userId: string, newPassword: string) {
+  if (!newPassword || newPassword.length < 6) {
+    throw new Error("新密码长度至少为 6 位");
+  }
+  if (newPassword.length > 128) {
+    throw new Error("新密码长度不能超过 128 位");
+  }
+  const users = await loadUsers();
+  const idx = users.findIndex((u) => u.id === userId);
+  if (idx < 0) throw new Error("账号不存在");
+  const { salt, passwordHash } = hashPassword(newPassword);
+  const updated = { ...users[idx], salt, passwordHash };
+  const nextUsers = users.map((u, i) => (i === idx ? updated : u));
+  usersCache = nextUsers;
+  await atomicWriteJson(usersFile(), nextUsers);
+  await revokeAllSessionsForUser(userId);
+  return updated;
+}
+
+export async function adminUpdateUser(
+  userId: string,
+  patch: { displayName?: string; role?: AuthRole },
+) {
+  const users = await loadUsers();
+  const idx = users.findIndex((u) => u.id === userId);
+  if (idx < 0) throw new Error("账号不存在");
+  const target = users[idx];
+  const nextRole = patch.role ?? target.role;
+  if (isOwnerUser(target) && nextRole !== "admin") {
+    throw new Error("不能取消主管理员账号的管理员权限");
+  }
+  const nextDisplayName =
+    patch.displayName !== undefined
+      ? patch.displayName.trim().slice(0, 32) || target.username
+      : target.displayName;
+  const updated: StoredUser = {
+    ...target,
+    displayName: nextDisplayName,
+    role: nextRole === "admin" ? "admin" : "member",
+  };
+  const nextUsers = users.map((u, i) => (i === idx ? updated : u));
+  usersCache = nextUsers;
+  await atomicWriteJson(usersFile(), nextUsers);
+  return updated;
+}
+
+export async function adminDeleteUser(userId: string) {
+  const users = await loadUsers();
+  const target = users.find((u) => u.id === userId);
+  if (!target) throw new Error("账号不存在");
+  if (isOwnerUser(target)) {
+    throw new Error("不能删除主管理员账号");
+  }
+  const nextUsers = users.filter((u) => u.id !== userId);
+  usersCache = nextUsers;
+  await atomicWriteJson(usersFile(), nextUsers);
+  await revokeAllSessionsForUser(userId);
+  return target;
 }
 
 export function isHttpsRequest(request: NextRequest): boolean {
