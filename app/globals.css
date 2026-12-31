@@ -21682,3 +21682,107 @@ button.save-indicator.is-error:hover {
     color: #a1a1aa !important;
   }
 }
+
+
+/* ============================================================================
+   Touch & Gesture Optimization (Zero 300ms delay, overscroll lock, grab handle)
+   ============================================================================ */
+button,
+a,
+[role="button"],
+.folder-open,
+.new-project,
+.story-card,
+.contact-card,
+.collab-share-row,
+.acct-v2-brand-chip,
+.acct-v2-avatar-option,
+.export-brand-chip {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.flow-nav,
+.shot-table,
+.plan-board,
+.print-stage,
+.export-brand-presets,
+.template-cards-row,
+.cover-simple-tpls {
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.shot-table,
+.print-stage {
+  touch-action: pan-x pan-y;
+}
+
+.acct-v2-body,
+.admin-u-body,
+.share-modal-body,
+.trash-modal-body,
+.export-sidebar {
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.fullscreen-img-stage {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+.fullscreen-img-stage img {
+  cursor: zoom-in;
+  will-change: transform;
+}
+.fullscreen-img-stage img.is-zoomed {
+  cursor: zoom-out;
+}
+
+@media (hover: none) {
+  .folder-open:active .folder-visual,
+  .folder-open:active .win-folder-visual,
+  .new-project:active .new-card-inner,
+  .yellow-btn:active,
+  .pill-button:active,
+  .pe-btn-primary:active,
+  .pe-btn-secondary:active,
+  .contacts-sm-btn:active,
+  .acct-v2-brand-chip:active,
+  .acct-v2-avatar-option:active,
+  .project-rail nav button:active,
+  .project-rail .account-button:active {
+    transform: scale(0.97) !important;
+    transition: transform 0.08s ease !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .acct-dialog-v2::before,
+  .admin-users-dialog::before,
+  .share-modal-dialog::before,
+  .trash-modal-dialog::before {
+    content: "";
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    opacity: 0.6;
+    margin: 8px auto 0;
+    flex-shrink: 0;
+  }
+  .acct-v2-header,
+  .admin-u-header,
+  .trash-modal-header {
+    touch-action: pan-y;
+    user-select: none;
+  }
+  .fullscreen-nav-btn {
+    width: 40px !important;
+    height: 40px !important;
+    font-size: 26px !important;
+  }
+}

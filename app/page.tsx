@@ -3275,6 +3275,15 @@ export default function Home() {
   const [hoveredImageId, setHoveredImageId] = useState<string | null>(null);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
   const [fullscreenImage, setFullscreenImage] = useState<{ shotId: string; index: number } | null>(null);
+  const [fsZoomed, setFsZoomed] = useState(false);
+  const [fsDrag, setFsDrag] = useState<{ x: number; y: number; active: boolean }>({ x: 0, y: 0, active: false });
+  const fsTouchRef = useRef<{ x: number; y: number; t: number; lastTap: number; moved: boolean }>({
+    x: 0,
+    y: 0,
+    t: 0,
+    lastTap: 0,
+    moved: false,
+  });
   const [shotImageIndex, setShotImageIndex] = useState<Record<string, number>>({});
   const [dragShotImg, setDragShotImg] = useState<{ shotId: string; index: number } | null>(null);
   const [dropShotImg, setDropShotImg] = useState<{ shotId: string; index: number; pos: "before" | "after" } | null>(null);
@@ -3957,6 +3966,8 @@ export default function Home() {
   function stepFullscreenImage(dir: -1 | 1) {
     const allItems = getAllFullscreenItems();
     if (allItems.length <= 1) return;
+    setFsZoomed(false);
+    setFsDrag({ x: 0, y: 0, active: false });
     setFullscreenImage((cur) => {
       if (!cur) return cur;
       const pos = allItems.findIndex((item) => item.shotId === cur.shotId && item.index === cur.index);
@@ -3980,6 +3991,74 @@ export default function Home() {
       }
     });
   }, [fullscreenImage]);
+
+  // Swipe-down gesture on mobile bottom-sheet modal headers
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let startY = 0;
+    let activeDialog: HTMLElement | null = null;
+    let deltaY = 0;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (window.innerWidth > 760 || e.touches.length !== 1) return;
+      const target = e.target as HTMLElement | null;
+      const header = target?.closest(".acct-v2-header, .admin-u-header, .auth-modal-head, .trash-modal-header") as HTMLElement | null;
+      if (!header || target?.closest("button, input, select, a")) return;
+      const dialog = header.closest(".acct-dialog-v2, .admin-users-dialog, .share-modal-dialog, .auth-modal-card, .trash-modal-dialog") as HTMLElement | null;
+      if (!dialog) return;
+      startY = e.touches[0].clientY;
+      deltaY = 0;
+      activeDialog = dialog;
+      activeDialog.style.transition = "none";
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!activeDialog || e.touches.length !== 1) return;
+      const dy = e.touches[0].clientY - startY;
+      if (dy <= 0) {
+        deltaY = 0;
+        activeDialog.style.transform = "";
+        return;
+      }
+      deltaY = dy;
+      activeDialog.style.transform = `translate3d(0, ${Math.min(dy * 0.85, 220)}px, 0)`;
+    };
+
+    const onTouchEnd = () => {
+      if (!activeDialog) return;
+      const el = activeDialog;
+      activeDialog = null;
+      el.style.transition = "transform 0.2s cubic-bezier(0.22, 1, 0.36, 1)";
+      if (deltaY >= 72) {
+        el.style.transform = "translate3d(0, 100%, 0)";
+        window.setTimeout(() => {
+          el.style.transform = "";
+          el.style.transition = "";
+          setShowAccountModal(false);
+          setShowAdminUsersModal(false);
+          setShareModalProjectId(null);
+          setShowTrashModal(false);
+        }, 160);
+      } else {
+        el.style.transform = "";
+        window.setTimeout(() => {
+          el.style.transition = "";
+        }, 220);
+      }
+      deltaY = 0;
+    };
+
+    document.addEventListener("touchstart", onTouchStart, { passive: true });
+    document.addEventListener("touchmove", onTouchMove, { passive: true });
+    document.addEventListener("touchend", onTouchEnd, { passive: true });
+    document.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    return () => {
+      document.removeEventListener("touchstart", onTouchStart);
+      document.removeEventListener("touchmove", onTouchMove);
+      document.removeEventListener("touchend", onTouchEnd);
+      document.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, []);
 
   useEffect(() => {
     const pasteTarget = hoveredImageId || selectedImageId;
@@ -12004,10 +12083,70 @@ export default function Home() {
                   >
                     <DownloadSimple weight="bold" />
                   </button>
-                  <button type="button" onClick={() => setFullscreenImage(null)} title="关闭全屏"><X weight="bold" /></button>
+                  <button type="button" onClick={() => { setFsZoomed(false); setFsDrag({ x: 0, y: 0, active: false }); setFullscreenImage(null); }} title="关闭全屏"><X weight="bold" /></button>
                 </div>
               </div>
-              <div className="fullscreen-img-stage">
+              <div
+                className="fullscreen-img-stage"
+                onTouchStart={(e) => {
+                  if (e.touches.length !== 1) return;
+                  const t = e.touches[0];
+                  fsTouchRef.current.x = t.clientX;
+                  fsTouchRef.current.y = t.clientY;
+                  fsTouchRef.current.t = Date.now();
+                  fsTouchRef.current.moved = false;
+                }}
+                onTouchMove={(e) => {
+                  if (e.touches.length !== 1 || fsZoomed) return;
+                  const t = e.touches[0];
+                  const dx = t.clientX - fsTouchRef.current.x;
+                  const dy = t.clientY - fsTouchRef.current.y;
+                  if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+                    fsTouchRef.current.moved = true;
+                  }
+                  if (Math.abs(dx) > Math.abs(dy) * 1.15 && totalNavImages > 1) {
+                    setFsDrag({ x: dx * 0.6, y: 0, active: true });
+                  } else if (dy > 0 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+                    setFsDrag({ x: 0, y: dy * 0.65, active: true });
+                  }
+                }}
+                onTouchEnd={(e) => {
+                  const ref = fsTouchRef.current;
+                  const touch = e.changedTouches[0];
+                  if (!touch) {
+                    setFsDrag({ x: 0, y: 0, active: false });
+                    return;
+                  }
+                  const dx = touch.clientX - ref.x;
+                  const dy = touch.clientY - ref.y;
+                  // Double-tap toggles 1x <-> 1.8x zoom
+                  if (!ref.moved) {
+                    const now = Date.now();
+                    if (now - ref.lastTap < 280) {
+                      setFsZoomed((z) => !z);
+                      ref.lastTap = 0;
+                    } else {
+                      ref.lastTap = now;
+                    }
+                    setFsDrag({ x: 0, y: 0, active: false });
+                    return;
+                  }
+                  if (!fsZoomed) {
+                    if (Math.abs(dx) >= 52 && Math.abs(dx) > Math.abs(dy) * 1.35 && totalNavImages > 1) {
+                      stepFullscreenImage(dx < 0 ? 1 : -1);
+                      return;
+                    }
+                    if (dy >= 80 && dy > Math.abs(dx) * 1.45) {
+                      setFsZoomed(false);
+                      setFsDrag({ x: 0, y: 0, active: false });
+                      setFullscreenImage(null);
+                      return;
+                    }
+                  }
+                  setFsDrag({ x: 0, y: 0, active: false });
+                }}
+                onDoubleClick={() => setFsZoomed((z) => !z)}
+              >
                 {totalNavImages > 1 && (
                   <button
                     type="button"
@@ -12018,7 +12157,19 @@ export default function Home() {
                     ‹
                   </button>
                 )}
-                <img src={fsSrc} alt={`镜头 ${fsShot.no}`} />
+                <img
+                  src={fsSrc}
+                  alt={`镜头 ${fsShot.no}`}
+                  className={fsZoomed ? "is-zoomed" : ""}
+                  style={{
+                    transform: fsZoomed
+                      ? "scale(1.8)"
+                      : `translate3d(${fsDrag.x}px, ${fsDrag.y}px, 0)`,
+                    transition: fsDrag.active
+                      ? "none"
+                      : "transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)",
+                  }}
+                />
                 {totalNavImages > 1 && (
                   <button
                     type="button"
