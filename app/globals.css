@@ -20021,3 +20021,171 @@ button.save-indicator.is-error:hover {
     height: 30px;
   }
 }
+
+
+/* ============================================================================
+   Export Page LOGO Trigger & Library Drawer Polish
+   ============================================================================ */
+.export-color-trigger,
+.export-logo-trigger {
+  height: 38px !important;
+  border-radius: 10px !important;
+  padding: 0 10px !important;
+}
+.export-logo-trigger-inner {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 8px !important;
+  overflow: hidden;
+}
+.export-logo-trig-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.export-logo-trig-thumb img {
+  width: 100% !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  max-width: 100% !important;
+  object-fit: contain !important;
+  display: block;
+}
+.export-logo-trig-preset {
+  height: 15px !important;
+  width: auto !important;
+  max-width: 96px !important;
+  object-fit: contain !important;
+  display: block;
+}
+.export-logo-trig-name {
+  min-width: 0;
+  flex: 1;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.ble-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ble-head-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.ble-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ble-head-btn {
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.ble-head-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.ble-head-btn.is-active {
+  background: rgba(255, 190, 24, 0.18);
+  border-color: rgba(245, 158, 11, 0.36);
+  color: #92400e;
+}
+.export-brand-presets.is-managing .saved-brand-del-btn {
+  opacity: 1 !important;
+}
+.brand-logo-editor.is-card .export-brand-chip {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+}
+.brand-logo-editor.is-card .export-brand-chip.is-saved {
+  background: #ffffff;
+  border-color: #e4e4e7;
+  color: #0f172a;
+}
+.brand-logo-editor.is-card .export-brand-chip.is-saved img {
+  height: 20px;
+  max-width: 68px;
+  object-fit: contain;
+}
+.ble-foot-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ble-foot-actions .brand-save-library-btn {
+  flex: 1;
+  width: auto;
+}
+.brand-set-default-btn {
+  height: 29px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.brand-set-default-btn:hover {
+  border-color: #ffbe18;
+  color: #92400e;
+}
+
+@media (prefers-color-scheme: dark) {
+  .export-logo-trig-name {
+    color: #f4f4f5;
+  }
+  .export-logo-trig-preset[alt="ulefone"] {
+    filter: brightness(0) invert(1);
+  }
+  .export-logo-trig-thumb {
+    background: #ffffff;
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+  .ble-head-btn.is-active,
+  .brand-set-default-btn:hover {
+    color: #fcd34d;
+  }
+  .brand-logo-editor.is-card .export-brand-chip.is-saved {
+    background: #ffffff;
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+  .brand-logo-editor.is-card .export-brand-chip.is-saved.active {
+    border-color: #ffbe18;
+    box-shadow: 0 0 0 1.5px #ffbe18;
+  }
+}

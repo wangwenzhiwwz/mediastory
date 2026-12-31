@@ -654,6 +654,7 @@ function BrandLogoEditor({
   presetBrands = BRAND_PRESETS,
   savedBrands = [],
   hasHiddenPresets = false,
+  defaultBrandName = "",
   inputRef,
   onChangeName,
   onSelectPreset,
@@ -662,6 +663,8 @@ function BrandLogoEditor({
   onSelectSavedBrand,
   onSaveBrand,
   onDeleteSavedBrand,
+  onSetDefaultBrand,
+  onOpenManageModal,
   onUploadFile,
   onChangeScale,
   onRemoveImage,
@@ -674,6 +677,7 @@ function BrandLogoEditor({
   presetBrands?: ReadonlyArray<{ value: string; img: string; label: string }>;
   savedBrands?: SavedBrand[];
   hasHiddenPresets?: boolean;
+  defaultBrandName?: string;
   inputRef?: React.RefObject<HTMLInputElement | null>;
   onChangeName: (val: string) => void;
   onSelectPreset: (val: string) => void;
@@ -682,6 +686,8 @@ function BrandLogoEditor({
   onSelectSavedBrand?: (brand: SavedBrand) => void;
   onSaveBrand?: (brand: { name: string; logoImage?: string; logoScale?: number }) => void;
   onDeleteSavedBrand?: (id: string) => void;
+  onSetDefaultBrand?: (name: string) => void;
+  onOpenManageModal?: () => void;
   onUploadFile: (url: string) => void;
   onChangeScale: (scale: number) => void;
   onRemoveImage: () => void;
@@ -690,6 +696,7 @@ function BrandLogoEditor({
   const localRef = useRef<HTMLInputElement>(null);
   const fileInputRef = inputRef || localRef;
   const [isDragOver, setIsDragOver] = useState(false);
+  const [isManaging, setIsManaging] = useState(false);
 
   const trimmedName = (name || "").trim();
   const isBuiltinPreset = presetBrands.some((p) => p.value.toLowerCase() === trimmedName.toLowerCase());
@@ -697,6 +704,7 @@ function BrandLogoEditor({
     (b) => b.name.toLowerCase() === trimmedName.toLowerCase() && (b.logoImage || "") === (logoImage || "")
   );
   const canSaveBrand = Boolean(onSaveBrand && trimmedName && (!isBuiltinPreset || logoImage) && !alreadySaved);
+  const isDefaultBrand = Boolean(trimmedName && defaultBrandName && trimmedName.toLowerCase() === defaultBrandName.toLowerCase());
 
   const handleFile = (file: File) => {
     if (!file.type.startsWith("image/")) {
@@ -745,7 +753,34 @@ function BrandLogoEditor({
           if (f) handleFile(f);
         }}
       />
-      <div className="export-brand-presets" role="group" aria-label="常用品牌与预设">
+      {layout === "card" && (
+        <div className="ble-head">
+          <span className="ble-head-title">品牌库</span>
+          <div className="ble-head-actions">
+            {(presetBrands.length > 0 || savedBrands.length > 0) && (
+              <button
+                type="button"
+                className={`ble-head-btn ${isManaging ? "is-active" : ""}`}
+                onClick={() => setIsManaging((v) => !v)}
+              >
+                {isManaging ? "完成" : "管理"}
+              </button>
+            )}
+            {onOpenManageModal && (
+              <button
+                type="button"
+                className="ble-head-btn"
+                onClick={onOpenManageModal}
+                title="打开账号设置管理全部品牌 LOGO"
+              >
+                <GearSix size={12} />
+                <span>设置</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      <div className={`export-brand-presets ${isManaging ? "is-managing" : ""}`} role="group" aria-label="常用品牌与预设">
         {presetBrands.map((preset) => {
           const isActive = !logoImage && trimmedName.toLowerCase() === preset.value.toLowerCase();
           return (
@@ -875,17 +910,31 @@ function BrandLogoEditor({
           </button>
         </div>
       )}
-      {canSaveBrand && (
-        <button
-          type="button"
-          className="brand-save-library-btn"
-          onClick={() => {
-            onSaveBrand?.({ name: trimmedName, logoImage, logoScale });
-          }}
-        >
-          <Plus size={12} weight="bold" />
-          <span>存为常用品牌「{trimmedName}」</span>
-        </button>
+      {(canSaveBrand || (onSetDefaultBrand && trimmedName && !isDefaultBrand)) && (
+        <div className="ble-foot-actions">
+          {canSaveBrand && (
+            <button
+              type="button"
+              className="brand-save-library-btn"
+              onClick={() => {
+                onSaveBrand?.({ name: trimmedName, logoImage, logoScale });
+              }}
+            >
+              <Plus size={12} weight="bold" />
+              <span>存为常用品牌</span>
+            </button>
+          )}
+          {onSetDefaultBrand && trimmedName && !isDefaultBrand && (
+            <button
+              type="button"
+              className="brand-set-default-btn"
+              onClick={() => onSetDefaultBrand(trimmedName)}
+              title={`将「${trimmedName}」设为新建项目默认品牌`}
+            >
+              设为默认
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -8406,10 +8455,23 @@ export default function Home() {
                   type="button"
                   className={`export-logo-trigger ${exportPanel === "logo" ? "is-open" : ""}`}
                   onClick={() => setExportPanel((p) => (p === "logo" ? "" : "logo"))}
-                  title="点击切换品牌预设或上传自定义 LOGO"
+                  title="点击切换、添加或管理品牌 LOGO"
                 >
                   <span className="export-logo-trigger-inner">
-                    <BrandLogoDisplay logo={brandLogo} logoImage={project.cover?.brandLogoImage} height={15} scale={1} />
+                    {project.cover?.brandLogoImage ? (
+                      <>
+                        <span className="export-logo-trig-thumb">
+                          <img src={thumbSrc(project.cover.brandLogoImage, 120)} alt={brandLogo || "LOGO"} />
+                        </span>
+                        <span className="export-logo-trig-name">{brandLogo || "自定义 LOGO"}</span>
+                      </>
+                    ) : (() => {
+                      const preset = BRAND_PRESETS.find((p) => p.value.toLowerCase() === (brandLogo || "").trim().toLowerCase());
+                      if (preset?.img) {
+                        return <img className="export-logo-trig-preset" src={preset.img} alt={preset.label} />;
+                      }
+                      return <span className="export-logo-trig-name">{brandLogo || "未设品牌"}</span>;
+                    })()}
                   </span>
                   <CaretDown size={11} weight="bold" />
                 </button>
@@ -8448,6 +8510,7 @@ export default function Home() {
                   presetBrands={visiblePresetBrands}
                   savedBrands={workspace.brandLibrary || []}
                   hasHiddenPresets={Boolean(workspace.hiddenPresetBrands?.length)}
+                  defaultBrandName={workspace.defaultBrandName || ""}
                   name={brandLogo}
                   logoImage={project.cover?.brandLogoImage}
                   logoScale={project.cover?.logoScale ?? 1}
@@ -8482,6 +8545,8 @@ export default function Home() {
                   }}
                   onSaveBrand={saveBrandToLibrary}
                   onDeleteSavedBrand={deleteBrandFromLibrary}
+                  onSetDefaultBrand={setDefaultBrand}
+                  onOpenManageModal={() => setShowAccountModal(true)}
                   onUploadFile={(url) => {
                     const baseCover = project.cover || { enabled: false, template: "commercial" as CoverTemplateType };
                     updateProject({ cover: { ...baseCover, brandLogoImage: url } });
