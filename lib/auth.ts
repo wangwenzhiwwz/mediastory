@@ -7,6 +7,11 @@ export type AuthRole = "admin" | "member";
 export type UserStatus = "approved" | "pending" | "rejected";
 
 export const FREE_REGISTER_LIMIT = 10;
+export const DEFAULT_USER_QUOTA_MB = 500;
+
+type SystemSettings = {
+  defaultStorageQuotaMb: number;
+};
 
 export type StoredUser = {
   id: string;
@@ -15,6 +20,8 @@ export type StoredUser = {
   role: AuthRole;
   status?: UserStatus;
   avatar?: string;
+  /** Per-user storage quota in MB. undefined = follow default; 0 = unlimited. */
+  storageQuotaMb?: number;
   salt: string;
   passwordHash: string;
   createdAt: string;
@@ -27,6 +34,7 @@ export type PublicUser = {
   role: AuthRole;
   status: UserStatus;
   avatar?: string;
+  storageQuotaMb?: number;
   createdAt: string;
 };
 
@@ -60,6 +68,49 @@ function sessionsFile() {
   return path.join(dataDir(), "sessions.json");
 }
 
+function settingsFile() {
+  return path.join(dataDir(), "settings.json");
+}
+
+let settingsCache: SystemSettings | null = null;
+
+export async function getSystemSettings(): Promise<SystemSettings> {
+  if (settingsCache) return settingsCache;
+  await mkdir(dataDir(), { recursive: true });
+  try {
+    await access(settingsFile());
+    const parsed = JSON.parse(await readFile(settingsFile(), "utf8")) as Partial<SystemSettings>;
+    const mb = Number(parsed?.defaultStorageQuotaMb);
+    settingsCache = {
+      defaultStorageQuotaMb: Number.isFinite(mb) && mb >= 0 ? Math.round(mb) : DEFAULT_USER_QUOTA_MB,
+    };
+  } catch {
+    settingsCache = { defaultStorageQuotaMb: DEFAULT_USER_QUOTA_MB };
+  }
+  return settingsCache;
+}
+
+export async function updateDefaultStorageQuotaMb(mbRaw: number): Promise<SystemSettings> {
+  const mb = Math.round(Number(mbRaw));
+  if (!Number.isFinite(mb) || mb < 0 || mb > 102400) {
+    throw new Error("默认配额需在 0–102400 MB 之间（0 表示不限制）");
+  }
+  const next: SystemSettings = { defaultStorageQuotaMb: mb };
+  settingsCache = next;
+  await atomicWriteJson(settingsFile(), next);
+  return next;
+}
+
+export async function getEffectiveQuotaMbForUser(user: Pick<StoredUser, "id" | "username" | "storageQuotaMb"> | PublicUser): Promise<number> {
+  // Primary owner account is always unlimited
+  if (isOwnerUser(user)) return 0;
+  if (typeof user.storageQuotaMb === "number" && Number.isFinite(user.storageQuotaMb) && user.storageQuotaMb >= 0) {
+    return Math.round(user.storageQuotaMb);
+  }
+  const settings = await getSystemSettings();
+  return settings.defaultStorageQuotaMb;
+}
+
 function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -88,6 +139,7 @@ export function toPublicUser(user: StoredUser): PublicUser {
     role: user.role,
     status: user.status || "approved",
     avatar: user.avatar || "",
+    storageQuotaMb: typeof user.storageQuotaMb === "number" ? user.storageQuotaMb : undefined,
     createdAt: user.createdAt,
   };
 }
@@ -399,6 +451,31 @@ export async function adminCreateUser(
     return updated;
   }
   return user;
+}
+
+export async function adminSetUserQuota(userId: string, quotaMb: number | null) {
+  const users = await loadUsers();
+  const idx = users.findIndex((u) => u.id === userId);
+  if (idx < 0) throw new Error("账号不存在");
+  const target = users[idx];
+  if (isOwnerUser(target)) {
+    throw new Error("主管理员账号默认不限制存储空间");
+  }
+  let nextQuota: number | undefined;
+  if (quotaMb === null || quotaMb === undefined) {
+    nextQuota = undefined; // reset to system default
+  } else {
+    const val = Math.round(Number(quotaMb));
+    if (!Number.isFinite(val) || val < 0 || val > 102400) {
+      throw new Error("配额需在 0–102400 MB 之间（0 表示不限制）");
+    }
+    nextQuota = val;
+  }
+  const updated: StoredUser = { ...target, storageQuotaMb: nextQuota };
+  const nextUsers = users.map((u, i) => (i === idx ? updated : u));
+  usersCache = nextUsers;
+  await atomicWriteJson(usersFile(), nextUsers);
+  return updated;
 }
 
 export async function adminSetUserStatus(userId: string, status: UserStatus) {

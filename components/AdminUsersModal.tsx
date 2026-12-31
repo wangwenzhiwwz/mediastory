@@ -25,6 +25,8 @@ type AdminUserStats = {
   trashCount: number;
   brandCount: number;
   storageBytes: number;
+  workspaceBytes?: number;
+  mediaBytes?: number;
   updatedAt: string;
 };
 
@@ -37,6 +39,9 @@ type AdminUserRecord = {
   role: "admin" | "member";
   status: UserStatus;
   avatar?: string;
+  storageQuotaMb?: number;
+  effectiveQuotaMb: number;
+  usesCustomQuota?: boolean;
   createdAt: string;
   isOwner: boolean;
   activeSessions: number;
@@ -124,6 +129,12 @@ export default function AdminUsersModal({
     pending: 0,
   });
   const [quota, setQuota] = useState<RegistrationQuota | null>(null);
+  const [defaultQuotaMb, setDefaultQuotaMb] = useState<number>(500);
+  const [editingDefaultQuota, setEditingDefaultQuota] = useState(false);
+  const [defaultQuotaInput, setDefaultQuotaInput] = useState("500");
+  const [quotaTargetId, setQuotaTargetId] = useState<string | null>(null);
+  const [quotaInput, setQuotaInput] = useState("500");
+  const [savingQuota, setSavingQuota] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"all" | UserStatus>("all");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -181,12 +192,17 @@ export default function AdminUsersModal({
         users?: AdminUserRecord[];
         totals?: AdminTotals;
         registration?: RegistrationQuota;
+        defaultQuotaMb?: number;
         error?: string;
       };
       if (!res.ok) throw new Error(data.error || "加载用户列表失败");
       setUsers(Array.isArray(data.users) ? data.users : []);
       if (data.totals) setTotals(data.totals);
       if (data.registration) setQuota(data.registration);
+      if (typeof data.defaultQuotaMb === "number") {
+        setDefaultQuotaMb(data.defaultQuotaMb);
+        setDefaultQuotaInput(String(data.defaultQuotaMb));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "加载用户列表失败");
     } finally {
@@ -230,6 +246,40 @@ export default function AdminUsersModal({
       );
     });
   }, [users, search, statusFilter]);
+
+  const handleSaveDefaultQuota = async (nextMb: number) => {
+    setSavingQuota(true);
+    setError("");
+    try {
+      await postAction({ action: "set-default-quota", defaultQuotaMb: nextMb });
+      setDefaultQuotaMb(nextMb);
+      setDefaultQuotaInput(String(nextMb));
+      setEditingDefaultQuota(false);
+      onNotify(nextMb === 0 ? "已将新用户默认空间配额设为不限制" : `已将新用户默认空间配额设为 ${nextMb} MB`);
+      await fetchUsers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "保存默认配额失败");
+    } finally {
+      setSavingQuota(false);
+    }
+  };
+
+  const handleSaveUserQuota = async (u: AdminUserRecord, nextMb: number | null) => {
+    setSavingQuota(true);
+    setError("");
+    try {
+      await postAction({ action: "set-quota", userId: u.id, quotaMb: nextMb });
+      setQuotaTargetId(null);
+      if (nextMb === null) onNotify(`已将「${u.displayName}」配额恢复为默认（${defaultQuotaMb || "不限"} MB）`);
+      else if (nextMb === 0) onNotify(`已将「${u.displayName}」空间配额设为不限制`);
+      else onNotify(`已将「${u.displayName}」空间配额设为 ${nextMb} MB`);
+      await fetchUsers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "保存用户配额失败");
+    } finally {
+      setSavingQuota(false);
+    }
+  };
 
   const handleSetStatus = async (u: AdminUserRecord, status: UserStatus) => {
     setBusyKey(`status-${u.id}`);
@@ -571,6 +621,45 @@ export default function AdminUsersModal({
               </div>
             </div>
 
+            <div className="admin-u-default-quota-bar">
+              <div className="admin-u-dq-info">
+                <span>非主管理员默认空间配额：</span>
+                <b>{defaultQuotaMb === 0 ? "不限制" : `${defaultQuotaMb} MB`}</b>
+              </div>
+              {!editingDefaultQuota ? (
+                <button
+                  type="button"
+                  className="admin-u-chip-btn"
+                  onClick={() => {
+                    setDefaultQuotaInput(String(defaultQuotaMb));
+                    setEditingDefaultQuota(true);
+                  }}
+                >
+                  调整默认配额
+                </button>
+              ) : (
+                <form
+                  className="admin-u-dq-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleSaveDefaultQuota(Number(defaultQuotaInput));
+                  }}
+                >
+                  <input
+                    type="number"
+                    min={0}
+                    max={102400}
+                    value={defaultQuotaInput}
+                    onChange={(e) => setDefaultQuotaInput(e.target.value)}
+                    aria-label="默认空间配额（MB）"
+                  />
+                  <span className="admin-u-dq-unit">MB</span>
+                  <button type="button" className="acct-v2-cancel-btn" onClick={() => setEditingDefaultQuota(false)}>取消</button>
+                  <button type="submit" className="admin-u-primary-btn is-sm" disabled={savingQuota}>保存</button>
+                </form>
+              )}
+            </div>
+
             <div className="admin-u-filter-tabs" role="tablist">
               {(
                 [
@@ -716,10 +805,34 @@ export default function AdminUsersModal({
                             <i>·</i>
                             <span><b>{u.stats.shotCount}</b> 镜头</span>
                             <i>·</i>
-                            <span><b>{formatBytes(u.stats.storageBytes)}</b></span>
-                            <i>·</i>
                             <span>更新：{formatDateTime(u.stats.updatedAt)}</span>
                           </div>
+                          {(() => {
+                            const usedBytes = u.stats.storageBytes || 0;
+                            const isUnlimited = u.isOwner || u.effectiveQuotaMb === 0;
+                            const maxBytes = isUnlimited ? 0 : u.effectiveQuotaMb * 1024 * 1024;
+                            const pct = maxBytes > 0 ? Math.min(100, (usedBytes / maxBytes) * 100) : 0;
+                            const level = pct >= 95 ? "is-danger" : pct >= 80 ? "is-warn" : "";
+                            return (
+                              <div className="admin-u-storage-wrap">
+                                <div className="admin-u-storage-meta">
+                                  <span>
+                                    空间：<b>{formatBytes(usedBytes)}</b>
+                                    {isUnlimited ? " / 无限制" : ` / ${u.effectiveQuotaMb} MB`}
+                                  </span>
+                                  {u.usesCustomQuota && !u.isOwner && (
+                                    <em className="admin-u-custom-q-tag">自定义配额</em>
+                                  )}
+                                  {!isUnlimited && <span className={`admin-u-pct ${level}`}>{pct.toFixed(pct < 1 && pct > 0 ? 1 : 0)}%</span>}
+                                </div>
+                                {!isUnlimited && (
+                                  <div className="admin-u-storage-track">
+                                    <i className={level} style={{ width: `${Math.max(usedBytes > 0 ? 2 : 0, pct)}%` }} />
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
                       </div>
 
@@ -767,12 +880,26 @@ export default function AdminUsersModal({
                           className="admin-u-chip-btn"
                           onClick={() => {
                             setResetTargetId((prev) => (prev === u.id ? null : u.id));
+                            setQuotaTargetId(null);
                             setResetPwd("");
                           }}
                         >
                           <Lock size={13} />
                           <span>改密</span>
                         </button>
+                        {!u.isOwner && (
+                          <button
+                            type="button"
+                            className="admin-u-chip-btn"
+                            onClick={() => {
+                              setQuotaTargetId((prev) => (prev === u.id ? null : u.id));
+                              setResetTargetId(null);
+                              setQuotaInput(String(u.effectiveQuotaMb));
+                            }}
+                          >
+                            配额
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="admin-u-chip-btn"
@@ -862,6 +989,65 @@ export default function AdminUsersModal({
                           >
                             {resetting ? "重置中…" : "确认重置"}
                           </button>
+                        </form>
+                      )}
+
+                      {quotaTargetId === u.id && !u.isOwner && (
+                        <form
+                          className="admin-u-quota-form"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void handleSaveUserQuota(u, Number(quotaInput));
+                          }}
+                        >
+                          <div className="admin-u-quota-presets">
+                            {[
+                              { label: "200M", val: 200 },
+                              { label: "500M", val: 500 },
+                              { label: "1G", val: 1024 },
+                              { label: "2G", val: 2048 },
+                              { label: "不限", val: 0 },
+                            ].map((p) => (
+                              <button
+                                key={p.label}
+                                type="button"
+                                className={Number(quotaInput) === p.val ? "active" : ""}
+                                onClick={() => setQuotaInput(String(p.val))}
+                              >
+                                {p.label}
+                              </button>
+                            ))}
+                            {u.usesCustomQuota && (
+                              <button
+                                type="button"
+                                onClick={() => void handleSaveUserQuota(u, null)}
+                              >
+                                恢复默认
+                              </button>
+                            )}
+                          </div>
+                          <div className="admin-u-quota-row">
+                            <input
+                              type="number"
+                              min={0}
+                              max={102400}
+                              value={quotaInput}
+                              onChange={(e) => setQuotaInput(e.target.value)}
+                              aria-label="用户空间配额（MB）"
+                              autoFocus
+                            />
+                            <span className="admin-u-dq-unit">MB（0=不限）</span>
+                            <button
+                              type="button"
+                              className="acct-v2-cancel-btn"
+                              onClick={() => setQuotaTargetId(null)}
+                            >
+                              取消
+                            </button>
+                            <button type="submit" className="admin-u-primary-btn is-sm" disabled={savingQuota}>
+                              {savingQuota ? "保存中…" : "保存"}
+                            </button>
+                          </div>
                         </form>
                       )}
                     </div>

@@ -20539,3 +20539,199 @@ button.save-indicator.is-error:hover {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+
+/* ============================================================================
+   Per-User Storage Quota Bars & Admin Controls
+   ============================================================================ */
+.admin-u-default-quota-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 11px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+}
+.admin-u-dq-info {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.admin-u-dq-info b {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+.admin-u-dq-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.admin-u-dq-form input,
+.admin-u-quota-row input {
+  width: 96px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  outline: none;
+}
+.admin-u-dq-form input:focus,
+.admin-u-quota-row input:focus {
+  border-color: #ffbe18;
+  box-shadow: 0 0 0 2px rgba(255, 190, 24, 0.2);
+}
+.admin-u-dq-unit {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.admin-u-primary-btn.is-sm {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+.admin-u-storage-wrap {
+  margin-top: 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 360px;
+}
+.admin-u-storage-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.admin-u-storage-meta b {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.admin-u-custom-q-tag {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 190, 24, 0.16);
+  color: #92400e;
+}
+.admin-u-pct {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.admin-u-pct.is-warn,
+.acct-v2-storage-head b.is-warn {
+  color: #d97706;
+}
+.admin-u-pct.is-danger,
+.acct-v2-storage-head b.is-danger {
+  color: #dc2626;
+}
+.admin-u-storage-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  overflow: hidden;
+}
+.admin-u-storage-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #22c55e;
+  transition: width 0.25s ease;
+}
+.admin-u-storage-track i.is-warn {
+  background: #f59e0b;
+}
+.admin-u-storage-track i.is-danger {
+  background: #ef4444;
+}
+
+.admin-u-quota-form {
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.admin-u-quota-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.admin-u-quota-presets button {
+  height: 25px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.admin-u-quota-presets button.active {
+  background: rgba(255, 190, 24, 0.2);
+  border-color: #f59e0b;
+  color: #92400e;
+}
+.admin-u-quota-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.acct-v2-storage-box {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.acct-v2-storage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.acct-v2-storage-head b {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+@media (prefers-color-scheme: dark) {
+  .admin-u-custom-q-tag,
+  .admin-u-quota-presets button.active {
+    color: #fcd34d;
+  }
+  .admin-u-pct.is-warn,
+  .acct-v2-storage-head b.is-warn {
+    color: #fbbf24;
+  }
+  .admin-u-pct.is-danger,
+  .acct-v2-storage-head b.is-danger {
+    color: #f87171;
+  }
+  .acct-v2-storage-box {
+    background: #131318;
+    border-color: #24242c;
+  }
+}

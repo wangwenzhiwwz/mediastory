@@ -3,8 +3,10 @@ import {
   createSession,
   deleteSessionByToken,
   findUserByUsername,
+  getEffectiveQuotaMbForUser,
   getRegistrationQuota,
   getRequestUser,
+  getWorkspaceFileForUser,
   isHttpsRequest,
   registerUser,
   SESSION_COOKIE_NAME,
@@ -13,7 +15,8 @@ import {
   updateUserProfile,
   verifyPassword,
 } from "@/lib/auth";
-import { persistDataUrlToMedia } from "@/lib/media";
+import { getMediaDir, persistDataUrlToMedia } from "@/lib/media";
+import { readWorkspaceStats } from "@/lib/workspace-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,8 +43,23 @@ export async function GET(request: NextRequest) {
       { headers: { "Cache-Control": "private, no-store" } },
     );
   }
+  const [quotaMb, wsStats] = await Promise.all([
+    getEffectiveQuotaMbForUser(user),
+    readWorkspaceStats(getWorkspaceFileForUser(user), getMediaDir(), user.avatar),
+  ]);
   return NextResponse.json(
-    { authenticated: true, user, registration },
+    {
+      authenticated: true,
+      user,
+      registration,
+      storage: {
+        usedBytes: wsStats.storageBytes,
+        workspaceBytes: wsStats.workspaceBytes,
+        mediaBytes: wsStats.mediaBytes,
+        quotaMb,
+        isUnlimited: quotaMb === 0,
+      },
+    },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }

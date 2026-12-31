@@ -3179,6 +3179,11 @@ function ScreeningPlayerModal({
 export default function Home() {
   const [workspace, setWorkspace] = useState<Workspace>(emptyWorkspace);
   const [currentUser, setCurrentUser] = useState<PublicUser | null>(null);
+  const [userStorage, setUserStorage] = useState<{
+    usedBytes: number;
+    quotaMb: number;
+    isUnlimited: boolean;
+  } | null>(null);
   const currentUserRef = useRef<PublicUser | null>(null);
   currentUserRef.current = currentUser;
   const [accessKey, setAccessKey] = useState("");
@@ -3838,10 +3843,15 @@ export default function Home() {
         const headers: Record<string, string> = {};
         if (legacyKey) headers["x-access-key"] = legacyKey;
         const authRes = await fetch("/api/auth", { headers, credentials: "same-origin" });
-        const authData = await authRes.json().catch(() => ({})) as { authenticated?: boolean; user?: PublicUser | null };
+        const authData = await authRes.json().catch(() => ({})) as {
+          authenticated?: boolean;
+          user?: PublicUser | null;
+          storage?: { usedBytes: number; quotaMb: number; isUnlimited: boolean };
+        };
         if (authRes.ok && authData.authenticated && authData.user) {
           currentUserRef.current = authData.user;
           setCurrentUser(authData.user);
+          if (authData.storage) setUserStorage(authData.storage);
           if (typeof window !== "undefined") {
             localStorage.setItem("mediastory-has-session", "1");
           }
@@ -4334,7 +4344,16 @@ export default function Home() {
         }
         return;
       }
-      if (!res.ok) throw new Error(res.status === 413 ? "内容体积过大" : "保存失败");
+      if (!res.ok) {
+        if (res.status === 413) {
+          const errBody = await res.json().catch(() => ({})) as { error?: string; code?: string };
+          if (errBody.code === "QUOTA_EXCEEDED") {
+            throw new Error(errBody.error || "存储空间已超出配额上限");
+          }
+          throw new Error("内容体积过大");
+        }
+        throw new Error("保存失败");
+      }
       const result = await res.json().catch(() => null) as {
         updatedAt?: string;
         version?: string;
@@ -4375,7 +4394,14 @@ export default function Home() {
     } catch (err) {
       setSaveState("保存失败");
       if (!keepalive) {
-        setToast(err instanceof Error && err.message === "内容体积过大" ? "图片体积过大导致保存失败，请精简图片" : "同步保存失败，请检查网络后重试");
+        const msg = err instanceof Error ? err.message : "";
+        setToast(
+          msg.includes("存储空间超出上限") || msg.includes("配额")
+            ? msg
+            : msg === "内容体积过大"
+              ? "图片体积过大导致保存失败，请精简图片"
+              : "同步保存失败，请检查网络后重试",
+        );
       }
     } finally {
       isSavingRef.current = false;
@@ -4671,6 +4697,22 @@ export default function Home() {
     resetHistory();
     setScreen("projects");
   }
+
+  useEffect(() => {
+    if (!showAccountModal) return;
+    let active = true;
+    const headers: Record<string, string> = {};
+    if (accessKeyRef.current) headers["x-access-key"] = accessKeyRef.current;
+    void fetch("/api/auth", { headers, credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { storage?: { usedBytes: number; quotaMb: number; isUnlimited: boolean } } | null) => {
+        if (active && d?.storage) setUserStorage(d.storage);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [showAccountModal]);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -6960,6 +7002,28 @@ export default function Home() {
                   <div className="acct-v2-sec-head">
                     <h4>数据备份与维护</h4>
                   </div>
+                  {userStorage && (() => {
+                    const usedMb = (userStorage.usedBytes / (1024 * 1024)).toFixed(userStorage.usedBytes < 1024 * 1024 ? 2 : 1);
+                    const pct = userStorage.isUnlimited || userStorage.quotaMb <= 0
+                      ? 0
+                      : Math.min(100, (userStorage.usedBytes / (userStorage.quotaMb * 1024 * 1024)) * 100);
+                    const level = pct >= 95 ? "is-danger" : pct >= 80 ? "is-warn" : "";
+                    return (
+                      <div className="acct-v2-storage-box">
+                        <div className="acct-v2-storage-head">
+                          <span>存储空间使用</span>
+                          <b className={level}>
+                            {usedMb} MB{userStorage.isUnlimited ? " · 无限制" : ` / ${userStorage.quotaMb} MB`}
+                          </b>
+                        </div>
+                        {!userStorage.isUnlimited && (
+                          <div className="admin-u-storage-track">
+                            <i className={level} style={{ width: `${Math.max(userStorage.usedBytes > 0 ? 2 : 0, pct)}%` }} />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                   <div className={`acct-v2-backup-grid ${isAdmin ? "" : "is-two-col"}`}>
                     <button type="button" className="acct-v2-action-btn" onClick={exportWorkspaceBackup}>
                       <DownloadSimple size={15} weight="regular" />

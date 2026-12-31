@@ -4,21 +4,25 @@ import {
   adminCreateUser,
   adminDeleteUser,
   adminResetUserPassword,
+  adminSetUserQuota,
   adminSetUserStatus,
   adminUpdateUser,
   findUserById,
   getActiveSessionCounts,
+  getEffectiveQuotaMbForUser,
   getRegistrationQuota,
   getRequestUser,
+  getSystemSettings,
   getWorkspaceFileForUser,
   isOwnerUser,
   loadUsers,
   revokeAllSessionsForUser,
   toPublicUser,
+  updateDefaultStorageQuotaMb,
   type AuthRole,
   type UserStatus,
 } from "@/lib/auth";
-import { externalizeWorkspaceMedia } from "@/lib/media";
+import { externalizeWorkspaceMedia, getMediaDir } from "@/lib/media";
 import {
   atomicWriteWorkspaceFile,
   invalidateWorkspaceCache,
@@ -81,7 +85,7 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    const stats = await readWorkspaceStats(dataFile);
+    const stats = await readWorkspaceStats(dataFile, getMediaDir(), pub.avatar);
     let projects: Array<{
       id: string;
       name: string;
@@ -131,19 +135,26 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const [users, sessionCounts, registration] = await Promise.all([
+  const [users, sessionCounts, registration, settings] = await Promise.all([
     loadUsers(),
     getActiveSessionCounts(),
     getRegistrationQuota(),
+    getSystemSettings(),
   ]);
+  const mediaDir = getMediaDir();
   const enriched = await Promise.all(
     users.map(async (u) => {
       const pub = toPublicUser(u);
-      const stats = await readWorkspaceStats(getWorkspaceFileForUser(pub));
+      const [stats, effectiveQuotaMb] = await Promise.all([
+        readWorkspaceStats(getWorkspaceFileForUser(pub), mediaDir, pub.avatar),
+        getEffectiveQuotaMbForUser(pub),
+      ]);
       return {
         ...pub,
         isOwner: isOwnerUser(pub),
         activeSessions: sessionCounts.get(u.id) || 0,
+        effectiveQuotaMb,
+        usesCustomQuota: typeof u.storageQuotaMb === "number",
         stats,
       };
     }),
@@ -172,7 +183,7 @@ export async function GET(request: NextRequest) {
   );
 
   return NextResponse.json(
-    { users: enriched, totals, registration },
+    { users: enriched, totals, registration, defaultQuotaMb: settings.defaultStorageQuotaMb },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }
@@ -191,6 +202,8 @@ export async function POST(request: NextRequest) {
       displayName?: string;
       role?: AuthRole;
       status?: UserStatus;
+      quotaMb?: number | null;
+      defaultQuotaMb?: number;
       deleteData?: boolean;
       projectId?: string;
       workspace?: unknown;
@@ -220,6 +233,21 @@ export async function POST(request: NextRequest) {
         role: body.role === "admin" || body.role === "member" ? body.role : undefined,
       });
       return NextResponse.json({ ok: true, user: toPublicUser(updated) });
+    }
+
+    if (action === "set-quota") {
+      const targetId = String(body.userId || "");
+      const updated = await adminSetUserQuota(
+        targetId,
+        body.quotaMb === null || body.quotaMb === undefined ? null : Number(body.quotaMb),
+      );
+      const effectiveQuotaMb = await getEffectiveQuotaMbForUser(toPublicUser(updated));
+      return NextResponse.json({ ok: true, user: toPublicUser(updated), effectiveQuotaMb });
+    }
+
+    if (action === "set-default-quota") {
+      const updated = await updateDefaultStorageQuotaMb(Number(body.defaultQuotaMb));
+      return NextResponse.json({ ok: true, defaultQuotaMb: updated.defaultStorageQuotaMb });
     }
 
     if (action === "set-status") {

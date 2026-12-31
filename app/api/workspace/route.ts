@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { access, mkdir, readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { getRequestUser, getWorkspaceFileForUser, type PublicUser } from "@/lib/auth";
+import { getEffectiveQuotaMbForUser, getRequestUser, getWorkspaceFileForUser, type PublicUser } from "@/lib/auth";
 import { externalizeWorkspaceMedia, getDataDir, getMediaDir } from "@/lib/media";
 import {
   atomicWriteWorkspaceFile,
+  estimateIncomingWorkspaceBytes,
   getWorkspaceCache,
   makeVersionTag,
   normalizeWorkspacePayload as normalizeWorkspace,
@@ -191,6 +192,28 @@ export async function PUT(request: NextRequest) {
         NextResponse.json(
           { error: "Workspace conflict", conflict: true, serverVersion: currentVersion, serverUpdatedAt },
           { status: 409, headers: { "X-Workspace-Version": currentVersion } },
+        ),
+      );
+    }
+  }
+
+  const quotaMb = await getEffectiveQuotaMbForUser(user);
+  if (quotaMb > 0) {
+    const maxBytes = quotaMb * 1024 * 1024;
+    const estimatedBytes = await estimateIncomingWorkspaceBytes(payload, getMediaDir(), user.avatar);
+    if (estimatedBytes > maxBytes) {
+      const usedMb = (estimatedBytes / (1024 * 1024)).toFixed(1);
+      return attachMediaCookieIfNeeded(
+        request,
+        NextResponse.json(
+          {
+            error: `存储空间超出上限（当前约 ${usedMb} MB / 配额 ${quotaMb} MB），请精简图片或项目，或联系管理员扩容`,
+            code: "QUOTA_EXCEEDED",
+            usedBytes: estimatedBytes,
+            quotaBytes: maxBytes,
+            quotaMb,
+          },
+          { status: 413 },
         ),
       );
     }
