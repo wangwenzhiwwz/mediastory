@@ -516,7 +516,17 @@ function MediaStoryLogo({ className = "", size = 38 }: { className?: string; siz
   );
 }
 
-function UserWAvatar({ size = 36, className = "" }: { size?: number; className?: string }) {
+type PublicUser = {
+  id: string;
+  username: string;
+  displayName: string;
+  role: "admin" | "member";
+  createdAt: string;
+};
+
+function UserWAvatar({ size = 36, className = "", user }: { size?: number; className?: string; user?: PublicUser | null }) {
+  const isOwner = !user || user.username.toLowerCase() === "wangwenzhi";
+  const initial = (user?.displayName || user?.username || "W").trim().slice(0, 1).toUpperCase();
   return (
     <div
       className={`user-w-avatar ${className}`}
@@ -525,18 +535,25 @@ function UserWAvatar({ size = 36, className = "" }: { size?: number; className?:
         height: `${size}px`,
         borderRadius: "50%",
         overflow: "hidden",
-        backgroundColor: "#000000",
+        backgroundColor: isOwner ? "#000000" : "#18181b",
+        color: "#ffbe18",
         display: "grid",
         placeItems: "center",
         flexShrink: 0,
+        fontSize: `${Math.max(12, Math.round(size * 0.44))}px`,
+        fontWeight: 700,
         boxShadow: "0 2px 8px rgba(0,0,0,0.12)",
       }}
     >
-      <img
-        src="/avatars/user-w.jpg"
-        alt="User Avatar"
-        style={{ width: "100%", height: "100%", objectFit: "cover" }}
-      />
+      {isOwner ? (
+        <img
+          src="/avatars/user-w.jpg"
+          alt={user?.displayName || "WANGWENZHI"}
+          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+        />
+      ) : (
+        <span>{initial}</span>
+      )}
     </div>
   );
 }
@@ -2960,10 +2977,25 @@ function ScreeningPlayerModal({
 
 export default function Home() {
   const [workspace, setWorkspace] = useState<Workspace>(emptyWorkspace);
+  const [currentUser, setCurrentUser] = useState<PublicUser | null>(null);
+  const currentUserRef = useRef<PublicUser | null>(null);
+  currentUserRef.current = currentUser;
   const [accessKey, setAccessKey] = useState("");
-  const [keyInput, setKeyInput] = useState("");
   const [loading, setLoading] = useState(true);
-  const [loginError, setLoginError] = useState("");
+  const [authModal, setAuthModal] = useState<null | "login" | "register">(null);
+  const [authUsername, setAuthUsername] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authConfirmPassword, setAuthConfirmPassword] = useState("");
+  const [authDisplayName, setAuthDisplayName] = useState("");
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [pwdCurrent, setPwdCurrent] = useState("");
+  const [pwdNew, setPwdNew] = useState("");
+  const [pwdConfirm, setPwdConfirm] = useState("");
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [pwdError, setPwdError] = useState("");
+  const [pwdSuccess, setPwdSuccess] = useState("");
+  const [showPwdForm, setShowPwdForm] = useState(false);
   const [saveState, setSaveState] = useState("已保存");
   const saveStateRef = useRef(saveState);
   saveStateRef.current = saveState;
@@ -3024,7 +3056,6 @@ export default function Home() {
   const [brandLogo, setBrandLogo] = useState("ulefone");
   const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
-  const [revealAccessKey, setRevealAccessKey] = useState(false);
   const [showCoverModal, setShowCoverModal] = useState(false);
   const [showScreeningModal, setShowScreeningModal] = useState(false);
   const [planModalDraft, setPlanModalDraft] = useState<{ mode: "create" | "edit"; originalScene?: string; plan: ShootPlan } | null>(null);
@@ -3321,9 +3352,12 @@ export default function Home() {
     if (isCleaningMedia) return;
     setIsCleaningMedia(true);
     try {
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      if (accessKeyRef.current) headers["x-access-key"] = accessKeyRef.current;
       const res = await fetch("/api/workspace", {
         method: "POST",
-        headers: { "content-type": "application/json", "x-access-key": accessKeyRef.current },
+        headers,
+        credentials: "same-origin",
         body: JSON.stringify({ action: "cleanup-media" }),
       });
       if (!res.ok) throw new Error("清理失败");
@@ -3550,21 +3584,45 @@ export default function Home() {
   }
 
   useEffect(() => {
-    let stored = "";
+    let legacyKey = "";
     if (typeof window !== "undefined") {
-      stored = localStorage.getItem("mediastory-key") || sessionStorage.getItem("mediastory-key") || "";
-      if (!stored && document.cookie) {
+      legacyKey = localStorage.getItem("mediastory-key") || sessionStorage.getItem("mediastory-key") || "";
+      if (!legacyKey && document.cookie) {
         const match = document.cookie.match(/(?:^|;\s*)mediastory-key=([^;]+)/);
         if (match) {
-          stored = decodeURIComponent(match[1]);
+          legacyKey = decodeURIComponent(match[1]);
         }
       }
     }
-    if (!stored) {
-      queueMicrotask(() => setLoading(false));
-      return;
-    }
-    void loadWorkspace(stored);
+    void (async () => {
+      try {
+        const headers: Record<string, string> = {};
+        if (legacyKey) headers["x-access-key"] = legacyKey;
+        const authRes = await fetch("/api/auth", { headers, credentials: "same-origin" });
+        const authData = await authRes.json().catch(() => ({})) as { authenticated?: boolean; user?: PublicUser | null };
+        if (authRes.ok && authData.authenticated && authData.user) {
+          currentUserRef.current = authData.user;
+          setCurrentUser(authData.user);
+          if (typeof window !== "undefined") {
+            localStorage.setItem("mediastory-has-session", "1");
+          }
+          await loadWorkspace(authData.user, legacyKey);
+          return;
+        }
+      } catch {
+        // Fall through to landing page if auth check fails
+      }
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("mediastory-has-session");
+        localStorage.removeItem("mediastory-key");
+        localStorage.removeItem("mediastory-ws-version");
+        sessionStorage.removeItem("mediastory-key");
+        document.cookie = "mediastory-key=; path=/; max-age=0";
+      }
+      setCurrentUser(null);
+      setAccessKey("");
+      setLoading(false);
+    })();
   }, []);
 
   useEffect(() => {
@@ -3667,7 +3725,7 @@ export default function Home() {
         setActiveColMenu(null); setShowAddColPopover(false); setTopMoreMenu(false); setStoryboardSettingsMenu(false); setEditingCol(null);
         setShowPlanAddToMenu(false); setOpenPlanMenuScene(null); setShowPlanDisplayMenu(false);
         setShowSortMenu(false); setGroupModal(null); setNewProjectDraft(null); setMoveProjectModal(null);
-        setShowAccountMenu(false); setShowAccountModal(false);
+        setShowAccountMenu(false); setShowAccountModal(false); setAuthModal(null);
         setShowCoverModal(false); setShowScreeningModal(false); setShowTrashModal(false);
         setShowTemplatesLibraryModal(false); setShowSaveTemplateModal(false); setShowNewTemplateModal(false);
         setEditingTemplate(null); setTemplateMenuId(null); setShowColumnModal(false); setShowColPopover(false);
@@ -3679,7 +3737,7 @@ export default function Home() {
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
-        if (accessKeyRef.current) {
+        if (currentUserRef.current || accessKeyRef.current) {
           if (persistTimerRef.current) {
             flushPersist(false);
             setToast("正在保存更改…");
@@ -3780,10 +3838,8 @@ export default function Home() {
   const lastSyncAtRef = useRef(0);
   const syncInFlightRef = useRef(false);
 
-  async function loadWorkspace(key: string) {
-    if (typeof window !== "undefined") {
-      document.cookie = `mediastory-key=${encodeURIComponent(key)}; path=/; max-age=31536000; SameSite=Lax`;
-    }
+  async function loadWorkspace(user: PublicUser, legacyKey = "") {
+    const cacheKey = user.id;
 
     const applyWorkspaceData = (data: Workspace, preserveCurrentView: boolean) => {
       let targetProjectId = "";
@@ -3798,8 +3854,8 @@ export default function Home() {
         const loadedWs = { ...data, activeProjectId: active?.id || data.activeProjectId };
         latestWorkspaceRef.current = loadedWs;
         setWorkspace(loadedWs);
-        setAccessKey(key);
-        setLoginError("");
+        setAccessKey(legacyKey);
+        setAuthError("");
         return;
       }
 
@@ -3849,18 +3905,16 @@ export default function Home() {
         }
       }
 
-      setAccessKey(key);
+      setAccessKey(legacyKey);
       if (typeof window !== "undefined") {
-        localStorage.setItem("mediastory-key", key);
-        sessionStorage.setItem("mediastory-key", key);
-        document.cookie = `mediastory-key=${encodeURIComponent(key)}; path=/; max-age=31536000; SameSite=Lax`;
+        localStorage.setItem("mediastory-has-session", "1");
       }
-      setLoginError("");
+      setAuthError("");
     };
 
-    const cachedPromise = idbGetWorkspace(key);
+    const cachedPromise = idbGetWorkspace(cacheKey);
     let bootPromise: Promise<BootFetchResult> | null = null;
-    if (typeof window !== "undefined" && window.__MS_BOOT_FETCH__ && window.__MS_BOOT_KEY__ === key) {
+    if (typeof window !== "undefined" && window.__MS_BOOT_FETCH__) {
       bootPromise = window.__MS_BOOT_FETCH__;
       window.__MS_BOOT_FETCH__ = undefined;
     }
@@ -3881,11 +3935,12 @@ export default function Home() {
       if (bootPromise) {
         netRes = await bootPromise;
       } else {
-        const headers: Record<string, string> = { "x-access-key": key };
+        const headers: Record<string, string> = {};
+        if (legacyKey) headers["x-access-key"] = legacyKey;
         if (hydratedFromCache && workspaceVersionRef.current) {
           headers["x-workspace-version"] = workspaceVersionRef.current;
         }
-        const res = await fetch("/api/workspace", { headers });
+        const res = await fetch("/api/workspace", { headers, credentials: "same-origin" });
         if (!res.ok) {
           netRes = { ok: false, status: res.status, version: "" };
         } else {
@@ -3899,14 +3954,15 @@ export default function Home() {
         throw new Error("无法读取项目数据");
       }
       if (!netRes.ok) {
-        throw new Error(netRes.status === 401 ? "访问口令不正确" : "无法读取项目数据");
+        throw new Error(netRes.status === 401 ? "登录状态已失效，请重新登录" : "无法读取项目数据");
       }
 
-      // If boot prefetch sent a stale localStorage version while IndexedDB missed, fetch full workspace cleanly.
       if (netRes.data?.unchanged && !hydratedFromCache) {
         if (typeof window !== "undefined") localStorage.removeItem("mediastory-ws-version");
-        const fullRes = await fetch("/api/workspace", { headers: { "x-access-key": key } });
-        if (!fullRes.ok) throw new Error(fullRes.status === 401 ? "访问口令不正确" : "无法读取项目数据");
+        const headers: Record<string, string> = {};
+        if (legacyKey) headers["x-access-key"] = legacyKey;
+        const fullRes = await fetch("/api/workspace", { headers, credentials: "same-origin" });
+        if (!fullRes.ok) throw new Error(fullRes.status === 401 ? "登录状态已失效，请重新登录" : "无法读取项目数据");
         const version = fullRes.headers.get("x-workspace-version") || fullRes.headers.get("etag") || "";
         const data = await fullRes.json() as Workspace & { unchanged?: boolean; version?: string };
         netRes = { ok: true, status: fullRes.status, version, data };
@@ -3929,24 +3985,30 @@ export default function Home() {
         if (typeof window !== "undefined" && ver) {
           localStorage.setItem("mediastory-ws-version", ver);
         }
-        void idbSetWorkspace(key, ver, netRes.data);
+        void idbSetWorkspace(cacheKey, ver, netRes.data);
         if (!hydratedFromCache || (!hasLocalEditsSinceBootRef.current && !persistTimerRef.current && !isSavingRef.current)) {
           applyWorkspaceData(netRes.data, hydratedFromCache);
         }
       }
     } catch (error) {
-      const msg = error instanceof Error ? error.message : "登录失败";
-      if (!hydratedFromCache || msg === "访问口令不正确") {
-        setLoginError(msg);
-        if (typeof window !== "undefined") {
-          localStorage.removeItem("mediastory-key");
-          localStorage.removeItem("mediastory-ws-version");
-          sessionStorage.removeItem("mediastory-key");
-          document.cookie = "mediastory-key=; path=/; max-age=0";
-        }
-        if (msg === "访问口令不正确") {
-          void idbDeleteWorkspace(key);
+      const msg = error instanceof Error ? error.message : "加载失败";
+      const isAuthFail = msg.includes("登录状态已失效");
+      if (!hydratedFromCache || isAuthFail) {
+        if (isAuthFail) {
+          if (typeof window !== "undefined") {
+            localStorage.removeItem("mediastory-has-session");
+            localStorage.removeItem("mediastory-key");
+            localStorage.removeItem("mediastory-ws-version");
+            sessionStorage.removeItem("mediastory-key");
+            document.cookie = "mediastory-key=; path=/; max-age=0";
+          }
+          void idbDeleteWorkspace(cacheKey);
+          setCurrentUser(null);
           setAccessKey("");
+          setAuthError(msg);
+          setAuthModal("login");
+        } else {
+          setToast(msg);
         }
       }
     } finally {
@@ -3963,8 +4025,10 @@ export default function Home() {
   accessKeyRef.current = accessKey;
 
   async function saveWorkspaceNow(targetWs: Workspace, keepalive = false, force = false) {
+    const user = currentUserRef.current;
     const key = accessKeyRef.current;
-    if (!key) return;
+    if (!user && !key) return;
+    const cacheKey = user?.id || key;
     if (isSavingRef.current && !keepalive) {
       // Queue latest edits strictly sequentially so we never fire overlapping PUTs or self-conflict (409)
       pendingSaveRef.current = { ws: targetWs, force: force || Boolean(pendingSaveRef.current?.force) };
@@ -3974,8 +4038,8 @@ export default function Home() {
     try {
       const headers: Record<string, string> = {
         "content-type": "application/json",
-        "x-access-key": key,
       };
+      if (key) headers["x-access-key"] = key;
       if (force) {
         headers["x-force-save"] = "1";
       } else if (workspaceVersionRef.current) {
@@ -3984,6 +4048,7 @@ export default function Home() {
       const res = await fetch("/api/workspace", {
         method: "PUT",
         headers,
+        credentials: "same-origin",
         body: JSON.stringify(targetWs),
         keepalive,
       });
@@ -4002,7 +4067,9 @@ export default function Home() {
             onCancel: () => {
               void (async () => {
                 try {
-                  const freshRes = await fetch("/api/workspace", { headers: { "x-access-key": key } });
+                  const freshHeaders: Record<string, string> = {};
+                  if (key) freshHeaders["x-access-key"] = key;
+                  const freshRes = await fetch("/api/workspace", { headers: freshHeaders, credentials: "same-origin" });
                   if (!freshRes.ok) throw new Error("拉取失败");
                   const fresh = await freshRes.json() as Workspace;
                   const ver = freshRes.headers.get("X-Workspace-Version") || conflictData.serverVersion || "";
@@ -4014,7 +4081,7 @@ export default function Home() {
                   setWorkspace(fresh);
                   resetHistory();
                   setSaveState("已保存");
-                  void idbSetWorkspace(key, workspaceVersionRef.current, fresh);
+                  void idbSetWorkspace(cacheKey, workspaceVersionRef.current, fresh);
                   setToast("已拉取服务器最新版本");
                 } catch {
                   setToast("拉取最新版本失败，请稍后重试");
@@ -4065,7 +4132,7 @@ export default function Home() {
         }
       }
       lastSyncAtRef.current = Date.now();
-      void idbSetWorkspace(key, workspaceVersionRef.current, wsForCache);
+      void idbSetWorkspace(cacheKey, workspaceVersionRef.current, wsForCache);
       setSaveState("已保存");
     } catch (err) {
       setSaveState("保存失败");
@@ -4106,17 +4173,20 @@ export default function Home() {
     const handlePageHide = () => flushPersist(true);
     const pollRemoteIfNeeded = () => {
       if (document.visibilityState === "hidden") return;
+      const user = currentUserRef.current;
       const key = accessKeyRef.current;
-      if (!key || persistTimerRef.current || isSavingRef.current || syncInFlightRef.current || saveStateRef.current === "版本冲突") return;
+      const cacheKey = user?.id || key;
+      if ((!user && !key) || persistTimerRef.current || isSavingRef.current || syncInFlightRef.current || saveStateRef.current === "版本冲突") return;
       const now = Date.now();
       if (now - lastSyncAtRef.current < 3000) return;
       lastSyncAtRef.current = now;
       syncInFlightRef.current = true;
       void (async () => {
         try {
-          const headers: Record<string, string> = { "x-access-key": key };
+          const headers: Record<string, string> = {};
+          if (key) headers["x-access-key"] = key;
           if (workspaceVersionRef.current) headers["x-workspace-version"] = workspaceVersionRef.current;
-          const res = await fetch("/api/workspace", { headers });
+          const res = await fetch("/api/workspace", { headers, credentials: "same-origin" });
           if (!res.ok) return;
           const ver = res.headers.get("x-workspace-version") || res.headers.get("etag") || "";
           const remote = await res.json() as Workspace & { unchanged?: boolean; version?: string };
@@ -4139,7 +4209,7 @@ export default function Home() {
             const nextWs = { ...remote, activeProjectId: mergedActive };
             latestWorkspaceRef.current = nextWs;
             setWorkspace(nextWs);
-            void idbSetWorkspace(key, workspaceVersionRef.current, remote);
+            void idbSetWorkspace(cacheKey, workspaceVersionRef.current, remote);
           }
         } catch {}
         finally {
@@ -4217,13 +4287,145 @@ export default function Home() {
     setToast(`已隐藏“${col?.label || "此"}”列（可在列设置中恢复）`);
   }
 
-    function handleLogout() {
-    const prevKey = accessKeyRef.current;
+  function openAuthModal(mode: "login" | "register") {
+    setAuthError("");
+    setAuthPassword("");
+    setAuthConfirmPassword("");
+    setAuthModal(mode);
+  }
+
+  async function handleAuthSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!authModal || authSubmitting) return;
+    const username = authUsername.trim();
+    if (!username) {
+      setAuthError("请输入用户名");
+      return;
+    }
+    if (!authPassword) {
+      setAuthError("请输入密码");
+      return;
+    }
+    if (authModal === "register") {
+      if (authPassword.length < 6) {
+        setAuthError("密码长度至少为 6 位");
+        return;
+      }
+      if (authPassword !== authConfirmPassword) {
+        setAuthError("两次输入的密码不一致");
+        return;
+      }
+    }
+    setAuthSubmitting(true);
+    setAuthError("");
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          action: authModal,
+          username,
+          password: authPassword,
+          displayName: authModal === "register" ? authDisplayName.trim() : undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({})) as { ok?: boolean; user?: PublicUser; error?: string };
+      if (!res.ok || !data.user) {
+        setAuthError(data.error || (authModal === "register" ? "注册失败，请稍后重试" : "登录失败，请检查用户名和密码"));
+        return;
+      }
+      if (typeof window !== "undefined") {
+        localStorage.setItem("mediastory-has-session", "1");
+        localStorage.removeItem("mediastory-key");
+        localStorage.removeItem("mediastory-ws-version");
+        sessionStorage.removeItem("mediastory-key");
+        document.cookie = "mediastory-key=; path=/; max-age=0";
+      }
+      workspaceVersionRef.current = "";
+      hasLocalEditsSinceBootRef.current = false;
+      currentUserRef.current = data.user;
+      setCurrentUser(data.user);
+      setAccessKey("");
+      setAuthModal(null);
+      setAuthPassword("");
+      setAuthConfirmPassword("");
+      setAuthDisplayName("");
+      setScreen("projects");
+      await loadWorkspace(data.user, "");
+    } catch {
+      setAuthError("网络错误，请稍后重试");
+    } finally {
+      setAuthSubmitting(false);
+    }
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (pwdSaving) return;
+    setPwdError("");
+    setPwdSuccess("");
+    if (!pwdCurrent || !pwdNew) {
+      setPwdError("请填写当前密码和新密码");
+      return;
+    }
+    if (pwdNew.length < 6) {
+      setPwdError("新密码长度至少为 6 位");
+      return;
+    }
+    if (pwdNew !== pwdConfirm) {
+      setPwdError("两次输入的新密码不一致");
+      return;
+    }
+    setPwdSaving(true);
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          action: "change-password",
+          currentPassword: pwdCurrent,
+          newPassword: pwdNew,
+        }),
+      });
+      const data = await res.json().catch(() => ({})) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        setPwdError(data.error || "修改失败");
+        return;
+      }
+      setPwdCurrent("");
+      setPwdNew("");
+      setPwdConfirm("");
+      setPwdSuccess("密码已更新");
+      setToast("密码已成功修改");
+    } catch {
+      setPwdError("网络错误，请稍后重试");
+    } finally {
+      setPwdSaving(false);
+    }
+  }
+
+  function handleLogout() {
+    const prevCacheKey = currentUserRef.current?.id || accessKeyRef.current;
     setShowAccountMenu(false);
     setShowAccountModal(false);
+    setShowPwdForm(false);
+    setPwdCurrent("");
+    setPwdNew("");
+    setPwdConfirm("");
+    setPwdError("");
+    setPwdSuccess("");
     workspaceVersionRef.current = "";
     hasLocalEditsSinceBootRef.current = false;
+    void fetch("/api/auth", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ action: "logout" }),
+    }).catch(() => {});
     if (typeof window !== "undefined") {
+      localStorage.removeItem("mediastory-has-session");
       localStorage.removeItem("mediastory-key");
       localStorage.removeItem("mediastory-ws-version");
       sessionStorage.removeItem("mediastory-key");
@@ -4234,9 +4436,13 @@ export default function Home() {
       window.history.replaceState(null, "", window.location.pathname);
       window.__MS_BOOT_FETCH__ = undefined;
     }
-    void idbDeleteWorkspace(prevKey);
+    if (prevCacheKey) void idbDeleteWorkspace(prevCacheKey);
+    currentUserRef.current = null;
+    setCurrentUser(null);
     setAccessKey("");
-    setKeyInput("");
+    latestWorkspaceRef.current = emptyWorkspace;
+    setWorkspace(emptyWorkspace);
+    resetHistory();
     setScreen("projects");
   }
 
@@ -5094,7 +5300,8 @@ export default function Home() {
       }>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
         xhr.open("POST", "/api/import", true);
-        xhr.setRequestHeader("x-access-key", accessKey);
+        xhr.withCredentials = true;
+        if (accessKey) xhr.setRequestHeader("x-access-key", accessKey);
         xhr.upload.onprogress = (evt) => {
           if (evt.lengthComputable && evt.total > 0) {
             const pct = Math.min(99, Math.max(5, Math.round((evt.loaded / evt.total) * 100)));
@@ -5925,9 +6132,12 @@ export default function Home() {
     }, 220);
 
     try {
+      const exportHeaders: Record<string, string> = { "content-type": "application/json" };
+      if (accessKey) exportHeaders["x-access-key"] = accessKey;
       const res = await fetch("/api/export", {
         method: "POST",
-        headers: { "content-type": "application/json", "x-access-key": accessKey },
+        headers: exportHeaders,
+        credentials: "same-origin",
         body: JSON.stringify({
           format,
           exportType,
@@ -6005,6 +6215,9 @@ export default function Home() {
         const totalShotsAll = workspace.projects.reduce((sum, p) => sum + p.shots.length, 0);
         const totalFolders = projectGroups.length;
         const savedBrandCount = (workspace.brandLibrary || []).length;
+        const isAdmin = currentUser?.role === "admin";
+        const displayName = currentUser?.displayName || currentUser?.username || "成员";
+        const usernameLabel = currentUser?.username || "";
         return (
           <div className="modal-backdrop" onClick={() => setShowAccountModal(false)}>
             <div className="account-modal-dialog acct-dialog-v2" role="dialog" aria-label="账号设置" onClick={(e) => e.stopPropagation()}>
@@ -6014,12 +6227,15 @@ export default function Home() {
               </header>
               <div className="acct-v2-body">
                 <section className="acct-v2-profile">
-                  <UserWAvatar size={52} />
+                  <UserWAvatar size={52} user={currentUser} />
                   <div className="acct-v2-profile-meta">
                     <div className="acct-v2-name-row">
-                      <h3>WANGWENZHI</h3>
-                      <span className="acct-v2-role">团队管理员</span>
+                      <h3>{displayName}</h3>
+                      <span className="acct-v2-role">{isAdmin ? "管理员" : "团队成员"}</span>
                     </div>
+                    {usernameLabel && usernameLabel.toLowerCase() !== displayName.toLowerCase() && (
+                      <p className="acct-v2-username">@{usernameLabel}</p>
+                    )}
                     <p className="acct-v2-stats">
                       <span><b>{workspace.projects.length}</b> 项目</span>
                       <i>·</i>
@@ -6034,37 +6250,58 @@ export default function Home() {
 
                 <section className="acct-v2-section">
                   <div className="acct-v2-sec-head">
-                    <h4>团队口令</h4>
-                    <span className="acct-v2-verified"><Check size={12} weight="bold" /> 已验证</span>
+                    <h4>账号与安全</h4>
+                    <button
+                      type="button"
+                      className="acct-v2-link-btn"
+                      onClick={() => {
+                        setShowPwdForm((v) => !v);
+                        setPwdError("");
+                        setPwdSuccess("");
+                      }}
+                    >
+                      {showPwdForm ? "收起" : "修改密码"}
+                    </button>
                   </div>
-                  <div className="acct-v2-key-row">
-                    <code>{revealAccessKey ? (accessKey || "未设置") : "•".repeat(Math.max(8, (accessKey || "").length))}</code>
-                    <div className="acct-v2-key-actions">
-                      <button
-                        type="button"
-                        className="acct-v2-icon-btn"
-                        title={revealAccessKey ? "隐藏口令" : "显示口令"}
-                        aria-label={revealAccessKey ? "隐藏口令" : "显示口令"}
-                        onClick={() => setRevealAccessKey((v) => !v)}
-                      >
-                        {revealAccessKey ? <EyeSlash size={15} /> : <Eye size={15} />}
-                      </button>
-                      <button
-                        type="button"
-                        className="acct-v2-icon-btn"
-                        title="复制口令"
-                        aria-label="复制口令"
-                        onClick={() => {
-                          if (!accessKey) return;
-                          void navigator.clipboard?.writeText(accessKey).then(() => {
-                            setToast("已复制团队口令");
-                          }).catch(() => setToast("复制失败"));
-                        }}
-                      >
-                        <Copy size={15} />
-                      </button>
+                  {!showPwdForm ? (
+                    <div className="acct-v2-key-row">
+                      <span className="acct-v2-sec-desc">登录账号：<b>{usernameLabel || displayName}</b></span>
+                      <span className="acct-v2-verified"><Check size={12} weight="bold" /> 已登录</span>
                     </div>
-                  </div>
+                  ) : (
+                    <form className="acct-v2-pwd-form" onSubmit={(e) => void handleChangePassword(e)}>
+                      <input
+                        type="password"
+                        value={pwdCurrent}
+                        onChange={(e) => setPwdCurrent(e.target.value)}
+                        placeholder="当前密码"
+                        autoComplete="current-password"
+                      />
+                      <div className="acct-v2-pwd-row">
+                        <input
+                          type="password"
+                          value={pwdNew}
+                          onChange={(e) => setPwdNew(e.target.value)}
+                          placeholder="新密码（至少 6 位）"
+                          autoComplete="new-password"
+                        />
+                        <input
+                          type="password"
+                          value={pwdConfirm}
+                          onChange={(e) => setPwdConfirm(e.target.value)}
+                          placeholder="确认新密码"
+                          autoComplete="new-password"
+                        />
+                      </div>
+                      {pwdError && <p className="acct-v2-pwd-msg is-error">{pwdError}</p>}
+                      {pwdSuccess && <p className="acct-v2-pwd-msg is-success">{pwdSuccess}</p>}
+                      <div className="acct-v2-pwd-actions">
+                        <button type="submit" className="acct-v2-save-pwd-btn" disabled={pwdSaving}>
+                          {pwdSaving ? "保存中…" : "更新密码"}
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </section>
 
                 <section className="acct-v2-section">
@@ -6117,7 +6354,7 @@ export default function Home() {
                   <div className="acct-v2-sec-head">
                     <h4>数据备份与维护</h4>
                   </div>
-                  <div className="acct-v2-backup-grid">
+                  <div className={`acct-v2-backup-grid ${isAdmin ? "" : "is-two-col"}`}>
                     <button type="button" className="acct-v2-action-btn" onClick={exportWorkspaceBackup}>
                       <DownloadSimple size={15} weight="regular" />
                       <span>导出备份</span>
@@ -6126,12 +6363,18 @@ export default function Home() {
                       <UploadSimple size={15} weight="regular" />
                       <span>恢复备份</span>
                     </button>
-                    <button type="button" className="acct-v2-action-btn" disabled={isCleaningMedia} onClick={() => void handleCleanupUnusedMedia()}>
-                      <Trash size={15} weight="regular" />
-                      <span>{isCleaningMedia ? "清理中…" : "清理缓存"}</span>
-                    </button>
+                    {isAdmin && (
+                      <button type="button" className="acct-v2-action-btn" disabled={isCleaningMedia} onClick={() => void handleCleanupUnusedMedia()}>
+                        <Trash size={15} weight="regular" />
+                        <span>{isCleaningMedia ? "清理中…" : "清理缓存"}</span>
+                      </button>
+                    )}
                   </div>
-                  <p className="acct-v2-hint">导出/恢复全部项目与分镜 JSON，或清理已删除镜头的残留缓存图片</p>
+                  <p className="acct-v2-hint">
+                    {isAdmin
+                      ? "导出/恢复全部项目与分镜 JSON，或清理已删除镜头的残留缓存图片"
+                      : "导出或恢复你个人空间内的全部项目与分镜 JSON 备份"}
+                  </p>
                   <input
                     ref={restoreBackupInputRef}
                     type="file"
@@ -6766,39 +7009,350 @@ export default function Home() {
     </main>
   );
 
-  if (!accessKey) return (
-    <main className="login-page">
-      <section className="login-card">
-        <div className="flash-logo"><MediaStoryLogo size={54} /></div>
-        <p className="brand-kicker">MEDIASTORY</p><h1>让创意落到每一个镜头</h1>
-        <p className="muted">短视频与广告团队的前期制作工作台</p>
-        <form onSubmit={(e) => { e.preventDefault(); void loadWorkspace(keyInput.trim() || "wangwenzhi"); }}>
-          <label>
-            团队访问口令
-            <span className="login-key-field">
-              <input
-                type={showLoginKey ? "text" : "password"}
-                value={keyInput}
-                onChange={(e) => setKeyInput(e.target.value)}
-                placeholder="请输入团队口令（默认：wangwenzhi）"
-                autoFocus
-              />
+  if (!currentUser) return (
+    <div className="landing-page">
+      <header className="landing-nav">
+        <div className="landing-nav-inner">
+          <a href="#top" className="landing-brand">
+            <span className="landing-brand-icon"><MediaStoryLogo size={30} dotColor="#18181B" /></span>
+            <span className="landing-brand-name">MediaStory</span>
+          </a>
+          <nav className="landing-nav-links" aria-label="页面导航">
+            <a href="#features">功能特色</a>
+            <a href="#workflow">工作流程</a>
+            <a href="#exports">导出与协作</a>
+          </nav>
+          <div className="landing-nav-actions">
+            <button type="button" className="landing-btn-ghost" onClick={() => openAuthModal("login")}>登录</button>
+            <button type="button" className="landing-btn-primary" onClick={() => openAuthModal("register")}>免费注册</button>
+          </div>
+        </div>
+      </header>
+
+      <main id="top" className="landing-main">
+        <section className="landing-hero">
+          <div className="landing-hero-copy">
+            <span className="landing-kicker">短视频与商业广告分镜工作台</span>
+            <h1 className="landing-title">
+              让每一个创意，<br />精准落到镜头
+            </h1>
+            <p className="landing-subtitle">
+              从表格分镜、故事板放映、拍摄计划到通告单与 PDF / Excel 一键导出。专为内容团队与广告导演打造的极速前期制作工具。
+            </p>
+            <div className="landing-hero-ctas">
+              <button type="button" className="landing-btn-primary landing-btn-lg" onClick={() => openAuthModal("register")}>
+                免费开始使用
+              </button>
+              <button type="button" className="landing-btn-outline landing-btn-lg" onClick={() => openAuthModal("login")}>
+                登录已有账号
+              </button>
+            </div>
+            <div className="landing-trust-row">
+              <span><Check size={14} weight="bold" /> 独立云端工作空间</span>
+              <span><Check size={14} weight="bold" /> 多端实时同步防冲突</span>
+              <span><Check size={14} weight="bold" /> 专业 PDF / Excel 导出</span>
+            </div>
+          </div>
+
+          <div className="landing-preview-wrap" aria-hidden="true">
+            <div className="landing-preview-card">
+              <div className="landing-preview-topbar">
+                <div className="landing-preview-dots">
+                  <span /><span /><span />
+                </div>
+                <div className="landing-preview-flow">
+                  <span className="is-active">分镜制作</span>
+                  <span>故事板</span>
+                  <span>拍摄计划</span>
+                  <span>拍摄通告</span>
+                </div>
+                <div className="landing-preview-status">
+                  <i /> 已同步
+                </div>
+              </div>
+              <div className="landing-preview-body">
+                <div className="landing-shot-head">
+                  <span>#</span>
+                  <span>画面</span>
+                  <span>景别</span>
+                  <span>运镜</span>
+                  <span>时长</span>
+                  <span>画面描述</span>
+                </div>
+                <div className="landing-shot-row">
+                  <span className="landing-shot-no">01</span>
+                  <span className="landing-shot-thumb is-warm" />
+                  <span className="landing-pill">全景</span>
+                  <span className="landing-pill-muted">前推</span>
+                  <span className="landing-shot-dur">3s</span>
+                  <span className="landing-shot-text">晨光穿过窗帘，主角入场举起产品</span>
+                </div>
+                <div className="landing-shot-row is-selected">
+                  <span className="landing-shot-no">02</span>
+                  <span className="landing-shot-thumb is-dark" />
+                  <span className="landing-pill">特写</span>
+                  <span className="landing-pill-muted">固定</span>
+                  <span className="landing-shot-dur">2s</span>
+                  <span className="landing-shot-text">金属光泽反光掠过品牌标识</span>
+                </div>
+                <div className="landing-shot-row">
+                  <span className="landing-shot-no">03</span>
+                  <span className="landing-shot-thumb is-teal" />
+                  <span className="landing-pill">中景</span>
+                  <span className="landing-pill-muted">跟随</span>
+                  <span className="landing-shot-dur">4s</span>
+                  <span className="landing-shot-text">穿梭城市街头，自然光跟拍运动感</span>
+                </div>
+                <div className="landing-shot-row">
+                  <span className="landing-shot-no">04</span>
+                  <span className="landing-shot-thumb is-amber" />
+                  <span className="landing-pill">近景</span>
+                  <span className="landing-pill-muted">环绕</span>
+                  <span className="landing-shot-dur">3s</span>
+                  <span className="landing-shot-text">产品定格落版，叠加核心卖点字幕</span>
+                </div>
+              </div>
+              <div className="landing-preview-footer">
+                <span>镜头总数 <b>14</b></span>
+                <span>预计总时长 <b>28s</b></span>
+                <span className="landing-export-badge"><Export size={12} weight="bold" /> 支持横竖版 PDF</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="features" className="landing-section">
+          <div className="landing-section-head">
+            <span className="landing-section-tag">核心能力</span>
+            <h2>一站式串联视频前期制作</h2>
+            <p>告别散乱的表格、图片文件夹和临时微信群消息</p>
+          </div>
+          <div className="landing-features-grid">
+            <article className="landing-feature-card">
+              <div className="landing-feature-icon"><Rows size={22} weight="duotone" /></div>
+              <h3>表格级分镜编辑</h3>
+              <p>键盘快速切换单元格、拖拽排序、多图轮播与自定义列模板，像 Excel 一样顺手高效。</p>
+            </article>
+            <article className="landing-feature-card">
+              <div className="landing-feature-icon"><SquaresFour size={22} weight="duotone" /></div>
+              <h3>故事板与放映模式</h3>
+              <p>自动聚合分镜画面为可视化故事板，支持全屏放映与现场对稿，团队创意沟通零偏差。</p>
+            </article>
+            <article className="landing-feature-card">
+              <div className="landing-feature-icon"><FilmSlate size={22} weight="duotone" /></div>
+              <h3>拍摄计划与通告单</h3>
+              <p>一键按场景分组生成拍摄日程，联动拍摄时间、场地与人员通告，开拍前井井有条。</p>
+            </article>
+            <article className="landing-feature-card">
+              <div className="landing-feature-icon"><Export size={22} weight="duotone" /></div>
+              <h3>品牌封面与高清导出</h3>
+              <p>内置多套脚本封面与品牌 LOGO 库，一键输出横竖版 PDF 与 Excel，排版与预览高度一致。</p>
+            </article>
+          </div>
+        </section>
+
+        <section id="workflow" className="landing-section">
+          <div className="landing-section-head">
+            <span className="landing-section-tag">清晰流程</span>
+            <h2>四步走完从创意到开拍</h2>
+          </div>
+          <div className="landing-workflow-grid">
+            <div className="landing-workflow-step">
+              <span className="landing-step-num">01</span>
+              <h3>分镜制作</h3>
+              <p>导入 Excel 或快速新建镜头，填写景别、运镜、时长与参考图。</p>
+            </div>
+            <div className="landing-workflow-step">
+              <span className="landing-step-num">02</span>
+              <h3>故事板审片</h3>
+              <p>切换故事板视图浏览整体节奏，支持全屏放映与客户确认。</p>
+            </div>
+            <div className="landing-workflow-step">
+              <span className="landing-step-num">03</span>
+              <h3>拍摄计划</h3>
+              <p>按场地与日夜场景拖拽编排拍摄顺序，自动汇总每场时长。</p>
+            </div>
+            <div className="landing-workflow-step">
+              <span className="landing-step-num">04</span>
+              <h3>拍摄通告</h3>
+              <p>完善演职人员集合时间与备注，一键导出打印级通告单。</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="exports" className="landing-section">
+          <div className="landing-highlight-card">
+            <div className="landing-highlight-copy">
+              <span className="landing-section-tag">导出与数据安全</span>
+              <h2>所见即所得的交付品质</h2>
+              <p>支持商业、排版、经典与杂志多种脚本封面模板，自由配置品牌 LOGO、主题色与字号；同时内置多端并发冲突提示与 JSON 一键备份。</p>
+              <div className="landing-format-chips">
+                <span>PDF 横版分镜</span>
+                <span>PDF 竖版分镜</span>
+                <span>Excel 带图导出</span>
+                <span>品牌常用库</span>
+                <span>JSON 一键备份</span>
+                <span>纯黑夜间模式</span>
+              </div>
+            </div>
+            <div className="landing-cover-stack" aria-hidden="true">
+              <div className="landing-mini-cover is-editorial">
+                <span className="mc-kicker">STORYBOARD</span>
+                <strong>商业广告提案</strong>
+                <span className="mc-bar" />
+              </div>
+              <div className="landing-mini-cover is-commercial">
+                <span className="mc-kicker">SHOOTING PLAN</span>
+                <strong>户外新品拍摄</strong>
+                <span className="mc-bar" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="landing-cta">
+          <h2>准备好开始下一个项目了吗？</h2>
+          <p>注册即可获得专属独立工作空间，内置示例项目开箱即用。</p>
+          <div className="landing-cta-actions">
+            <button type="button" className="landing-btn-primary landing-btn-lg" onClick={() => openAuthModal("register")}>
+              立即免费注册
+            </button>
+            <button type="button" className="landing-btn-outline landing-btn-lg" onClick={() => openAuthModal("login")}>
+              登录工作台
+            </button>
+          </div>
+        </section>
+      </main>
+
+      <footer className="landing-footer">
+        <div className="landing-footer-inner">
+          <div className="landing-footer-brand">
+            <MediaStoryLogo size={24} dotColor="#18181B" />
+            <span>MediaStory · 短视频与商业广告分镜工作台</span>
+          </div>
+          <div className="landing-footer-links">
+            <button type="button" onClick={() => openAuthModal("login")}>登录</button>
+            <button type="button" onClick={() => openAuthModal("register")}>免费注册</button>
+            <span>© 2026 MediaStory</span>
+          </div>
+        </div>
+      </footer>
+
+      {authModal && (
+        <div className="modal-backdrop auth-modal-backdrop" onClick={() => !authSubmitting && setAuthModal(null)}>
+          <div className="auth-modal-card" role="dialog" aria-label={authModal === "login" ? "登录 MediaStory" : "注册 MediaStory 账号"} onClick={(e) => e.stopPropagation()}>
+            <div className="auth-modal-head">
+              <div className="auth-modal-brand">
+                <MediaStoryLogo size={34} dotColor="#18181B" />
+                <span>MediaStory</span>
+              </div>
+              <button type="button" className="close-btn" onClick={() => !authSubmitting && setAuthModal(null)} aria-label="关闭">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="auth-mode-tabs" role="tablist">
               <button
                 type="button"
-                className="login-key-toggle"
-                onClick={() => setShowLoginKey((v) => !v)}
-                aria-label={showLoginKey ? "隐藏口令" : "显示口令"}
-                title={showLoginKey ? "隐藏口令" : "显示口令"}
+                role="tab"
+                aria-selected={authModal === "login"}
+                className={authModal === "login" ? "active" : ""}
+                onClick={() => openAuthModal("login")}
               >
-                {showLoginKey ? <EyeSlash size={18} /> : <Eye size={18} />}
+                登录
               </button>
-            </span>
-          </label>
-          {loginError && <p className="error">{loginError}</p>}
-          <button className="yellow-btn wide" type="submit">进入工作台</button>
-        </form>
-      </section>
-    </main>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={authModal === "register"}
+                className={authModal === "register" ? "active" : ""}
+                onClick={() => openAuthModal("register")}
+              >
+                注册新账号
+              </button>
+            </div>
+
+            <form className="auth-form" onSubmit={(e) => void handleAuthSubmit(e)}>
+              <label className="auth-field">
+                <span>用户名</span>
+                <input
+                  type="text"
+                  value={authUsername}
+                  onChange={(e) => setAuthUsername(e.target.value)}
+                  placeholder={authModal === "login" ? "请输入用户名" : "2-24 位字母、数字或中文"}
+                  autoComplete="username"
+                  autoFocus
+                />
+              </label>
+
+              {authModal === "register" && (
+                <label className="auth-field">
+                  <span>显示名称（选填）</span>
+                  <input
+                    type="text"
+                    value={authDisplayName}
+                    onChange={(e) => setAuthDisplayName(e.target.value)}
+                    placeholder="用于工作台与头像展示"
+                    autoComplete="name"
+                  />
+                </label>
+              )}
+
+              <label className="auth-field">
+                <span>密码</span>
+                <span className="login-key-field">
+                  <input
+                    type={showLoginKey ? "text" : "password"}
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                    placeholder={authModal === "login" ? "请输入密码" : "至少 6 位字符"}
+                    autoComplete={authModal === "login" ? "current-password" : "new-password"}
+                  />
+                  <button
+                    type="button"
+                    className="login-key-toggle"
+                    onClick={() => setShowLoginKey((v) => !v)}
+                    aria-label={showLoginKey ? "隐藏密码" : "显示密码"}
+                    title={showLoginKey ? "隐藏密码" : "显示密码"}
+                  >
+                    {showLoginKey ? <EyeSlash size={18} /> : <Eye size={18} />}
+                  </button>
+                </span>
+              </label>
+
+              {authModal === "register" && (
+                <label className="auth-field">
+                  <span>确认密码</span>
+                  <input
+                    type={showLoginKey ? "text" : "password"}
+                    value={authConfirmPassword}
+                    onChange={(e) => setAuthConfirmPassword(e.target.value)}
+                    placeholder="请再次输入密码"
+                    autoComplete="new-password"
+                  />
+                </label>
+              )}
+
+              {authError && <p className="auth-error">{authError}</p>}
+
+              <button className="yellow-btn wide auth-submit-btn" type="submit" disabled={authSubmitting}>
+                {authSubmitting
+                  ? (authModal === "login" ? "正在登录…" : "正在创建账号…")
+                  : (authModal === "login" ? "登录工作台" : "免费注册并进入")}
+              </button>
+            </form>
+
+            <p className="auth-switch-tip">
+              {authModal === "login" ? (
+                <>还没有账号？<button type="button" onClick={() => openAuthModal("register")}>立即注册</button></>
+              ) : (
+                <>已有账号？<button type="button" onClick={() => openAuthModal("login")}>直接登录</button></>
+              )}
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
   );
 
   const goHomeRoot = () => {
@@ -6845,16 +7399,16 @@ export default function Home() {
             }}
             title="我的账号"
           >
-            <UserWAvatar size={36} />
+            <UserWAvatar size={36} user={currentUser} />
             <span>我的账号</span>
           </button>
           {showAccountMenu && (
             <div className="account-popover" onClick={(e) => e.stopPropagation()}>
               <div className="account-popover-header">
-                <UserWAvatar size={42} />
+                <UserWAvatar size={42} user={currentUser} />
                 <div className="account-popover-info">
-                  <div className="account-popover-name">WANGWENZHI</div>
-                  <div className="account-popover-role">团队管理员</div>
+                  <div className="account-popover-name">{currentUser.displayName || currentUser.username}</div>
+                  <div className="account-popover-role">{currentUser.role === "admin" ? "管理员" : "团队成员"}</div>
                 </div>
               </div>
               <div className="account-popover-divider" />
@@ -8485,10 +9039,10 @@ export default function Home() {
               setShowAddColPopover(false);
               setShowAccountModal(true);
             }}
-            title="WANGWENZHI - 账号设置"
+            title={`${currentUser.displayName || currentUser.username} - 账号设置`}
             aria-label="账号设置"
           >
-            <UserWAvatar size={30} />
+            <UserWAvatar size={30} user={currentUser} />
           </button>
         </div>
       </header>

@@ -5,6 +5,7 @@ import fs from "node:fs";
 import PDFDocument from "pdfkit";
 import ExcelJS from "exceljs";
 import sharp from "sharp";
+import { getRequestUser } from "@/lib/auth";
 import { readMediaFileBuffer } from "@/lib/media";
 
 export const runtime = "nodejs";
@@ -102,12 +103,8 @@ function drawCenteredPill(
   doc.text(text, x, textY, { width: w, align: "center", lineBreak: false });
 }
 
-function authorized(request: NextRequest) {
-  const expected = process.env.ACCESS_KEY || "wangwenzhi";
-  const given = request.headers.get("x-access-key") || "";
-  const a = Buffer.from(expected);
-  const b = Buffer.from(given);
-  return a.length === b.length && timingSafeEqual(a, b);
+async function authorized(request: NextRequest) {
+  return Boolean(await getRequestUser(request));
 }
 
 function safeName(value: string) {
@@ -1927,7 +1924,7 @@ async function makeVisualExcel(project: ExportProject, exportType: string, optio
 }
 
 export async function POST(request: NextRequest) {
-  if (!authorized(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await authorized(request))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
     const body = await request.json() as {
       format?: "pdf" | "xlsx";

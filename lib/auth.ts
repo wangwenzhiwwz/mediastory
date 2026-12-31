@@ -1,0 +1,292 @@
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { access, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
+import type { NextRequest } from "next/server";
+
+export type AuthRole = "admin" | "member";
+
+export type StoredUser = {
+  id: string;
+  username: string;
+  displayName: string;
+  role: AuthRole;
+  salt: string;
+  passwordHash: string;
+  createdAt: string;
+};
+
+export type PublicUser = {
+  id: string;
+  username: string;
+  displayName: string;
+  role: AuthRole;
+  createdAt: string;
+};
+
+type StoredSession = {
+  tokenHash: string;
+  userId: string;
+  createdAt: string;
+  expiresAt: number;
+};
+
+export const SESSION_COOKIE_NAME = "ms_session";
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+// Pre-computed salted scrypt digest for the default admin account "wangwenzhi"
+// (no plaintext password is ever committed to source control).
+const SEED_ADMIN_USERNAME = "wangwenzhi";
+const SEED_ADMIN_ID = "user-wangwenzhi";
+const SEED_ADMIN_SALT = "183d6d895300fcafa75e8062543d14af";
+const SEED_ADMIN_HASH =
+  "7213d5bccf9ed05e1b7c08e07054ce6f1ad90a3571ac6df2e2d0f737bf094f6d5ecd9af1f2729d39ca7be74a83b004d88842d862afc95a0294bb02108649aa94";
+
+function dataDir() {
+  return process.env.DATA_DIR || path.join(process.cwd(), "data");
+}
+
+function usersFile() {
+  return path.join(dataDir(), "users.json");
+}
+
+function sessionsFile() {
+  return path.join(dataDir(), "sessions.json");
+}
+
+function hashToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export function hashPassword(password: string, salt = randomBytes(16).toString("hex")) {
+  const hash = scryptSync(password, salt, 64).toString("hex");
+  return { salt, passwordHash: hash };
+}
+
+export function verifyPassword(password: string, salt: string, storedHash: string) {
+  if (!password || !salt || !storedHash) return false;
+  try {
+    const derived = scryptSync(password, salt, 64);
+    const expected = Buffer.from(storedHash, "hex");
+    return derived.length === expected.length && timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+export function toPublicUser(user: StoredUser): PublicUser {
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.displayName,
+    role: user.role,
+    createdAt: user.createdAt,
+  };
+}
+
+let usersCache: StoredUser[] | null = null;
+let sessionsCache: StoredSession[] | null = null;
+let authWriteChain: Promise<void> = Promise.resolve();
+
+async function atomicWriteJson(filePath: string, data: unknown) {
+  const op = authWriteChain.then(async () => {
+    await mkdir(path.dirname(filePath), { recursive: true });
+    const tmp = `${filePath}.tmp-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+    await writeFile(tmp, JSON.stringify(data, null, 2), "utf8");
+    await rename(tmp, filePath);
+  });
+  authWriteChain = op.catch(() => {});
+  return op;
+}
+
+export async function loadUsers(): Promise<StoredUser[]> {
+  if (usersCache) return usersCache;
+  await mkdir(dataDir(), { recursive: true });
+  let users: StoredUser[] = [];
+  try {
+    await access(usersFile());
+    const parsed = JSON.parse(await readFile(usersFile(), "utf8"));
+    if (Array.isArray(parsed)) users = parsed;
+  } catch {
+    users = [];
+  }
+
+  // Ensure default admin account "wangwenzhi" always exists with the seeded hash
+  const existingAdmin = users.find((u) => u.username.toLowerCase() === SEED_ADMIN_USERNAME);
+  if (!existingAdmin) {
+    users.unshift({
+      id: SEED_ADMIN_ID,
+      username: SEED_ADMIN_USERNAME,
+      displayName: "WANGWENZHI",
+      role: "admin",
+      salt: SEED_ADMIN_SALT,
+      passwordHash: SEED_ADMIN_HASH,
+      createdAt: new Date().toISOString(),
+    });
+    await atomicWriteJson(usersFile(), users);
+  }
+  usersCache = users;
+  return users;
+}
+
+async function loadSessions(): Promise<StoredSession[]> {
+  if (sessionsCache) return sessionsCache;
+  await mkdir(dataDir(), { recursive: true });
+  let sessions: StoredSession[] = [];
+  try {
+    await access(sessionsFile());
+    const parsed = JSON.parse(await readFile(sessionsFile(), "utf8"));
+    if (Array.isArray(parsed)) sessions = parsed;
+  } catch {
+    sessions = [];
+  }
+  const now = Date.now();
+  const active = sessions.filter((s) => s && s.tokenHash && s.userId && s.expiresAt > now);
+  if (active.length !== sessions.length) {
+    await atomicWriteJson(sessionsFile(), active);
+  }
+  sessionsCache = active;
+  return active;
+}
+
+export async function findUserByUsername(username: string): Promise<StoredUser | undefined> {
+  const norm = username.trim().toLowerCase();
+  if (!norm) return undefined;
+  const users = await loadUsers();
+  return users.find((u) => u.username.toLowerCase() === norm);
+}
+
+export async function findUserById(id: string): Promise<StoredUser | undefined> {
+  const users = await loadUsers();
+  return users.find((u) => u.id === id);
+}
+
+export async function registerUser(usernameRaw: string, password: string, displayNameRaw?: string) {
+  const username = usernameRaw.trim();
+  if (!/^[a-zA-Z0-9_\u4e00-\u9fa5-]{2,24}$/.test(username)) {
+    throw new Error("用户名需为 2-24 位字母、数字、中文、下划线或短横线");
+  }
+  if (!password || password.length < 6) {
+    throw new Error("密码长度至少为 6 位");
+  }
+  if (password.length > 128) {
+    throw new Error("密码长度不能超过 128 位");
+  }
+  const users = await loadUsers();
+  if (users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+    throw new Error("该用户名已被注册，请更换或直接登录");
+  }
+  const { salt, passwordHash } = hashPassword(password);
+  const newUser: StoredUser = {
+    id: `user-${randomBytes(8).toString("hex")}`,
+    username,
+    displayName: (displayNameRaw || username).trim().slice(0, 32) || username,
+    role: "member",
+    salt,
+    passwordHash,
+    createdAt: new Date().toISOString(),
+  };
+  const nextUsers = [...users, newUser];
+  usersCache = nextUsers;
+  await atomicWriteJson(usersFile(), nextUsers);
+  return newUser;
+}
+
+export async function updateUserPassword(userId: string, currentPassword: string, newPassword: string) {
+  if (!newPassword || newPassword.length < 6) {
+    throw new Error("新密码长度至少为 6 位");
+  }
+  if (newPassword.length > 128) {
+    throw new Error("新密码长度不能超过 128 位");
+  }
+  const users = await loadUsers();
+  const idx = users.findIndex((u) => u.id === userId);
+  if (idx < 0) throw new Error("账号不存在");
+  const user = users[idx];
+  if (!verifyPassword(currentPassword, user.salt, user.passwordHash)) {
+    throw new Error("当前密码不正确");
+  }
+  const { salt, passwordHash } = hashPassword(newPassword);
+  const updated = { ...user, salt, passwordHash };
+  const nextUsers = users.map((u, i) => (i === idx ? updated : u));
+  usersCache = nextUsers;
+  await atomicWriteJson(usersFile(), nextUsers);
+  return updated;
+}
+
+export async function createSession(userId: string): Promise<{ token: string; expiresAt: number }> {
+  const token = randomBytes(32).toString("hex");
+  const expiresAt = Date.now() + SESSION_TTL_MS;
+  const sessions = await loadSessions();
+  const nextSessions = [
+    ...sessions.filter((s) => s.expiresAt > Date.now()).slice(-200),
+    {
+      tokenHash: hashToken(token),
+      userId,
+      createdAt: new Date().toISOString(),
+      expiresAt,
+    },
+  ];
+  sessionsCache = nextSessions;
+  await atomicWriteJson(sessionsFile(), nextSessions);
+  return { token, expiresAt };
+}
+
+export async function deleteSessionByToken(token?: string | null) {
+  if (!token) return;
+  const targetHash = hashToken(token);
+  const sessions = await loadSessions();
+  const nextSessions = sessions.filter((s) => s.tokenHash !== targetHash);
+  if (nextSessions.length !== sessions.length) {
+    sessionsCache = nextSessions;
+    await atomicWriteJson(sessionsFile(), nextSessions);
+  }
+}
+
+export async function getSessionUser(request: NextRequest): Promise<PublicUser | null> {
+  const token = request.cookies.get(SESSION_COOKIE_NAME)?.value || "";
+  if (!token) return null;
+  const targetHash = hashToken(token);
+  const sessions = await loadSessions();
+  const match = sessions.find((s) => s.tokenHash === targetHash && s.expiresAt > Date.now());
+  if (!match) return null;
+  const user = await findUserById(match.userId);
+  return user ? toPublicUser(user) : null;
+}
+
+export function getLegacyAccessKeyUser(request: NextRequest): PublicUser | null {
+  const expected = process.env.ACCESS_KEY || "";
+  if (!expected) return null;
+  const given = request.headers.get("x-access-key") || request.cookies.get("mediastory-key")?.value || "";
+  if (!given) return null;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(given);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+  return {
+    id: SEED_ADMIN_ID,
+    username: SEED_ADMIN_USERNAME,
+    displayName: "WANGWENZHI",
+    role: "admin",
+    createdAt: "",
+  };
+}
+
+export async function getRequestUser(request: NextRequest): Promise<PublicUser | null> {
+  const sessionUser = await getSessionUser(request);
+  if (sessionUser) return sessionUser;
+  return getLegacyAccessKeyUser(request);
+}
+
+export function getWorkspaceFileForUser(user: PublicUser): string {
+  // Primary owner keeps the original workspace.json so zero existing data is moved or lost
+  if (user.id === SEED_ADMIN_ID || user.username.toLowerCase() === SEED_ADMIN_USERNAME) {
+    return path.join(dataDir(), "workspace.json");
+  }
+  const safeId = path.basename(user.id).replace(/[^a-zA-Z0-9_-]/g, "");
+  return path.join(dataDir(), "workspaces", `${safeId}.json`);
+}
+
+export function isHttpsRequest(request: NextRequest): boolean {
+  const proto = request.headers.get("x-forwarded-proto") || "";
+  if (proto.includes("https")) return true;
+  return request.url.startsWith("https://");
+}

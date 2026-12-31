@@ -5,7 +5,7 @@ import sharp from "sharp";
 import {
   getMediaDir,
   getThumbDir,
-  isAuthorizedRequest,
+  isAuthorizedRequestAsync,
   parseSafeMediaFileName,
 } from "@/lib/media";
 
@@ -74,7 +74,7 @@ export async function GET(
   request: NextRequest,
   context: { params: Promise<{ file: string }> },
 ) {
-  if (!isAuthorizedRequest(request)) {
+  if (!(await isAuthorizedRequestAsync(request))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import ExcelJS from "exceljs";
+import { getRequestUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,12 +33,8 @@ type Shot = {
   customFields?: Record<string, string>;
 };
 
-function authorized(request: NextRequest) {
-  const expected = process.env.ACCESS_KEY || "wangwenzhi";
-  const given = request.headers.get("x-access-key") || "";
-  const a = Buffer.from(expected);
-  const b = Buffer.from(given);
-  return a.length === b.length && timingSafeEqual(a, b);
+async function authorized(request: NextRequest) {
+  return Boolean(await getRequestUser(request));
 }
 
 function parseCsv(text: string): string[][] {
@@ -458,7 +455,7 @@ function processRawRows(rawRows: string[][], rowImages: Map<number, string>, fil
 }
 
 export async function POST(request: NextRequest) {
-  if (!authorized(request)) {
+  if (!(await authorized(request))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

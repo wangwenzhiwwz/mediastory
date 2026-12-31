@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { access, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { NextRequest } from "next/server";
+import { getRequestUser } from "@/lib/auth";
 
 const SAFE_MEDIA_FILE_RE = /^([a-f0-9]{20,64})\.(png|jpg|jpeg|webp|gif)$/i;
 const DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i;
@@ -38,6 +39,11 @@ export function isAuthorizedRequest(request: NextRequest) {
   const a = Buffer.from(expected);
   const b = Buffer.from(given);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export async function isAuthorizedRequestAsync(request: NextRequest) {
+  const user = await getRequestUser(request);
+  return Boolean(user);
 }
 
 export function parseSafeMediaFileName(fileName: string) {
