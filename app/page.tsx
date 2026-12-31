@@ -12,6 +12,7 @@ import { ChangeEvent, DragEvent, ReactNode, useEffect, useId, useLayoutEffect, u
 import { createPortal } from "react-dom";
 import AdminUsersModal from "@/components/AdminUsersModal";
 import LoginHome from "@/components/LoginHome";
+import { AvatarGraphic, PRESET_AVATARS } from "@/components/PresetAvatar";
 
 type Shot = {
   id: string; no: number; scene: string; title: string; description: string;
@@ -524,40 +525,19 @@ type PublicUser = {
   username: string;
   displayName: string;
   role: "admin" | "member";
+  avatar?: string;
   createdAt: string;
 };
 
 function UserWAvatar({ size = 36, className = "", user }: { size?: number; className?: string; user?: PublicUser | null }) {
-  const isOwner = !user || user.username.toLowerCase() === "wangwenzhi";
-  const initial = (user?.displayName || user?.username || "W").trim().slice(0, 1).toUpperCase();
   return (
-    <div
-      className={`user-w-avatar ${className}`}
-      style={{
-        width: `${size}px`,
-        height: `${size}px`,
-        borderRadius: "50%",
-        overflow: "hidden",
-        backgroundColor: isOwner ? "#000000" : "#18181b",
-        color: "#ffbe18",
-        display: "grid",
-        placeItems: "center",
-        flexShrink: 0,
-        fontSize: `${Math.max(12, Math.round(size * 0.44))}px`,
-        fontWeight: 700,
-        boxShadow: "0 2px 8px rgba(0,0,0,0.12)",
-      }}
-    >
-      {isOwner ? (
-        <img
-          src="/avatars/user-w.jpg"
-          alt={user?.displayName || "WANGWENZHI"}
-          style={{ width: "100%", height: "100%", objectFit: "cover" }}
-        />
-      ) : (
-        <span>{initial}</span>
-      )}
-    </div>
+    <AvatarGraphic
+      avatar={user?.avatar}
+      username={user?.username}
+      displayName={user?.displayName}
+      size={size}
+      className={className}
+    />
   );
 }
 
@@ -3212,6 +3192,9 @@ export default function Home() {
   const [pwdSuccess, setPwdSuccess] = useState("");
   const [showPwdForm, setShowPwdForm] = useState(false);
   const [showPwdValues, setShowPwdValues] = useState(false);
+  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+  const [savingAvatar, setSavingAvatar] = useState(false);
+  const avatarUploadRef = useRef<HTMLInputElement>(null);
   const [showAddBrandForm, setShowAddBrandForm] = useState(false);
   const [manageBrandsMode, setManageBrandsMode] = useState(false);
   const [newBrandName, setNewBrandName] = useState("");
@@ -4558,6 +4541,48 @@ export default function Home() {
     setAuthError("");
     setScreen("projects");
     await loadWorkspace(user, "");
+  }
+
+  async function handleUpdateAvatar(nextAvatar: string) {
+    if (savingAvatar) return;
+    setSavingAvatar(true);
+    try {
+      const headers: Record<string, string> = { "content-type": "application/json" };
+      if (accessKeyRef.current) headers["x-access-key"] = accessKeyRef.current;
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers,
+        credentials: "same-origin",
+        body: JSON.stringify({ action: "update-profile", avatar: nextAvatar }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; user?: PublicUser; error?: string };
+      if (!res.ok || !data.user) {
+        setToast(data.error || "更新头像失败");
+        return;
+      }
+      currentUserRef.current = data.user;
+      setCurrentUser(data.user);
+      setToast("头像已更新");
+    } catch {
+      setToast("更新头像失败，请检查网络");
+    } finally {
+      setSavingAvatar(false);
+    }
+  }
+
+  function handleAvatarFileSelect(file?: File) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setToast("请选择图片文件（PNG / JPG / WebP）");
+      return;
+    }
+    if (file.size > 6_000_000) {
+      setToast("头像图片不能超过 6 MB");
+      return;
+    }
+    void compressImageFile(file, { maxDim: 256, quality: 0.88, preserveAlphaPng: true, bypassBytes: 30_000 })
+      .then((dataUrl) => handleUpdateAvatar(dataUrl))
+      .catch(() => setToast("头像读取失败，请换一张图片重试"));
   }
 
   async function handleChangePassword(e: React.FormEvent) {
@@ -6496,11 +6521,13 @@ export default function Home() {
           setShowAccountModal(false);
           setShowPwdForm(false);
           setShowPwdValues(false);
+          setShowAvatarPicker(false);
           setPwdError("");
           setPwdSuccess("");
           setShowAddBrandForm(false);
           setManageBrandsMode(false);
         };
+        const currentAvatarVal = currentUser?.avatar || (currentUser?.username.toLowerCase() === "wangwenzhi" ? "preset:owner" : "");
         return (
           <div className="modal-backdrop" onClick={closeAccountModal}>
             <div className="account-modal-dialog acct-dialog-v2" role="dialog" aria-label="账号设置" onClick={(e) => e.stopPropagation()}>
@@ -6510,17 +6537,35 @@ export default function Home() {
               </header>
               <div className="acct-v2-body">
                 <section className="acct-v2-profile">
-                  <span className="acct-v2-avatar-ring">
-                    <UserWAvatar size={54} user={currentUser} />
-                  </span>
+                  <button
+                    type="button"
+                    className="acct-v2-avatar-btn"
+                    onClick={() => setShowAvatarPicker((v) => !v)}
+                    title="点击更换头像"
+                    aria-label="更换头像"
+                  >
+                    <span className="acct-v2-avatar-ring">
+                      <UserWAvatar size={54} user={currentUser} />
+                    </span>
+                    <span className="acct-v2-avatar-edit-dot" aria-hidden="true">
+                      <PencilSimple size={11} weight="bold" />
+                    </span>
+                  </button>
                   <div className="acct-v2-profile-meta">
                     <div className="acct-v2-name-row">
                       <h3>{displayName}</h3>
                       <span className={`acct-v2-role ${isAdmin ? "is-admin" : ""}`}>{isAdmin ? "管理员" : "团队成员"}</span>
                     </div>
-                    {usernameLabel && (
-                      <p className="acct-v2-username">@{usernameLabel}</p>
-                    )}
+                    <div className="acct-v2-sub-row">
+                      {usernameLabel && <p className="acct-v2-username">@{usernameLabel}</p>}
+                      <button
+                        type="button"
+                        className="acct-v2-change-avatar-link"
+                        onClick={() => setShowAvatarPicker((v) => !v)}
+                      >
+                        {showAvatarPicker ? "收起头像" : "更换头像"}
+                      </button>
+                    </div>
                     <div className="acct-v2-stat-pills">
                       <span><b>{workspace.projects.length}</b> 项目</span>
                       <span><b>{totalShotsAll}</b> 镜头</span>
@@ -6529,6 +6574,62 @@ export default function Home() {
                     </div>
                   </div>
                 </section>
+
+                {showAvatarPicker && (
+                  <section className="acct-v2-section acct-v2-avatar-picker-sec">
+                    <div className="acct-v2-sec-head">
+                      <h4>选择默认头像或上传图片</h4>
+                      <button
+                        type="button"
+                        className="acct-v2-link-btn is-primary"
+                        disabled={savingAvatar}
+                        onClick={() => avatarUploadRef.current?.click()}
+                      >
+                        <UploadSimple size={12} weight="bold" />
+                        <span>{savingAvatar ? "保存中…" : "上传头像"}</span>
+                      </button>
+                      <input
+                        ref={avatarUploadRef}
+                        type="file"
+                        accept="image/*"
+                        style={{ display: "none" }}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = "";
+                          handleAvatarFileSelect(f);
+                        }}
+                      />
+                    </div>
+                    <div className="acct-v2-avatar-grid" role="group" aria-label="预设头像">
+                      {PRESET_AVATARS.map((item) => {
+                        const active = currentAvatarVal === item.key;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            className={`acct-v2-avatar-option ${active ? "active" : ""}`}
+                            disabled={savingAvatar}
+                            title={item.label}
+                            onClick={() => void handleUpdateAvatar(item.key)}
+                          >
+                            <AvatarGraphic
+                              avatar={item.key}
+                              username={currentUser?.username}
+                              displayName={currentUser?.displayName}
+                              size={42}
+                            />
+                            <span>{item.label}</span>
+                            {active && (
+                              <i className="acct-v2-av-check" aria-hidden="true">
+                                <Check size={10} weight="bold" />
+                              </i>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
 
                 <section className="acct-v2-section">
                   <div className="acct-v2-sec-head">

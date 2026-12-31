@@ -14,6 +14,7 @@ export type StoredUser = {
   displayName: string;
   role: AuthRole;
   status?: UserStatus;
+  avatar?: string;
   salt: string;
   passwordHash: string;
   createdAt: string;
@@ -25,6 +26,7 @@ export type PublicUser = {
   displayName: string;
   role: AuthRole;
   status: UserStatus;
+  avatar?: string;
   createdAt: string;
 };
 
@@ -85,6 +87,7 @@ export function toPublicUser(user: StoredUser): PublicUser {
     displayName: user.displayName,
     role: user.role,
     status: user.status || "approved",
+    avatar: user.avatar || "",
     createdAt: user.createdAt,
   };
 }
@@ -236,6 +239,41 @@ export async function updateUserPassword(userId: string, currentPassword: string
   }
   const { salt, passwordHash } = hashPassword(newPassword);
   const updated = { ...user, salt, passwordHash };
+  const nextUsers = users.map((u, i) => (i === idx ? updated : u));
+  usersCache = nextUsers;
+  await atomicWriteJson(usersFile(), nextUsers);
+  return updated;
+}
+
+export async function updateUserProfile(
+  userId: string,
+  patch: { avatar?: string; displayName?: string },
+) {
+  const users = await loadUsers();
+  const idx = users.findIndex((u) => u.id === userId);
+  if (idx < 0) throw new Error("账号不存在");
+  const user = users[idx];
+
+  let nextAvatar = user.avatar || "";
+  if (patch.avatar !== undefined) {
+    const val = String(patch.avatar || "").trim();
+    if (!val || val.startsWith("preset:") || val.startsWith("/api/media/")) {
+      nextAvatar = val.slice(0, 128);
+    } else {
+      throw new Error("无效的头像地址");
+    }
+  }
+
+  const nextDisplayName =
+    patch.displayName !== undefined
+      ? String(patch.displayName || "").trim().slice(0, 32) || user.username
+      : user.displayName;
+
+  const updated: StoredUser = {
+    ...user,
+    avatar: nextAvatar,
+    displayName: nextDisplayName,
+  };
   const nextUsers = users.map((u, i) => (i === idx ? updated : u));
   usersCache = nextUsers;
   await atomicWriteJson(usersFile(), nextUsers);

@@ -10,8 +10,10 @@ import {
   SESSION_COOKIE_NAME,
   toPublicUser,
   updateUserPassword,
+  updateUserProfile,
   verifyPassword,
 } from "@/lib/auth";
+import { persistDataUrlToMedia } from "@/lib/media";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -53,6 +55,7 @@ export async function POST(request: NextRequest) {
       displayName?: string;
       currentPassword?: string;
       newPassword?: string;
+      avatar?: string;
     };
     const action = body.action || "";
 
@@ -130,6 +133,29 @@ export async function POST(request: NextRequest) {
         String(body.currentPassword || ""),
         String(body.newPassword || ""),
       );
+      return NextResponse.json({ ok: true, user: toPublicUser(updated) });
+    }
+
+    if (action === "update-profile") {
+      const current = await getRequestUser(request);
+      if (!current) {
+        return NextResponse.json({ error: "请先登录" }, { status: 401 });
+      }
+      let nextAvatar = body.avatar;
+      if (typeof nextAvatar === "string" && nextAvatar.startsWith("data:image/")) {
+        if (nextAvatar.length > 4_000_000) {
+          return NextResponse.json({ error: "头像图片过大，请选择较小的图片" }, { status: 400 });
+        }
+        const storedUrl = await persistDataUrlToMedia(nextAvatar);
+        if (!storedUrl) {
+          return NextResponse.json({ error: "头像图片格式不支持，请使用 PNG/JPG/WebP" }, { status: 400 });
+        }
+        nextAvatar = storedUrl;
+      }
+      const updated = await updateUserProfile(current.id, {
+        avatar: nextAvatar,
+        displayName: body.displayName,
+      });
       return NextResponse.json({ ok: true, user: toPublicUser(updated) });
     }
 

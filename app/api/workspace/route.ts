@@ -224,9 +224,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
   }
 
-  // Collect media references across ALL workspaces so cleanup never deletes another user's image
+  // Collect media references across ALL workspaces & user avatars so cleanup never deletes active images
   const referenced = new Set<string>();
-  const filesToScan = [dataFile];
+  const filesToScan = [dataFile, path.join(dataDir, "users.json")];
   const wsDir = path.join(dataDir, "workspaces");
   try {
     const wsEntries = await readdir(wsDir);

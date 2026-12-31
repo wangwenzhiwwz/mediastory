@@ -20403,3 +20403,139 @@ button.save-indicator.is-error:hover {
     width: 100%;
   }
 }
+
+
+/* ============================================================================
+   Avatar Picker & Preset Avatars (Account Settings v2)
+   ============================================================================ */
+.acct-v2-avatar-btn {
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+.acct-v2-avatar-edit-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffbe18;
+  color: #18181b;
+  border: 2px solid var(--bg-surface);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  transition: transform 0.14s ease;
+}
+.acct-v2-avatar-btn:hover .acct-v2-avatar-edit-dot {
+  transform: scale(1.1);
+}
+.acct-v2-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+}
+.acct-v2-sub-row .acct-v2-username {
+  margin: 0;
+}
+.acct-v2-change-avatar-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #b45309;
+  cursor: pointer;
+}
+.acct-v2-change-avatar-link:hover {
+  text-decoration: underline;
+}
+.acct-v2-avatar-picker-sec {
+  background: var(--bg-subtle);
+}
+.acct-v2-avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.acct-v2-avatar-option {
+  position: relative;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  border-radius: 12px;
+  padding: 9px 4px 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.14s ease, background-color 0.14s ease;
+}
+.acct-v2-avatar-option span {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.acct-v2-avatar-option:hover:not(:disabled) {
+  border-color: rgba(245, 158, 11, 0.55);
+  transform: translateY(-1px);
+}
+.acct-v2-avatar-option.active {
+  border-color: #ffbe18;
+  background: rgba(255, 190, 24, 0.12);
+  box-shadow: 0 0 0 1px #ffbe18;
+}
+.acct-v2-avatar-option.active span {
+  color: var(--text-primary);
+}
+.acct-v2-av-check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffbe18;
+  color: #18181b;
+  display: grid;
+  place-items: center;
+}
+.admin-u-avatar-wrap {
+  box-shadow: none !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  .acct-v2-change-avatar-link {
+    color: #fcd34d;
+  }
+  .acct-v2-avatar-picker-sec {
+    background: #101015;
+  }
+  .acct-v2-avatar-option {
+    background: #16161d;
+    border-color: #25252e;
+  }
+  .acct-v2-avatar-option.active {
+    background: rgba(255, 190, 24, 0.14);
+    border-color: #ffbe18;
+  }
+  .acct-v2-avatar-edit-dot {
+    border-color: #0b0b0e;
+  }
+}
+
+@media (max-width: 480px) {
+  .acct-v2-avatar-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

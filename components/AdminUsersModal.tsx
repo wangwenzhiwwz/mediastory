@@ -15,6 +15,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AvatarGraphic } from "./PresetAvatar";
 
 type AdminUserStats = {
   exists: boolean;
@@ -35,6 +36,7 @@ type AdminUserRecord = {
   displayName: string;
   role: "admin" | "member";
   status: UserStatus;
+  avatar?: string;
   createdAt: string;
   isOwner: boolean;
   activeSessions: number;
@@ -679,17 +681,16 @@ export default function AdminUsersModal({
               ) : (
                 filteredUsers.map((u) => {
                   const isSelf = u.id === currentUserId;
-                  const initial = (u.displayName || u.username || "U").slice(0, 1).toUpperCase();
                   return (
                     <div key={u.id} className="admin-u-card">
                       <div className="admin-u-card-main">
-                        <div className="admin-u-avatar">
-                          {u.isOwner ? (
-                            <img src="/avatars/user-w.jpg" alt={u.displayName} />
-                          ) : (
-                            <span>{initial}</span>
-                          )}
-                        </div>
+                        <AvatarGraphic
+                          avatar={u.avatar}
+                          username={u.username}
+                          displayName={u.displayName}
+                          size={40}
+                          className="admin-u-avatar-wrap"
+                        />
                         <div className="admin-u-meta">
                           <div className="admin-u-name-row">
                             <strong>{u.displayName}</strong>
