@@ -12,6 +12,13 @@ const dataFile = path.join(dataDir, "workspace.json");
 const preMediaBackupFile = path.join(dataDir, "workspace.pre-media.json");
 
 let writeChain: Promise<void> = Promise.resolve();
+let cachedVersion = "";
+let cachedJson = "";
+
+function setWorkspaceCache(version: string, json: string) {
+  cachedVersion = version;
+  cachedJson = json;
+}
 
 const seed = {
   activeProjectId: "project-spark",
@@ -127,28 +134,55 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const rawText = await readFile(dataFile, "utf8");
+  const rawText = cachedVersion === version && cachedJson
+    ? cachedJson
+    : await readFile(dataFile, "utf8");
+  const isRamHit = cachedVersion === version && Boolean(cachedJson);
+  if (isRamHit) {
+    return attachMediaCookieIfNeeded(
+      request,
+      new NextResponse(cachedJson, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          ETag: version,
+          "X-Workspace-Version": version,
+          "Server-Timing": 'ws;desc="ram-hit"',
+          "Cache-Control": "private, no-cache",
+          Vary: "x-access-key, Accept-Encoding",
+        },
+      }),
+    );
+  }
   const normalized = normalizeWorkspace(JSON.parse(rawText));
   const hasInlineMedia = rawText.includes("data:image/") || rawText.includes("data:image\\/");
   const { changed } = hasInlineMedia
     ? await externalizeWorkspaceMedia(normalized)
     : { changed: false };
+  let finalJson = rawText;
   if (changed) {
     try {
       await access(preMediaBackupFile);
     } catch {
       await writeFile(preMediaBackupFile, rawText, "utf8").catch(() => {});
     }
-    await atomicWriteWorkspace(JSON.stringify(normalized));
+    finalJson = JSON.stringify(normalized);
+    await atomicWriteWorkspace(finalJson);
     version = makeVersionTag(await stat(dataFile));
+  } else {
+    finalJson = JSON.stringify(normalized);
   }
+  setWorkspaceCache(version, finalJson);
 
   return attachMediaCookieIfNeeded(
     request,
-    NextResponse.json(normalized, {
+    new NextResponse(finalJson, {
+      status: 200,
       headers: {
+        "Content-Type": "application/json; charset=utf-8",
         ETag: version,
         "X-Workspace-Version": version,
+        "Server-Timing": 'ws;desc="disk-read"',
         "Cache-Control": "private, no-cache",
         Vary: "x-access-key, Accept-Encoding",
       },
@@ -185,8 +219,10 @@ export async function PUT(request: NextRequest) {
 
   const { replaced } = await externalizeWorkspaceMedia(payload);
   payload.updatedAt = new Date().toISOString();
-  await atomicWriteWorkspace(JSON.stringify(payload));
+  const serialized = JSON.stringify(payload);
+  await atomicWriteWorkspace(serialized);
   const version = makeVersionTag(await stat(dataFile));
+  setWorkspaceCache(version, serialized);
   return attachMediaCookieIfNeeded(
     request,
     NextResponse.json(

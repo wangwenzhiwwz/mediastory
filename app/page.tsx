@@ -248,7 +248,7 @@ type BootFetchResult = {
 type ReplacedMediaItem = {
   projectId: string;
   shotId?: string;
-  field: "cover.heroImage" | "cover.brandLogoImage" | "shot.image" | "shot.images";
+  field: "cover.heroImage" | "cover.brandLogoImage" | "shot.image" | "shot.images" | "brandLibrary.logoImage";
   index?: number;
   len: number;
   url: string;
@@ -352,6 +352,25 @@ function applyReplacedMediaToWorkspace(ws: Workspace, replaced: ReplacedMediaIte
     else byProject.set(item.projectId, [item]);
   }
   let anyChanged = false;
+  let nextBrandLibrary = ws.brandLibrary;
+  const brandEntries = byProject.get("__brandLibrary__");
+  if (brandEntries && Array.isArray(ws.brandLibrary)) {
+    nextBrandLibrary = ws.brandLibrary.map((brand) => {
+      const hit = brandEntries.find(
+        (item) =>
+          item.field === "brandLibrary.logoImage" &&
+          item.shotId === brand.id &&
+          brand.logoImage &&
+          brand.logoImage.startsWith("data:") &&
+          brand.logoImage.length === item.len
+      );
+      if (hit) {
+        anyChanged = true;
+        return { ...brand, logoImage: hit.url };
+      }
+      return brand;
+    });
+  }
   const nextProjects = ws.projects.map((p) => {
     const entries = byProject.get(p.id);
     if (!entries) return p;
@@ -398,7 +417,9 @@ function applyReplacedMediaToWorkspace(ws: Workspace, replaced: ReplacedMediaIte
     }
     return nextP;
   });
-  return anyChanged ? { next: { ...ws, projects: nextProjects }, changed: true } : { next: ws, changed: false };
+  return anyChanged
+    ? { next: { ...ws, projects: nextProjects, ...(nextBrandLibrary !== ws.brandLibrary ? { brandLibrary: nextBrandLibrary } : {}) }, changed: true }
+    : { next: ws, changed: false };
 }
 
 function compressImageFile(
@@ -3936,12 +3957,18 @@ export default function Home() {
   const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestWorkspaceRef = useRef<Workspace>(workspace);
   const isSavingRef = useRef(false);
+  const pendingSaveRef = useRef<{ ws: Workspace; force: boolean } | null>(null);
   const accessKeyRef = useRef(accessKey);
   accessKeyRef.current = accessKey;
 
   async function saveWorkspaceNow(targetWs: Workspace, keepalive = false, force = false) {
     const key = accessKeyRef.current;
     if (!key) return;
+    if (isSavingRef.current && !keepalive) {
+      // Queue latest edits strictly sequentially so we never fire overlapping PUTs or self-conflict (409)
+      pendingSaveRef.current = { ws: targetWs, force: force || Boolean(pendingSaveRef.current?.force) };
+      return;
+    }
     isSavingRef.current = true;
     try {
       const headers: Record<string, string> = {
@@ -4046,6 +4073,11 @@ export default function Home() {
       }
     } finally {
       isSavingRef.current = false;
+      const queued = pendingSaveRef.current;
+      if (queued && !keepalive) {
+        pendingSaveRef.current = null;
+        void saveWorkspaceNow(latestWorkspaceRef.current, false, queued.force);
+      }
     }
   }
 
@@ -4066,16 +4098,13 @@ export default function Home() {
     persistTimerRef.current = setTimeout(() => {
       persistTimerRef.current = null;
       void saveWorkspaceNow(latestWorkspaceRef.current, false);
-    }, 500);
+    }, 350);
   }
 
   useEffect(() => {
     const handlePageHide = () => flushPersist(true);
-    const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === "hidden") {
-        flushPersist(true);
-        return;
-      }
+    const pollRemoteIfNeeded = () => {
+      if (document.visibilityState === "hidden") return;
       const key = accessKeyRef.current;
       if (!key || persistTimerRef.current || isSavingRef.current || syncInFlightRef.current || saveStateRef.current === "版本冲突") return;
       const now = Date.now();
@@ -4098,7 +4127,7 @@ export default function Home() {
             return;
           }
           const prevVer = workspaceVersionRef.current;
-          if (persistTimerRef.current || isSavingRef.current) return;
+          if (persistTimerRef.current || isSavingRef.current || saveStateRef.current === "版本冲突") return;
           if (ver) {
             workspaceVersionRef.current = ver;
             if (typeof window !== "undefined") localStorage.setItem("mediastory-ws-version", ver);
@@ -4117,11 +4146,20 @@ export default function Home() {
         }
       })();
     };
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "hidden") {
+        flushPersist(true);
+        return;
+      }
+      pollRemoteIfNeeded();
+    };
+    const pollTimer = window.setInterval(pollRemoteIfNeeded, 15000);
     window.addEventListener("pagehide", handlePageHide);
     window.addEventListener("beforeunload", handlePageHide);
     window.addEventListener("focus", handleVisibilityOrFocus);
     document.addEventListener("visibilitychange", handleVisibilityOrFocus);
     return () => {
+      window.clearInterval(pollTimer);
       window.removeEventListener("pagehide", handlePageHide);
       window.removeEventListener("beforeunload", handlePageHide);
       window.removeEventListener("focus", handleVisibilityOrFocus);

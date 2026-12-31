@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const staticCacheHeaders = [
-  { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
+  { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" },
 ];
 
 const nextConfig: NextConfig = {
@@ -24,6 +24,7 @@ const nextConfig: NextConfig = {
       },
       { source: "/brands/:path*", headers: staticCacheHeaders },
       { source: "/avatars/:path*", headers: staticCacheHeaders },
+      { source: "/fonts/:path*", headers: staticCacheHeaders },
       { source: "/favicon.svg", headers: staticCacheHeaders },
       { source: "/favicon.ico", headers: staticCacheHeaders },
       { source: "/favicon-32x32.png", headers: staticCacheHeaders },
