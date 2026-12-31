@@ -646,6 +646,141 @@ const BRAND_PRESETS = [
   { value: "MediaStory", img: "", label: "MediaStory" },
 ] as const;
 
+function rgbToHex(r: number, g: number, b: number): string {
+  const c = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+  return `#${c(r)}${c(g)}${c(b)}`;
+}
+
+function rgbToHsl(r: number, g: number, b: number): { h: number; s: number; l: number } {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const l = (max + min) / 2;
+  if (max === min) return { h: 0, s: 0, l };
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0);
+  else if (max === gn) h = (bn - rn) / d + 2;
+  else h = (rn - gn) / d + 4;
+  return { h: h * 60, s, l };
+}
+
+function circularHueDistance(a: number, b: number): number {
+  const diff = Math.abs(a - b) % 360;
+  return diff > 180 ? 360 - diff : diff;
+}
+
+async function analyzeLogoThemeColor(src?: string): Promise<{ hex: string; reason: "matched" | "multicolor" | "monochrome" }> {
+  if (!src || typeof window === "undefined") {
+    return { hex: "#000000", reason: "monochrome" };
+  }
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new window.Image();
+      el.crossOrigin = "anonymous";
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("img load failed"));
+      el.src = src;
+    });
+    const natW = img.naturalWidth || img.width;
+    const natH = img.naturalHeight || img.height;
+    if (!natW || !natH) return { hex: "#000000", reason: "monochrome" };
+    const maxDim = 96;
+    const scale = Math.min(1, maxDim / Math.max(natW, natH));
+    const w = Math.max(1, Math.round(natW * scale));
+    const h = Math.max(1, Math.round(natH * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return { hex: "#000000", reason: "monochrome" };
+    ctx.drawImage(img, 0, 0, w, h);
+    const data = ctx.getImageData(0, 0, w, h).data;
+
+    const BUCKETS = 12; // 30° per bucket
+    const buckets = Array.from({ length: BUCKETS }, (_, i) => ({
+      idx: i,
+      centerHue: i * 30 + 15,
+      weight: 0,
+      rSum: 0,
+      gSum: 0,
+      bSum: 0,
+      hueWeight: 0,
+    }));
+
+    let visiblePixels = 0;
+    let totalChromaticWeight = 0;
+
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const a = data[i + 3];
+      if (a < 140) continue; // skip transparent pixels
+      if (r > 240 && g > 240 && b > 240) continue; // skip white background
+
+      visiblePixels += 1;
+      const { h: hue, s, l } = rgbToHsl(r, g, b);
+      // Skip near-white and near-black neutral strokes from chromatic voting
+      if (s < 0.22 || l < 0.1 || l > 0.9) continue;
+
+      const weight = (0.4 + s) * (1 - Math.abs(l - 0.5) * 0.7);
+      const bIdx = Math.floor(((hue % 360) + 360) % 360 / 30) % BUCKETS;
+      const bucket = buckets[bIdx];
+      bucket.weight += weight;
+      bucket.rSum += r * weight;
+      bucket.gSum += g * weight;
+      bucket.bSum += b * weight;
+      bucket.hueWeight += weight;
+      totalChromaticWeight += weight;
+    }
+
+    if (visiblePixels === 0 || totalChromaticWeight < visiblePixels * 0.12) {
+      return { hex: "#000000", reason: "monochrome" };
+    }
+
+    const active = [...buckets]
+      .filter((b) => b.weight > 0)
+      .sort((a, b) => b.weight - a.weight);
+    const primary = active[0];
+
+    // Multicolor check:
+    // 1) A second distinct hue family (>= 50° away) holds >= 22% of chromatic weight
+    // 2) Or >= 3 distinct hue buckets each hold >= 14%
+    const distinctSecond = active.find(
+      (b) =>
+        b.idx !== primary.idx &&
+        circularHueDistance(b.centerHue, primary.centerHue) >= 50 &&
+        b.weight / totalChromaticWeight >= 0.22,
+    );
+    const majorBuckets = active.filter((b) => b.weight / totalChromaticWeight >= 0.14);
+    if (distinctSecond || majorBuckets.length >= 3) {
+      return { hex: "#000000", reason: "multicolor" };
+    }
+
+    // Merge primary bucket with immediate neighbor hues (<= 30° away) for accurate average
+    let rSum = 0;
+    let gSum = 0;
+    let bSum = 0;
+    let wSum = 0;
+    for (const b of active) {
+      if (circularHueDistance(b.centerHue, primary.centerHue) <= 30) {
+        rSum += b.rSum;
+        gSum += b.gSum;
+        bSum += b.bSum;
+        wSum += b.weight;
+      }
+    }
+    if (wSum <= 0) return { hex: "#000000", reason: "monochrome" };
+    return { hex: rgbToHex(rSum / wSum, gSum / wSum, bSum / wSum), reason: "matched" };
+  } catch {
+    return { hex: "#000000", reason: "monochrome" };
+  }
+}
+
 function BrandLogoEditor({
   name,
   logoImage,
@@ -3137,6 +3272,39 @@ export default function Home() {
   const [imageSizeSetting, setImageSizeSetting] = useState("小");
   const [maxColumns, setMaxColumns] = useState(7);
   const [headerColor, setHeaderColor] = useState("#000000");
+  const [autoLogoColor, setAutoLogoColor] = useState(true);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("mediastory-auto-logo-color");
+      if (saved === "0") setAutoLogoColor(false);
+    } catch {}
+  }, []);
+  const applyAutoLogoColor = async (
+    targetSrc?: string,
+    opts?: { force?: boolean; silent?: boolean },
+  ) => {
+    if (!opts?.force && !autoLogoColor) return;
+    const res = await analyzeLogoThemeColor(targetSrc);
+    setHeaderColor(res.hex);
+    if (!opts?.silent) {
+      if (res.reason === "matched") {
+        setToast(`已自动匹配 LOGO 主色 ${res.hex.toUpperCase()}`);
+      } else if (res.reason === "multicolor") {
+        setToast("检测到多彩 LOGO，表头色已默认设为黑色");
+      } else {
+        setToast("已将表头色匹配为黑色 #000000");
+      }
+    }
+  };
+  const toggleAutoLogoColor = () => {
+    setAutoLogoColor((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("mediastory-auto-logo-color", next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  };
   const [exportPanel, setExportPanel] = useState<"" | "color" | "logo">("");
   const [exportZoom, setExportZoom] = useState<number>(0); // 0 = auto fit
   const [exportFitScale, setExportFitScale] = useState<number>(0.85);
@@ -8483,7 +8651,27 @@ export default function Home() {
                 <div className="color-palette-head">
                   <input type="color" value={headerColor} onChange={(e) => setHeaderColor(e.target.value)} title="自定义表头颜色" />
                   <code className="color-hex-badge">{headerColor.toUpperCase()}</code>
+                  <button
+                    type="button"
+                    className="color-match-logo-btn"
+                    title="自动分析当前 LOGO 颜色（多彩默认黑色）"
+                    onClick={() => {
+                      const preset = BRAND_PRESETS.find((p) => p.value.toLowerCase() === (brandLogo || "").trim().toLowerCase());
+                      const src = project.cover?.brandLogoImage || preset?.img || "";
+                      void applyAutoLogoColor(src, { force: true });
+                    }}
+                  >
+                    匹配 LOGO 色
+                  </button>
                 </div>
+                <label className="color-auto-logo-toggle" title="切换或上传 LOGO 时自动将表头颜色设为 LOGO 同色（多彩默认黑色）">
+                  <input
+                    type="checkbox"
+                    checked={autoLogoColor}
+                    onChange={toggleAutoLogoColor}
+                  />
+                  <span>换 LOGO 自动同色（多彩默认黑色）</span>
+                </label>
                 <div className="color-preset-grid" role="group" aria-label="推荐表头颜色">
                   {headerColorPresets.map((c) => {
                     const active = headerColor.toLowerCase() === c.hex;
@@ -8526,6 +8714,8 @@ export default function Home() {
                       client: presetVal,
                       cover: { ...baseCover, client: presetVal, brandLogoImage: undefined, logoScale: 1 },
                     });
+                    const preset = BRAND_PRESETS.find((p) => p.value.toLowerCase() === presetVal.toLowerCase());
+                    void applyAutoLogoColor(preset?.img || "");
                   }}
                   onDeletePreset={hidePresetBrand}
                   onRestorePresets={restorePresetBrands}
@@ -8541,7 +8731,14 @@ export default function Home() {
                         logoScale: brand.logoScale ?? 1,
                       },
                     });
-                    setToast(`已切换品牌为「${brand.name}」`);
+                    if (autoLogoColor && brand.logoImage) {
+                      void applyAutoLogoColor(brand.logoImage);
+                    } else if (autoLogoColor) {
+                      setHeaderColor("#000000");
+                      setToast(`已切换品牌为「${brand.name}」`);
+                    } else {
+                      setToast(`已切换品牌为「${brand.name}」`);
+                    }
                   }}
                   onSaveBrand={saveBrandToLibrary}
                   onDeleteSavedBrand={deleteBrandFromLibrary}
@@ -8550,6 +8747,7 @@ export default function Home() {
                   onUploadFile={(url) => {
                     const baseCover = project.cover || { enabled: false, template: "commercial" as CoverTemplateType };
                     updateProject({ cover: { ...baseCover, brandLogoImage: url } });
+                    void applyAutoLogoColor(url);
                   }}
                   onChangeScale={(nextScale) => {
                     const baseCover = project.cover || { enabled: false, template: "commercial" as CoverTemplateType };
@@ -8558,6 +8756,8 @@ export default function Home() {
                   onRemoveImage={() => {
                     const baseCover = project.cover || { enabled: false, template: "commercial" as CoverTemplateType };
                     updateProject({ cover: { ...baseCover, brandLogoImage: undefined, logoScale: 1 } });
+                    const preset = BRAND_PRESETS.find((p) => p.value.toLowerCase() === (brandLogo || "").trim().toLowerCase());
+                    void applyAutoLogoColor(preset?.img || "", { silent: true });
                   }}
                   onNotify={(msg) => setToast(msg)}
                 />
