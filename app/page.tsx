@@ -11,6 +11,7 @@ import {
 import { ChangeEvent, DragEvent, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import AdminUsersModal from "@/components/AdminUsersModal";
+import LoginHome from "@/components/LoginHome";
 
 type Shot = {
   id: string; no: number; scene: string; title: string; description: string;
@@ -3018,12 +3019,6 @@ export default function Home() {
   currentUserRef.current = currentUser;
   const [accessKey, setAccessKey] = useState("");
   const [loading, setLoading] = useState(true);
-  const [authModal, setAuthModal] = useState<null | "login" | "register">(null);
-  const [authUsername, setAuthUsername] = useState("");
-  const [authPassword, setAuthPassword] = useState("");
-  const [authConfirmPassword, setAuthConfirmPassword] = useState("");
-  const [authDisplayName, setAuthDisplayName] = useState("");
-  const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState("");
   const [pwdCurrent, setPwdCurrent] = useState("");
   const [pwdNew, setPwdNew] = useState("");
@@ -3118,7 +3113,6 @@ export default function Home() {
   const [planShowDesc, setPlanShowDesc] = useState(true);
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const [showLoginKey, setShowLoginKey] = useState(false);
 
   const [newProjectMenu, setNewProjectMenu] = useState(false);
   const [importModalData, setImportModalData] = useState<{
@@ -3769,7 +3763,7 @@ export default function Home() {
         setActiveColMenu(null); setShowAddColPopover(false); setTopMoreMenu(false); setStoryboardSettingsMenu(false); setEditingCol(null);
         setShowPlanAddToMenu(false); setOpenPlanMenuScene(null); setShowPlanDisplayMenu(false);
         setShowSortMenu(false); setGroupModal(null); setNewProjectDraft(null); setMoveProjectModal(null);
-        setShowAccountMenu(false); setShowAccountModal(false); setShowAdminUsersModal(false); setAuthModal(null);
+        setShowAccountMenu(false); setShowAccountModal(false); setShowAdminUsersModal(false);
         setShowCoverModal(false); setShowScreeningModal(false); setShowTrashModal(false);
         setShowTemplatesLibraryModal(false); setShowSaveTemplateModal(false); setShowNewTemplateModal(false);
         setEditingTemplate(null); setTemplateMenuId(null); setShowColumnModal(false); setShowColPopover(false);
@@ -4050,7 +4044,6 @@ export default function Home() {
           setCurrentUser(null);
           setAccessKey("");
           setAuthError(msg);
-          setAuthModal("login");
         } else {
           setToast(msg);
         }
@@ -4331,77 +4324,22 @@ export default function Home() {
     setToast(`已隐藏“${col?.label || "此"}”列（可在列设置中恢复）`);
   }
 
-  function openAuthModal(mode: "login" | "register") {
+  async function handleAuthenticatedUser(user: PublicUser) {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("mediastory-has-session", "1");
+      localStorage.removeItem("mediastory-key");
+      localStorage.removeItem("mediastory-ws-version");
+      sessionStorage.removeItem("mediastory-key");
+      document.cookie = "mediastory-key=; path=/; max-age=0";
+    }
+    workspaceVersionRef.current = "";
+    hasLocalEditsSinceBootRef.current = false;
+    currentUserRef.current = user;
+    setCurrentUser(user);
+    setAccessKey("");
     setAuthError("");
-    setAuthPassword("");
-    setAuthConfirmPassword("");
-    setAuthModal(mode);
-  }
-
-  async function handleAuthSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!authModal || authSubmitting) return;
-    const username = authUsername.trim();
-    if (!username) {
-      setAuthError("请输入用户名");
-      return;
-    }
-    if (!authPassword) {
-      setAuthError("请输入密码");
-      return;
-    }
-    if (authModal === "register") {
-      if (authPassword.length < 6) {
-        setAuthError("密码长度至少为 6 位");
-        return;
-      }
-      if (authPassword !== authConfirmPassword) {
-        setAuthError("两次输入的密码不一致");
-        return;
-      }
-    }
-    setAuthSubmitting(true);
-    setAuthError("");
-    try {
-      const res = await fetch("/api/auth", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          action: authModal,
-          username,
-          password: authPassword,
-          displayName: authModal === "register" ? authDisplayName.trim() : undefined,
-        }),
-      });
-      const data = await res.json().catch(() => ({})) as { ok?: boolean; user?: PublicUser; error?: string };
-      if (!res.ok || !data.user) {
-        setAuthError(data.error || (authModal === "register" ? "注册失败，请稍后重试" : "登录失败，请检查用户名和密码"));
-        return;
-      }
-      if (typeof window !== "undefined") {
-        localStorage.setItem("mediastory-has-session", "1");
-        localStorage.removeItem("mediastory-key");
-        localStorage.removeItem("mediastory-ws-version");
-        sessionStorage.removeItem("mediastory-key");
-        document.cookie = "mediastory-key=; path=/; max-age=0";
-      }
-      workspaceVersionRef.current = "";
-      hasLocalEditsSinceBootRef.current = false;
-      currentUserRef.current = data.user;
-      setCurrentUser(data.user);
-      setAccessKey("");
-      setAuthModal(null);
-      setAuthPassword("");
-      setAuthConfirmPassword("");
-      setAuthDisplayName("");
-      setScreen("projects");
-      await loadWorkspace(data.user, "");
-    } catch {
-      setAuthError("网络错误，请稍后重试");
-    } finally {
-      setAuthSubmitting(false);
-    }
+    setScreen("projects");
+    await loadWorkspace(user, "");
   }
 
   async function handleChangePassword(e: React.FormEvent) {
@@ -7331,349 +7269,10 @@ export default function Home() {
   );
 
   if (!currentUser) return (
-    <div className="landing-page">
-      <header className="landing-nav">
-        <div className="landing-nav-inner">
-          <a href="#top" className="landing-brand">
-            <span className="landing-brand-icon"><MediaStoryLogo size={30} dotColor="#18181B" /></span>
-            <span className="landing-brand-name">MediaStory</span>
-          </a>
-          <nav className="landing-nav-links" aria-label="页面导航">
-            <a href="#features">功能特色</a>
-            <a href="#workflow">工作流程</a>
-            <a href="#exports">导出与协作</a>
-          </nav>
-          <div className="landing-nav-actions">
-            <button type="button" className="landing-btn-ghost" onClick={() => openAuthModal("login")}>登录</button>
-            <button type="button" className="landing-btn-primary" onClick={() => openAuthModal("register")}>免费注册</button>
-          </div>
-        </div>
-      </header>
-
-      <main id="top" className="landing-main">
-        <section className="landing-hero">
-          <div className="landing-hero-copy">
-            <span className="landing-kicker">短视频与商业广告分镜工作台</span>
-            <h1 className="landing-title">
-              让每一个创意，<br />精准落到镜头
-            </h1>
-            <p className="landing-subtitle">
-              从表格分镜、故事板放映、拍摄计划到通告单与 PDF / Excel 一键导出。专为内容团队与广告导演打造的极速前期制作工具。
-            </p>
-            <div className="landing-hero-ctas">
-              <button type="button" className="landing-btn-primary landing-btn-lg" onClick={() => openAuthModal("register")}>
-                免费开始使用
-              </button>
-              <button type="button" className="landing-btn-outline landing-btn-lg" onClick={() => openAuthModal("login")}>
-                登录已有账号
-              </button>
-            </div>
-            <div className="landing-trust-row">
-              <span><Check size={14} weight="bold" /> 独立云端工作空间</span>
-              <span><Check size={14} weight="bold" /> 多端实时同步防冲突</span>
-              <span><Check size={14} weight="bold" /> 专业 PDF / Excel 导出</span>
-            </div>
-          </div>
-
-          <div className="landing-preview-wrap" aria-hidden="true">
-            <div className="landing-preview-card">
-              <div className="landing-preview-topbar">
-                <div className="landing-preview-dots">
-                  <span /><span /><span />
-                </div>
-                <div className="landing-preview-flow">
-                  <span className="is-active">分镜制作</span>
-                  <span>故事板</span>
-                  <span>拍摄计划</span>
-                  <span>拍摄通告</span>
-                </div>
-                <div className="landing-preview-status">
-                  <i /> 已同步
-                </div>
-              </div>
-              <div className="landing-preview-body">
-                <div className="landing-shot-head">
-                  <span>#</span>
-                  <span>画面</span>
-                  <span>景别</span>
-                  <span>运镜</span>
-                  <span>时长</span>
-                  <span>画面描述</span>
-                </div>
-                <div className="landing-shot-row">
-                  <span className="landing-shot-no">01</span>
-                  <span className="landing-shot-thumb is-warm" />
-                  <span className="landing-pill">全景</span>
-                  <span className="landing-pill-muted">前推</span>
-                  <span className="landing-shot-dur">3s</span>
-                  <span className="landing-shot-text">晨光穿过窗帘，主角入场举起产品</span>
-                </div>
-                <div className="landing-shot-row is-selected">
-                  <span className="landing-shot-no">02</span>
-                  <span className="landing-shot-thumb is-dark" />
-                  <span className="landing-pill">特写</span>
-                  <span className="landing-pill-muted">固定</span>
-                  <span className="landing-shot-dur">2s</span>
-                  <span className="landing-shot-text">金属光泽反光掠过品牌标识</span>
-                </div>
-                <div className="landing-shot-row">
-                  <span className="landing-shot-no">03</span>
-                  <span className="landing-shot-thumb is-teal" />
-                  <span className="landing-pill">中景</span>
-                  <span className="landing-pill-muted">跟随</span>
-                  <span className="landing-shot-dur">4s</span>
-                  <span className="landing-shot-text">穿梭城市街头，自然光跟拍运动感</span>
-                </div>
-                <div className="landing-shot-row">
-                  <span className="landing-shot-no">04</span>
-                  <span className="landing-shot-thumb is-amber" />
-                  <span className="landing-pill">近景</span>
-                  <span className="landing-pill-muted">环绕</span>
-                  <span className="landing-shot-dur">3s</span>
-                  <span className="landing-shot-text">产品定格落版，叠加核心卖点字幕</span>
-                </div>
-              </div>
-              <div className="landing-preview-footer">
-                <span>镜头总数 <b>14</b></span>
-                <span>预计总时长 <b>28s</b></span>
-                <span className="landing-export-badge"><Export size={12} weight="bold" /> 支持横竖版 PDF</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="features" className="landing-section">
-          <div className="landing-section-head">
-            <span className="landing-section-tag">核心能力</span>
-            <h2>一站式串联视频前期制作</h2>
-            <p>告别散乱的表格、图片文件夹和临时微信群消息</p>
-          </div>
-          <div className="landing-features-grid">
-            <article className="landing-feature-card">
-              <div className="landing-feature-icon"><Rows size={22} weight="duotone" /></div>
-              <h3>表格级分镜编辑</h3>
-              <p>键盘快速切换单元格、拖拽排序、多图轮播与自定义列模板，像 Excel 一样顺手高效。</p>
-            </article>
-            <article className="landing-feature-card">
-              <div className="landing-feature-icon"><SquaresFour size={22} weight="duotone" /></div>
-              <h3>故事板与放映模式</h3>
-              <p>自动聚合分镜画面为可视化故事板，支持全屏放映与现场对稿，团队创意沟通零偏差。</p>
-            </article>
-            <article className="landing-feature-card">
-              <div className="landing-feature-icon"><FilmSlate size={22} weight="duotone" /></div>
-              <h3>拍摄计划与通告单</h3>
-              <p>一键按场景分组生成拍摄日程，联动拍摄时间、场地与人员通告，开拍前井井有条。</p>
-            </article>
-            <article className="landing-feature-card">
-              <div className="landing-feature-icon"><Export size={22} weight="duotone" /></div>
-              <h3>品牌封面与高清导出</h3>
-              <p>内置多套脚本封面与品牌 LOGO 库，一键输出横竖版 PDF 与 Excel，排版与预览高度一致。</p>
-            </article>
-          </div>
-        </section>
-
-        <section id="workflow" className="landing-section">
-          <div className="landing-section-head">
-            <span className="landing-section-tag">清晰流程</span>
-            <h2>四步走完从创意到开拍</h2>
-          </div>
-          <div className="landing-workflow-grid">
-            <div className="landing-workflow-step">
-              <span className="landing-step-num">01</span>
-              <h3>分镜制作</h3>
-              <p>导入 Excel 或快速新建镜头，填写景别、运镜、时长与参考图。</p>
-            </div>
-            <div className="landing-workflow-step">
-              <span className="landing-step-num">02</span>
-              <h3>故事板审片</h3>
-              <p>切换故事板视图浏览整体节奏，支持全屏放映与客户确认。</p>
-            </div>
-            <div className="landing-workflow-step">
-              <span className="landing-step-num">03</span>
-              <h3>拍摄计划</h3>
-              <p>按场地与日夜场景拖拽编排拍摄顺序，自动汇总每场时长。</p>
-            </div>
-            <div className="landing-workflow-step">
-              <span className="landing-step-num">04</span>
-              <h3>拍摄通告</h3>
-              <p>完善演职人员集合时间与备注，一键导出打印级通告单。</p>
-            </div>
-          </div>
-        </section>
-
-        <section id="exports" className="landing-section">
-          <div className="landing-highlight-card">
-            <div className="landing-highlight-copy">
-              <span className="landing-section-tag">导出与数据安全</span>
-              <h2>所见即所得的交付品质</h2>
-              <p>支持商业、排版、经典与杂志多种脚本封面模板，自由配置品牌 LOGO、主题色与字号；同时内置多端并发冲突提示与 JSON 一键备份。</p>
-              <div className="landing-format-chips">
-                <span>PDF 横版分镜</span>
-                <span>PDF 竖版分镜</span>
-                <span>Excel 带图导出</span>
-                <span>品牌常用库</span>
-                <span>JSON 一键备份</span>
-                <span>纯黑夜间模式</span>
-              </div>
-            </div>
-            <div className="landing-cover-stack" aria-hidden="true">
-              <div className="landing-mini-cover is-editorial">
-                <span className="mc-kicker">STORYBOARD</span>
-                <strong>商业广告提案</strong>
-                <span className="mc-bar" />
-              </div>
-              <div className="landing-mini-cover is-commercial">
-                <span className="mc-kicker">SHOOTING PLAN</span>
-                <strong>户外新品拍摄</strong>
-                <span className="mc-bar" />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="landing-cta">
-          <h2>准备好开始下一个项目了吗？</h2>
-          <p>注册即可获得专属独立工作空间，内置示例项目开箱即用。</p>
-          <div className="landing-cta-actions">
-            <button type="button" className="landing-btn-primary landing-btn-lg" onClick={() => openAuthModal("register")}>
-              立即免费注册
-            </button>
-            <button type="button" className="landing-btn-outline landing-btn-lg" onClick={() => openAuthModal("login")}>
-              登录工作台
-            </button>
-          </div>
-        </section>
-      </main>
-
-      <footer className="landing-footer">
-        <div className="landing-footer-inner">
-          <div className="landing-footer-brand">
-            <MediaStoryLogo size={24} dotColor="#18181B" />
-            <span>MediaStory · 短视频与商业广告分镜工作台</span>
-          </div>
-          <div className="landing-footer-links">
-            <button type="button" onClick={() => openAuthModal("login")}>登录</button>
-            <button type="button" onClick={() => openAuthModal("register")}>免费注册</button>
-            <span>© 2026 MediaStory</span>
-          </div>
-        </div>
-      </footer>
-
-      {authModal && (
-        <div className="modal-backdrop auth-modal-backdrop" onClick={() => !authSubmitting && setAuthModal(null)}>
-          <div className="auth-modal-card" role="dialog" aria-label={authModal === "login" ? "登录 MediaStory" : "注册 MediaStory 账号"} onClick={(e) => e.stopPropagation()}>
-            <div className="auth-modal-head">
-              <div className="auth-modal-brand">
-                <MediaStoryLogo size={34} dotColor="#18181B" />
-                <span>MediaStory</span>
-              </div>
-              <button type="button" className="close-btn" onClick={() => !authSubmitting && setAuthModal(null)} aria-label="关闭">
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="auth-mode-tabs" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={authModal === "login"}
-                className={authModal === "login" ? "active" : ""}
-                onClick={() => openAuthModal("login")}
-              >
-                登录
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={authModal === "register"}
-                className={authModal === "register" ? "active" : ""}
-                onClick={() => openAuthModal("register")}
-              >
-                注册新账号
-              </button>
-            </div>
-
-            <form className="auth-form" onSubmit={(e) => void handleAuthSubmit(e)}>
-              <label className="auth-field">
-                <span>用户名</span>
-                <input
-                  type="text"
-                  value={authUsername}
-                  onChange={(e) => setAuthUsername(e.target.value)}
-                  placeholder={authModal === "login" ? "请输入用户名" : "2-24 位字母、数字或中文"}
-                  autoComplete="username"
-                  autoFocus
-                />
-              </label>
-
-              {authModal === "register" && (
-                <label className="auth-field">
-                  <span>显示名称（选填）</span>
-                  <input
-                    type="text"
-                    value={authDisplayName}
-                    onChange={(e) => setAuthDisplayName(e.target.value)}
-                    placeholder="用于工作台与头像展示"
-                    autoComplete="name"
-                  />
-                </label>
-              )}
-
-              <label className="auth-field">
-                <span>密码</span>
-                <span className="login-key-field">
-                  <input
-                    type={showLoginKey ? "text" : "password"}
-                    value={authPassword}
-                    onChange={(e) => setAuthPassword(e.target.value)}
-                    placeholder={authModal === "login" ? "请输入密码" : "至少 6 位字符"}
-                    autoComplete={authModal === "login" ? "current-password" : "new-password"}
-                  />
-                  <button
-                    type="button"
-                    className="login-key-toggle"
-                    onClick={() => setShowLoginKey((v) => !v)}
-                    aria-label={showLoginKey ? "隐藏密码" : "显示密码"}
-                    title={showLoginKey ? "隐藏密码" : "显示密码"}
-                  >
-                    {showLoginKey ? <EyeSlash size={18} /> : <Eye size={18} />}
-                  </button>
-                </span>
-              </label>
-
-              {authModal === "register" && (
-                <label className="auth-field">
-                  <span>确认密码</span>
-                  <input
-                    type={showLoginKey ? "text" : "password"}
-                    value={authConfirmPassword}
-                    onChange={(e) => setAuthConfirmPassword(e.target.value)}
-                    placeholder="请再次输入密码"
-                    autoComplete="new-password"
-                  />
-                </label>
-              )}
-
-              {authError && <p className="auth-error">{authError}</p>}
-
-              <button className="yellow-btn wide auth-submit-btn" type="submit" disabled={authSubmitting}>
-                {authSubmitting
-                  ? (authModal === "login" ? "正在登录…" : "正在创建账号…")
-                  : (authModal === "login" ? "登录工作台" : "免费注册并进入")}
-              </button>
-            </form>
-
-            <p className="auth-switch-tip">
-              {authModal === "login" ? (
-                <>还没有账号？<button type="button" onClick={() => openAuthModal("register")}>立即注册</button></>
-              ) : (
-                <>已有账号？<button type="button" onClick={() => openAuthModal("login")}>直接登录</button></>
-              )}
-            </p>
-          </div>
-        </div>
-      )}
-    </div>
+    <LoginHome
+      initialError={authError}
+      onAuthenticated={(user) => handleAuthenticatedUser(user)}
+    />
   );
 
   const goHomeRoot = () => {
