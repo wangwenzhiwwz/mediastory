@@ -3027,6 +3027,7 @@ export default function Home() {
   const [pwdError, setPwdError] = useState("");
   const [pwdSuccess, setPwdSuccess] = useState("");
   const [showPwdForm, setShowPwdForm] = useState(false);
+  const [showPwdValues, setShowPwdValues] = useState(false);
   const [showAddBrandForm, setShowAddBrandForm] = useState(false);
   const [manageBrandsMode, setManageBrandsMode] = useState(false);
   const [newBrandName, setNewBrandName] = useState("");
@@ -6274,33 +6275,41 @@ export default function Home() {
         const isAdmin = currentUser?.role === "admin";
         const displayName = currentUser?.displayName || currentUser?.username || "成员";
         const usernameLabel = currentUser?.username || "";
+        const closeAccountModal = () => {
+          setShowAccountModal(false);
+          setShowPwdForm(false);
+          setShowPwdValues(false);
+          setPwdError("");
+          setPwdSuccess("");
+          setShowAddBrandForm(false);
+          setManageBrandsMode(false);
+        };
         return (
-          <div className="modal-backdrop" onClick={() => setShowAccountModal(false)}>
+          <div className="modal-backdrop" onClick={closeAccountModal}>
             <div className="account-modal-dialog acct-dialog-v2" role="dialog" aria-label="账号设置" onClick={(e) => e.stopPropagation()}>
               <header className="acct-v2-header">
                 <h2>账号设置</h2>
-                <button type="button" className="close-btn" onClick={() => setShowAccountModal(false)} aria-label="关闭"><X size={18} /></button>
+                <button type="button" className="acct-v2-close-btn" onClick={closeAccountModal} aria-label="关闭"><X size={16} weight="bold" /></button>
               </header>
               <div className="acct-v2-body">
                 <section className="acct-v2-profile">
-                  <UserWAvatar size={52} user={currentUser} />
+                  <span className="acct-v2-avatar-ring">
+                    <UserWAvatar size={54} user={currentUser} />
+                  </span>
                   <div className="acct-v2-profile-meta">
                     <div className="acct-v2-name-row">
                       <h3>{displayName}</h3>
-                      <span className="acct-v2-role">{isAdmin ? "管理员" : "团队成员"}</span>
+                      <span className={`acct-v2-role ${isAdmin ? "is-admin" : ""}`}>{isAdmin ? "管理员" : "团队成员"}</span>
                     </div>
-                    {usernameLabel && usernameLabel.toLowerCase() !== displayName.toLowerCase() && (
+                    {usernameLabel && (
                       <p className="acct-v2-username">@{usernameLabel}</p>
                     )}
-                    <p className="acct-v2-stats">
+                    <div className="acct-v2-stat-pills">
                       <span><b>{workspace.projects.length}</b> 项目</span>
-                      <i>·</i>
                       <span><b>{totalShotsAll}</b> 镜头</span>
-                      <i>·</i>
                       <span><b>{totalFolders}</b> 文件夹</span>
-                      <i>·</i>
                       <span><b>{savedBrandCount}</b> 常用品牌</span>
-                    </p>
+                    </div>
                   </div>
                 </section>
 
@@ -6312,6 +6321,7 @@ export default function Home() {
                       className="acct-v2-link-btn"
                       onClick={() => {
                         setShowPwdForm((v) => !v);
+                        setShowPwdValues(false);
                         setPwdError("");
                         setPwdSuccess("");
                       }}
@@ -6321,28 +6331,40 @@ export default function Home() {
                   </div>
                   {!showPwdForm ? (
                     <div className="acct-v2-key-row">
-                      <span className="acct-v2-sec-desc">登录账号：<b>{usernameLabel || displayName}</b></span>
+                      <span className="acct-v2-sec-desc">登录账号 <b>{usernameLabel || displayName}</b></span>
                       <span className="acct-v2-verified"><Check size={12} weight="bold" /> 已登录</span>
                     </div>
                   ) : (
                     <form className="acct-v2-pwd-form" onSubmit={(e) => void handleChangePassword(e)}>
-                      <input
-                        type="password"
-                        value={pwdCurrent}
-                        onChange={(e) => setPwdCurrent(e.target.value)}
-                        placeholder="当前密码"
-                        autoComplete="current-password"
-                      />
+                      <div className="acct-v2-pwd-input-wrap">
+                        <input
+                          type={showPwdValues ? "text" : "password"}
+                          value={pwdCurrent}
+                          onChange={(e) => setPwdCurrent(e.target.value)}
+                          placeholder="当前密码"
+                          autoComplete="current-password"
+                          autoFocus
+                        />
+                        <button
+                          type="button"
+                          className="acct-v2-pwd-eye"
+                          onClick={() => setShowPwdValues((v) => !v)}
+                          aria-label={showPwdValues ? "隐藏密码" : "显示密码"}
+                          title={showPwdValues ? "隐藏密码" : "显示密码"}
+                        >
+                          {showPwdValues ? <EyeSlash size={15} /> : <Eye size={15} />}
+                        </button>
+                      </div>
                       <div className="acct-v2-pwd-row">
                         <input
-                          type="password"
+                          type={showPwdValues ? "text" : "password"}
                           value={pwdNew}
                           onChange={(e) => setPwdNew(e.target.value)}
                           placeholder="新密码（至少 6 位）"
                           autoComplete="new-password"
                         />
                         <input
-                          type="password"
+                          type={showPwdValues ? "text" : "password"}
                           value={pwdConfirm}
                           onChange={(e) => setPwdConfirm(e.target.value)}
                           placeholder="确认新密码"
@@ -6352,6 +6374,20 @@ export default function Home() {
                       {pwdError && <p className="acct-v2-pwd-msg is-error">{pwdError}</p>}
                       {pwdSuccess && <p className="acct-v2-pwd-msg is-success">{pwdSuccess}</p>}
                       <div className="acct-v2-pwd-actions">
+                        <button
+                          type="button"
+                          className="acct-v2-cancel-btn"
+                          onClick={() => {
+                            setShowPwdForm(false);
+                            setPwdCurrent("");
+                            setPwdNew("");
+                            setPwdConfirm("");
+                            setPwdError("");
+                            setPwdSuccess("");
+                          }}
+                        >
+                          取消
+                        </button>
                         <button type="submit" className="acct-v2-save-pwd-btn" disabled={pwdSaving}>
                           {pwdSaving ? "保存中…" : "更新密码"}
                         </button>
@@ -6574,21 +6610,29 @@ export default function Home() {
                 {isAdmin && (
                   <section className="acct-v2-section">
                     <div className="acct-v2-sec-head">
-                      <h4>用户与数据管理</h4>
-                      <span className="acct-v2-role">管理员专享</span>
+                      <h4>团队管理</h4>
+                      <span className="acct-v2-sec-meta">管理员</span>
                     </div>
                     <div className="acct-v2-admin-row">
-                      <span className="acct-v2-sec-desc">管理团队成员账号、密码重置、在线会话与个人工作区数据</span>
+                      <div className="acct-v2-admin-info">
+                        <span className="acct-v2-admin-icon">
+                          <UsersThree size={17} weight="duotone" />
+                        </span>
+                        <div>
+                          <strong>用户与数据管理</strong>
+                          <span>管理账号、改密、在线会话与工作区数据</span>
+                        </div>
+                      </div>
                       <button
                         type="button"
                         className="acct-v2-admin-btn"
                         onClick={() => {
-                          setShowAccountModal(false);
+                          closeAccountModal();
                           setShowAdminUsersModal(true);
                         }}
                       >
-                        <UsersThree size={15} weight="bold" />
                         <span>管理用户</span>
+                        <CaretRight size={13} weight="bold" />
                       </button>
                     </div>
                   </section>
@@ -6634,7 +6678,7 @@ export default function Home() {
                 <button type="button" className="acct-v2-logout-btn" onClick={handleLogout}>
                   退出登录
                 </button>
-                <button type="button" className="yellow-btn" onClick={() => setShowAccountModal(false)}>
+                <button type="button" className="yellow-btn" onClick={closeAccountModal}>
                   完成
                 </button>
               </footer>
