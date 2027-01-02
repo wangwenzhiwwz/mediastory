@@ -21786,3 +21786,180 @@ a,
     font-size: 26px !important;
   }
 }
+
+
+/* ============================================================================
+   Mobile Visual Design Refinement (Screenshot-Verified Pixel Polish)
+   ============================================================================ */
+@media (max-width: 760px) {
+  .projects-main,
+  .contacts-main {
+    padding-top: calc(18px + env(safe-area-inset-top, 0px)) !important;
+  }
+
+  /* Equal 3-column bottom tab bar with crisp alignment */
+  .project-rail {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .project-rail nav {
+    display: contents !important;
+  }
+  .project-rail nav button,
+  .project-rail .account-anchor,
+  .project-rail .account-button {
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+  .project-rail nav button,
+  .project-rail .account-button {
+    height: 48px !important;
+    border-radius: 14px !important;
+    justify-content: center !important;
+    gap: 3px !important;
+  }
+  .project-rail nav button.active {
+    background: rgba(255, 190, 24, 0.16) !important;
+    color: #b45309 !important;
+  }
+
+  /* Sleeker floating recycle bin button above bottom nav */
+  .floating-trash-btn {
+    right: 14px !important;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+    gap: 3px !important;
+    z-index: 320 !important;
+  }
+  .floating-trash-circle {
+    width: 44px !important;
+    height: 44px !important;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+    border: 1px solid var(--border-subtle) !important;
+  }
+  .floating-trash-label {
+    font-size: 10px !important;
+    font-weight: 600 !important;
+  }
+
+  /* Clean 2-row Home toolbar: full-width search bar on row 1, sort + template on row 2 */
+  .projects-actions {
+    display: grid !important;
+    grid-template-columns: 1fr auto !important;
+    align-items: center !important;
+    gap: 9px 10px !important;
+  }
+  .projects-actions .search-box {
+    grid-column: 1 / -1 !important;
+    order: -1 !important;
+    width: 100% !important;
+    height: 40px !important;
+    border-radius: 12px !important;
+    padding: 0 12px !important;
+  }
+  .projects-actions .search-box input {
+    font-size: 15px !important;
+  }
+  .projects-sort-wrap {
+    justify-self: start !important;
+  }
+  .projects-sort-trigger {
+    height: 36px !important;
+    border-radius: 10px !important;
+  }
+  .projects-template-btn,
+  .projects-actions > .pill-button {
+    justify-self: end !important;
+    height: 36px !important;
+    border-radius: 10px !important;
+  }
+
+  /* Crisp 2-col card alignment & zero clipped double-borders */
+  .folder-visual.has-cover-card {
+    overflow: hidden !important;
+    border-radius: 14px !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    background: var(--card-glow-bg) !important;
+  }
+  .folder-cover-editorial {
+    padding: 8px !important;
+    gap: 8px !important;
+    border-radius: 14px !important;
+  }
+  .folder-cover-editorial-media {
+    border-radius: 9px !important;
+  }
+  .folder-cover-editorial-body strong {
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+  }
+  .folder-cover-editorial-date {
+    display: none !important;
+  }
+  .folder-cover-editorial-foot {
+    justify-content: flex-end !important;
+  }
+  .folder-card .card-menu {
+    width: 28px !important;
+    height: 28px !important;
+    right: -2px !important;
+    bottom: 16px !important;
+    display: grid !important;
+    place-items: center !important;
+    border-radius: 8px !important;
+    opacity: 0.78 !important;
+  }
+  .folder-open h3,
+  .new-project b {
+    padding-right: 26px !important;
+  }
+  .new-project b {
+    padding-right: 0 !important;
+  }
+
+  /* Project editor mobile header & storyboard spacing */
+  .project-header {
+    padding-top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+  }
+  .project-name {
+    max-width: 140px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+  .notice-details {
+    grid-template-columns: 1fr !important;
+  }
+  .contacts-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .export-sidebar-footer {
+    position: sticky !important;
+    bottom: 0 !important;
+    z-index: 20 !important;
+    background: var(--bg-surface) !important;
+    border-top: 1px solid var(--border-subtle) !important;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+@media (max-width: 760px) and (prefers-color-scheme: dark) {
+  .project-rail nav button.active {
+    background: rgba(255, 190, 24, 0.14) !important;
+    color: #fcd34d !important;
+  }
+  .floating-trash-circle {
+    background: #141418 !important;
+    border-color: #272730 !important;
+    color: #d4d4d8 !important;
+  }
+  .folder-visual.has-cover-card {
+    border-color: #24242c !important;
+  }
+  .export-sidebar-footer {
+    background: #0b0b0e !important;
+    border-top-color: #1f1f26 !important;
+  }
+}
