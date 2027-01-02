@@ -8653,17 +8653,22 @@ export default function Home() {
                   }}
                 >
                   <div className="win-folder-visual">
-                    <div className="win-folder-tile-top">
-                      <span className="win-folder-kicker">FOLDER</span>
-                      {totalShotsInFolder > 0 && (
+                    {totalShotsInFolder > 0 && (
+                      <div className="win-folder-tile-top">
                         <span className="win-folder-shots-tag">{totalShotsInFolder} 镜</span>
-                      )}
-                    </div>
+                      </div>
+                    )}
                     <div className="glass-folder-icon" aria-hidden="true">
                       <svg className="glass-folder-back" viewBox="0 0 132 98" fill="none">
+                        <defs>
+                          <linearGradient id={`gf-back-${group.id}`} x1="0" y1="4" x2="0" y2="92" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stopColor="#F59E0B" />
+                            <stop offset="100%" stopColor="#EA8A0A" />
+                          </linearGradient>
+                        </defs>
                         <path
-                          d="M4 10C4 6.68629 6.68629 4 10 4H43.5C46.3 4 48.95 5.2 50.8 7.3L55.2 12.2C56.3 13.45 57.9 14.15 59.55 14.15H122C125.314 14.15 128 16.8363 128 20.15V88C128 91.3137 125.314 94 122 94H10C6.68629 94 4 91.3137 4 88V10Z"
-                          fill="#D97706"
+                          d="M5 13C5 8.58172 8.58172 5 13 5H43.5C46.5 5 49.3 6.3 51.2 8.5L55.2 13.1C56.4 14.5 58.1 15.2 59.9 15.2H119C123.418 15.2 127 18.7817 127 23.2V83C127 87.4183 123.418 91 119 91H13C8.58172 91 5 87.4183 5 83V13Z"
+                          fill={`url(#gf-back-${group.id})`}
                         />
                       </svg>
                       <div className={`glass-folder-sheet is-back ${previewThumbs[1] ? "has-img" : ""}`}>
@@ -8679,8 +8684,8 @@ export default function Home() {
                         {previewNames.length > 0
                           ? previewNames.join("、")
                           : subFolderCount > 0
-                            ? `包含 ${subFolderCount} 个子文件夹`
-                            : "点击管理或拖入项目"}
+                            ? `${subFolderCount} 个子文件夹`
+                            : "空文件夹"}
                       </span>
                       <span className="win-folder-tile-count">{totalItems > 0 ? `${totalItems} 项` : "空"}</span>
                     </div>
